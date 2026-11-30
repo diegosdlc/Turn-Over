@@ -109,7 +109,8 @@ test('the round counter is always visible during survival combat and localized',
   assert.match(html,/id="survival-rounds-remaining"/);
   assert.match(html,/data-i18n="ui\.survival\.remaining"/);
   assert.match(js,/renderSurvivalCounter\(\)/);
-  assert.match(js,/countSkippedSurvivalTurn/);
+  const engine = readFileSync(new URL('../src/core/TurnEngine.js',import.meta.url),'utf8');
+  assert.match(engine,/countSkippedSurvivalTurn/);
   assert.match(css,/\.survival-counter/);
   assert.match(locale,/"ui\.survival\.remaining"/);
   assert.match(locale,/"mission\.survive_band"/);

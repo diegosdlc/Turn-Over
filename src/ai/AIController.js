@@ -1,8 +1,7 @@
 import { legalActionsFor, optionsFor } from '../core/rules.js?v=20261130-qa002-1';
 import { GameState } from '../core/GameState.js?v=20261130-ai-position-1';
-import { applyCombatAction } from '../core/TurnEngine.js?v=20261130-qa003-1';
+import { applyCombatAction, completeTurnLifecycle } from '../core/TurnEngine.js?v=20261130-qa004-1';
 import { objectiveScoreFor, victoryResultFor } from '../core/victory.js?v=20260822-victory-1';
-import { applyEncroachment } from '../core/encroachment.js?v=20261130-qa002-1';
 
 export const DEFAULT_AI_SEARCH_BUDGET_MS = 4000;
 const SEARCH_TIMEOUT = Symbol('AI search deadline');
@@ -53,7 +52,7 @@ export class AIController {
   chooseAction(state, level, { now = monotonicNow, onProgress = null, pruneRoot = true, random = Math.random } = {}) {
     const started = now();
     const search = { now, deadline: started + this.searchBudgetMs, nodes: 0 };
-    const actions = legalActions(state, level);
+    const actions = state.finished || state.isDeploying?.() || victoryResultFor(state, level) ? [] : legalActions(state, level);
     this.lastSearch = { completedDepth: 0, timedOut: false, elapsedMs: 0 };
     if (!actions.length) return null;
 
@@ -75,7 +74,7 @@ export class AIController {
           const alpha = pruneRoot && depth > 1 && Number.isFinite(best) &&
             this.randomness >= 0 && this.randomness <= 1
             ? best - Math.abs(best * this.randomness + 8) - 1e-7 : -Infinity;
-          item.next ??= simulate(state, level, item.action, true);
+          item.next ??= simulate(state, level, item.action);
           const score = minimax(item.next, level, depth - 1, alpha, Infinity, this.team, this, search);
           const exact = score > alpha || alpha === -Infinity;
           partial.push({ ...item, score, exact });
@@ -147,11 +146,11 @@ export function emergencyAiAction(state, level, ai) {
 function minimax(state, level, depth, alpha, beta, aiTeam, ai, search) {
   checkDeadline(search);
   search.nodes++;
-  const result = state.forcedClosureLoss ? { winner: 'enemy', reason: 'encroachment' } : victoryResultFor(state, level);
+  const result = state.turnResult ?? victoryResultFor(state, level);
   if (result || depth <= 0) return evaluate(state, level, aiTeam, ai, result);
 
   const actions = orderedActions(state, legalActions(state, level), ai);
-  if (!actions.length) return evaluate(state, level, aiTeam, ai, result);
+  if (!actions.length) throw new Error('Unresolved immobile search node');
   const maximizing = state.currentTurn === aiTeam;
 
   if (maximizing) {
@@ -173,22 +172,26 @@ function minimax(state, level, depth, alpha, beta, aiTeam, ai, search) {
   return best;
 }
 
-// The combat transition is identical to live play. QA-004 will unify the
-// remaining lifecycle; keep the existing root-only closure approximation.
+// The combat-only helper remains useful for isolating mechanics in tests.
 export function simulateCombatAction(state, level, action) {
   const next = cloneState(state, level);
   const result = applyCombatAction(next, next.level, action, { trusted: true });
   return result ? next : null;
 }
 
-function simulate(state, level, action, simulateImmediateClosure = false) {
+// Every ply resolves the actual seeded closure, including deeper branches.
+// No random wall alternatives are enumerated: each state has its own seed.
+// The existing time budget limits how many complete depths can be evaluated.
+export function simulateTurn(state, level, action) {
   const next = simulateCombatAction(state, level, action);
+  if (!next) return null;
+  completeTurnLifecycle(next, next.level);
+  return next;
+}
+
+function simulate(state, level, action) {
+  const next = simulateTurn(state, level, action);
   if (!next) throw new Error('Generated AI action was rejected by the combat engine');
-  next.currentTurn = next.currentTurn === 'player' ? 'enemy' : 'player';
-  if (simulateImmediateClosure && !victoryResultFor(next, level)) {
-    const closure = applyEncroachment(next, level);
-    if (closure.status === 'trapped' || closure.noNextCandidate) next.forcedClosureLoss = true;
-  }
   return next;
 }
 
@@ -227,7 +230,7 @@ function cloneState(state, level) {
 function levelBoardElements(state) { return state.level?.boardElements ?? []; }
 
 function evaluate(state, level, aiTeam, ai, result) {
-  if (result) return result.winner === aiTeam ? 100000 : -100000;
+  if (result) return result.winner === null ? 0 : result.winner === aiTeam ? 100000 : -100000;
   if (level?.rules?.victory === 'survive' && aiTeam === 'enemy' && ai.aggression > 0) {
     return survivalAssaultScore(state, level, ai);
   }

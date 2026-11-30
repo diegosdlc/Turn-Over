@@ -32,7 +32,7 @@ Then open `http://localhost:8000/`.
 - `src/main.js` — app/encounter controller and UI orchestration.
 - `src/core/GameState.js` — encounter state, deployment lifecycle and reusable state operations.
 - `src/core/rules.js` — legal movement/action generation.
-- `src/core/TurnEngine.js` — shared combat-action transition for live play and search; lifecycle resolution remains separate until QA-004.
+- `src/core/TurnEngine.js` — shared combat and turn lifecycle for live play and search, including exact seeded arena closure, skips and terminal outcomes.
 - `src/core/evolution.js` — generic evolution capabilities and team-evolution state.
 - `src/core/campaign.js` — between-level carried-roster evolution/recruitment.
 - `src/ai/AIController.js` — minimax-style opponent using the shared rules/state contract.

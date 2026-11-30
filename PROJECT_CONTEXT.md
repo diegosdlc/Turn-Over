@@ -94,7 +94,7 @@ At the start of a turn, if the active side has no legal move it automatically lo
 
 ### One rules engine
 
-Rendering, player interaction and AI should call the same movement/rules layer. Apply combat actions through `src/core/TurnEngine.js`; search applies the same transition to a cloned state. Keep presentation and storage outside it. The remaining turn/victory/arena lifecycle is tracked in QA-004.
+Rendering, player interaction and AI should call the same movement/rules layer. Apply combat actions through `src/core/TurnEngine.js`; search applies the same transition to a cloned state. Keep presentation and storage outside it. The engine also resolves victory, seeded arena closure, turn changes, skips and draws; presentation consumes the returned outcome.
 
 ### Data-driven levels and balance
 
@@ -159,7 +159,7 @@ The campaign consists of `tutorial-01` (elimination/destruction), `tutorial-02` 
 Only escort (`tutorial-02`) instantiates an extra `missionKing: true`, placed from `mission_king_x/y` in `balance/levels.csv`. It is player-controlled, predeployed, locked, free and never carried/evolved. Survival (`tutorial-04`) has no extra mission king and any active player unit can survive its configured rounds. Losing the ordinary king does not cause defeat. Notebook mission copy is derived from level victory rules and localized through `locales/texts.csv`.
 
 ## Arena encroachment
-After completed combat action #10 (configurable per campaign level in `balance/levels.csv`) each subsequent action causes one new permanent wall, unless standard victory has already occurred. Candidate walls must preserve legal actions for both sides, geometric connectivity between teams and an escort route. If both sides can move and none is valid the player loses and the current level restarts. If either side already lacks legal actions, defer new warnings and let the normal skip/draw lifecycle run; resume warnings when both can move. Dynamic obstacles and RNG seed live in `GameState` and session saves; AI uses current obstacles and projects immediate closure at root. See `docs/BALANCE.md`.
+After completed combat action #10 (configurable per campaign level in `balance/levels.csv`) each subsequent action causes one new permanent wall, unless standard victory has already occurred. Candidate walls must preserve legal actions for both sides, geometric connectivity between teams and an escort route. If both sides can move and none is valid the player loses and the current level restarts. If either side already lacks legal actions, defer new warnings and let the normal skip/draw lifecycle run; resume warnings when both can move. Dynamic obstacles and RNG seed live in `GameState` and session saves; AI resolves seeded closure exactly at every searched ply within its time budget. See `docs/BALANCE.md`.
 
 ## Collapse warning and destruction
 

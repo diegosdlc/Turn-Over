@@ -12,13 +12,11 @@ import { TutorialSystem } from './systems/TutorialSystem.js?v=20261125-promotion
 import { loadTutorialPreference, saveTutorialPreference } from './systems/TutorialPreference.js';
 import { BoardRenderer } from './render/BoardRenderer.js?v=20261130-qa002-1';
 import { turnStatusFor } from './render/turnStatus.js';
-import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-qa003-1';
-import { aiRequestFor } from './ai/AIWorker.js?v=20261130-qa003-1';
+import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-qa004-1';
+import { aiRequestFor } from './ai/AIWorker.js?v=20261130-qa004-1';
 import { legalActionsFor } from './core/rules.js?v=20261130-qa002-1';
-import { applyCombatAction } from './core/TurnEngine.js?v=20261130-qa003-1';
-import { victoryResultFor } from './core/victory.js';
-import { survivalProgressFor, countSkippedSurvivalTurn } from './core/survival.js';
-import { applyEncroachment } from './core/encroachment.js?v=20261130-qa002-1';
+import { applyCombatAction, completeTurnLifecycle, resolveTurnLifecycle } from './core/TurnEngine.js?v=20261130-qa004-1';
+import { survivalProgressFor } from './core/survival.js';
 import { buildNextPlayerBand } from './core/campaign.js?v=20260821-budget-1';
 import { deployEnemyWave } from './ai/DeploymentAI.js?v=20261118-deployment-points-1';
 
@@ -695,59 +693,44 @@ export class GameApp {
   finishMove(action = {}) {
     this.state.clearSelection();
     this.logEvent('combat.action', action);
-    this.checkEnd();
-    if (this.state.finished) return;
-    const closure = applyEncroachment(this.state, this.level);
-    if (closure.status !== 'inactive') {
-      const mobility = this.logMobility();
-      this.logEvent('arena.closure', {...closure,mobility});
-      if ((closure.status === 'trapped' || closure.noNextCandidate) && mobility && (!mobility.player || !mobility.enemy)) {
-        this.logEvent('diagnostic.warning', {code:'arena-loss-with-immobile-band',mobility});
-      }
-    }
-    this.checkEnd(); // A collapsing tile can destroy a king or the last unit.
-    if (this.state.finished) return;
-    if (closure.status === 'trapped' || closure.noNextCandidate) {
-      this.finishEncroachmentLoss();
-      return;
-    }
-    this.state.changeTurn();
-    this.saveSession();
-    this.resolveTurn();
+    this.cancelAiTurn();
+    this.presentTurnOutcome(completeTurnLifecycle(this.state, this.level,
+      (type, details) => this.logTurnEvent(type, details)));
   }
 
   resolveTurn() {
     this.cancelAiTurn();
-    if (this.state.finished || this.state.isDeploying()) return;
+    this.presentTurnOutcome(resolveTurnLifecycle(this.state, this.level,
+      (type, details) => this.logTurnEvent(type, details)));
+  }
 
-    const legalCount = legalActionsFor(this.state, this.level).length;
-    this.logEvent('turn.started', {legalCount});
-    if (legalCount) {
-      this.render();
-      this.scheduleAiTurn();
+  logTurnEvent(type, details) {
+    if (type !== 'arena.closure') {
+      this.logEvent(type, details);
       return;
     }
+    const mobility = this.logMobility();
+    this.logEvent(type, {...details,mobility});
+    if ((details.status === 'trapped' || details.noNextCandidate) && mobility && (!mobility.player || !mobility.enemy)) {
+      this.logEvent('diagnostic.warning', {code:'arena-loss-with-immobile-band',mobility});
+    }
+  }
 
-    // Check a terminal objective before skipping a turn; the skip does not count
-    // as an action and must never create a new obstacle.
-    this.checkEnd();
-    if (this.state.finished) return;
-    const skippedTeam = this.state.currentTurn;
-    this.state.clearSelection();
-    countSkippedSurvivalTurn(this.state, this.level, skippedTeam);
-    this.state.changeTurn();
-    this.logEvent('turn.skipped', {team:skippedTeam,reason:'no-legal-actions'});
-    this.checkEnd();
-    if (this.state.finished) return;
-    const nextLegalCount = legalActionsFor(this.state, this.level).length;
-    this.logEvent('turn.started', {legalCount:nextLegalCount});
-    if (nextLegalCount) {
-      this.render();
-      this.showTurnPassed(skippedTeam);
+  presentTurnOutcome(outcome) {
+    if (outcome.status === 'inactive') return;
+    if (outcome.status === 'finished') {
+      const {winner,reason} = outcome.result;
+      if (reason === 'encroachment') this.finishEncroachmentLoss(true);
+      else if (winner === null) this.finishDraw(true);
+      else this.finish(winner, reason, true);
       return;
     }
-
-    this.finishDraw();
+    // Persist the resolved turn, including a skip and any survival round,
+    // before showing UI. Reload cannot count the same skipped round twice.
+    this.saveSession();
+    this.render();
+    if (outcome.skippedTeam) this.showTurnPassed(outcome.skippedTeam);
+    else this.scheduleAiTurn();
   }
 
   showTurnPassed(team) {
@@ -843,7 +826,7 @@ export class GameApp {
       // A fresh worker isolates queued messages from previous requests.
       this.aiWorker?.terminate();
       this.aiWorker = null;
-      this.aiWorker = new Worker(new URL('./ai/AIWorker.js?v=20261130-qa003-1', import.meta.url), { type: 'module' });
+      this.aiWorker = new Worker(new URL('./ai/AIWorker.js?v=20261130-qa004-1', import.meta.url), { type: 'module' });
       this.aiWorker.onmessage = event => {
         if (!isCurrent() || !request.searching) return;
         if (!event.data || typeof event.data !== 'object' || Array.isArray(event.data)) {
@@ -928,13 +911,8 @@ export class GameApp {
     this.finishDraw();
   }
 
-  checkEnd() {
-    const result = victoryResultFor(this.state, this.level);
-    if (result) this.finish(result.winner, result.reason);
-  }
-
-  finishEncroachmentLoss() {
-    if (this.state.finished) return;
+  finishEncroachmentLoss(resolved = false) {
+    if (this.state.finished && !resolved) return;
     this.state.finished = true;
     this.logEvent('match.ended', {winner:'enemy',reason:'encroachment'});
     if (!this.isTestMode) this.session.clear();
@@ -958,8 +936,8 @@ export class GameApp {
     }, 2000);
   }
 
-  finish(winner, reason = 'objective') {
-    if (this.state.finished) return;
+  finish(winner, reason = 'objective', resolved = false) {
+    if (this.state.finished && !resolved) return;
     this.state.finished = true;
     if (!this.isTestMode) this.session.clear();
 
@@ -982,8 +960,8 @@ export class GameApp {
     this.showResult(winner, playerRecruits, enemyRecruits);
   }
 
-  finishDraw() {
-    if (this.state.finished) return;
+  finishDraw(resolved = false) {
+    if (this.state.finished && !resolved) return;
     this.state.finished = true;
     this.logEvent('match.ended', {winner:null,reason:'no-legal-actions'});
     if (!this.isTestMode) this.session.clear();
