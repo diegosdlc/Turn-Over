@@ -94,7 +94,7 @@ At the start of a turn, if the active side has no legal move it automatically lo
 
 ### One rules engine
 
-Rendering, player interaction and AI should call the same movement/rules layer.
+Rendering, player interaction and AI should call the same movement/rules layer. Apply combat actions through `src/core/TurnEngine.js`; search applies the same transition to a cloned state. Keep presentation and storage outside it. The remaining turn/victory/arena lifecycle is tracked in QA-004.
 
 ### Data-driven levels and balance
 

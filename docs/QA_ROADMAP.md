@@ -43,7 +43,7 @@ P0 = integridad/bloqueante; P1 = cobertura/diagnóstico; P2 = mejora posterior. 
 |---|---|---|---|---|
 | QA-001 | P0 | Hecha (CI verde; navegador pendiente QA-008) | — | Corregir el handler del worker (AUD-01); test que falle antes del arreglo y verifique resultado final aplicado exactamente una vez, sin error ni fallback. |
 | QA-002 | P0 | Hecha (CI verde; navegador pendiente QA-008) | QA-001 | Validación de acciones IA y fallback acotado (AUD-03); acciones obsoletas, nulas, ilegales y errores del worker no bloquean turno ni alteran estado indebidamente. |
-| QA-003 | P0 | Pendiente | QA-001 | Extraer transición de combate pura compartida; conservar las reglas, orden de eventos y hooks legítimos. Capturas, rescates, escudos, intercambios, evolución y contadores equivalentes. |
+| QA-003 | P0 | En curso (motor compartido y pruebas añadidos; CI pendiente) | QA-001 | Extraer transición de combate pura compartida; conservar las reglas, orden de eventos y hooks legítimos. Capturas, rescates, escudos, intercambios, evolución y contadores equivalentes. |
 | QA-004 | P0 | Pendiente | QA-003 | Unificar victoria, paso de turno, tablas y cierre; pruebas de paridad con búsqueda IA, incluidas rondas de supervivencia y prioridades terminales. Si la proyección profunda aproxima cierres, explicitar modelo y medir error frente a transición exacta. |
 | QA-005 | P0 | Pendiente | QA-003 | Semillas independientes IA/bot/cierre/despliegue; aclarar semántica randomness=0; modo determinista por nodos. Misma configuración produce mismo historial lógico. |
 | QA-006 | P0 | Pendiente | QA-004, QA-005 | Replay versionado y hashes de estado; importar logs completos y detectar divergencia exacta. Los logs truncados se identifican como parciales. |
@@ -61,7 +61,7 @@ P0 = integridad/bloqueante; P1 = cobertura/diagnóstico; P2 = mejora posterior. 
 | QA-018 | P2 | Pendiente | QA-013, QA-014 | Ajustar CSV de costes, presupuestos, formaciones y perfiles, con datos de facción y composición; resolver diseño de cierre si procede. |
 | QA-019 | P2 | Pendiente | — | Actualizar documentación normativa desfasada y enlaces a escenarios vigentes (AUD-10). |
 
-**Siguiente tarea: QA-003.** La comprobación en navegador real se mantiene en QA-008. Las demás permanecen pendientes.
+**Siguiente tarea: verificar QA-003 en CI; después QA-004.** La comprobación en navegador real se mantiene en QA-008. Las demás permanecen pendientes.
 
 ### Protocolo para abordar una tarea
 
@@ -307,3 +307,5 @@ Antes de incorporar nuevas mecánicas, priorizar P0. El resultado deseado es con
 | 2026-11-30 | QA-001 | Eliminado identificador sobrante y protegida recepción de mensajes duplicados durante el retardo. Reproducido ReferenceError ejecutando el método original con dobles de worker/reloj; método corregido pasa con y sin retardo, cancela watchdog y aplica resultado una vez. Nuevo tests/ai-worker-result.test.js ejecuta GameApp real con dobles; CI y navegador pendientes. |
 | 2026-11-30 | QA-001 | [CI unitario](https://github.com/diegosdlc/Turn-Over/actions/runs/46507575584) y despliegue Pages completados con éxito; navegador real pendiente en QA-008. |
 | 2026-11-30 | QA-002 | Reproducción del controlador anterior: null reentra en resolveTurn, unidad inexistente deja turno sin avanzar y coordenadas fuera del tablero se envían a moveUnit. Validación canónica al aplicar, fallback finito (progreso legal, emergencia, primera legal), manejo de mensajes malformados y worker aislado por petición. Tests nuevos: tests/ai-action-validation.test.js. [CI unitario](https://github.com/diegosdlc/Turn-Over/actions/runs/46518347733) completado con éxito en commit [3b555d5](https://github.com/diegosdlc/Turn-Over/commit/3b555d5a2d563948859dfeb1b9f739cc1b652a02); prueba de navegador en QA-008. Se alinea la comprobación de intercambio real con la capacidad efectiva. Ante una incoherencia interna excepcional sin movimiento alternativo ejecutable, se registra ai-no-executable-action y se cierra el encuentro en tablas para evitar un bucle; no se aplica a resultados inválidos normales del worker. |
+
+| 2026-11-30 | QA-003 | Introducido src/core/TurnEngine.js para ejecutar una acción de combate en el estado recibido, sin DOM ni almacenamiento. GameApp y Minimax llaman a la misma transición, que conserva operaciones GameState y contabiliza acciones una vez. Tests de paridad live/clone para ambos equipos, capturas/destrucciones, rescate, escudo, intercambio, promoción, orientación, hooks locales y acciones inválidas. Se conserva el modelo previo de victoria/cierre/turnos en IA hasta QA-004. CI pendiente. |

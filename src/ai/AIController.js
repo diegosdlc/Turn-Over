@@ -1,5 +1,6 @@
 import { legalActionsFor, optionsFor } from '../core/rules.js?v=20261130-qa002-1';
-import { applyRookShieldRejection, applyRoyalSwap, completeUnitMove } from '../core/GameState.js?v=20261130-ai-position-1';
+import { GameState } from '../core/GameState.js?v=20261130-ai-position-1';
+import { applyCombatAction } from '../core/TurnEngine.js?v=20261130-qa003-1';
 import { objectiveScoreFor, victoryResultFor } from '../core/victory.js?v=20260822-victory-1';
 import { applyEncroachment } from '../core/encroachment.js?v=20261130-qa002-1';
 
@@ -172,75 +173,30 @@ function minimax(state, level, depth, alpha, beta, aiTeam, ai, search) {
   return best;
 }
 
-function advanceTurn(state) {
-  const completedRound = state.currentTurn === 'enemy';
-  state.currentTurn = state.currentTurn === 'player' ? 'enemy' : 'player';
-  if (completedRound) state.roundsElapsed = (state.roundsElapsed ?? 0) + 1;
+// The combat transition is identical to live play. QA-004 will unify the
+// remaining lifecycle; keep the existing root-only closure approximation.
+export function simulateCombatAction(state, level, action) {
+  const next = cloneState(state, level);
+  const result = applyCombatAction(next, next.level, action, { trusted: true });
+  return result ? next : null;
 }
 
 function simulate(state, level, action, simulateImmediateClosure = false) {
-  // Exact closure is evaluated for each root choice; projecting every random
-  // closure at deeper minimax plies would multiply the search tree dramatically.
-  function finishSimulatedAction() {
-    next.combatActionsCompleted = (next.combatActionsCompleted ?? 0) + 1;
-    advanceTurn(next); // roundsElapsed must be current before a survival victory check.
-    if (simulateImmediateClosure && !victoryResultFor(next, level)) {
-      const closure = applyEncroachment(next, level);
-      if (closure.status === 'trapped' || closure.noNextCandidate) next.forcedClosureLoss = true;
-    }
-    return next;
+  const next = simulateCombatAction(state, level, action);
+  if (!next) throw new Error('Generated AI action was rejected by the combat engine');
+  next.currentTurn = next.currentTurn === 'player' ? 'enemy' : 'player';
+  if (simulateImmediateClosure && !victoryResultFor(next, level)) {
+    const closure = applyEncroachment(next, level);
+    if (closure.status === 'trapped' || closure.noNextCandidate) next.forcedClosureLoss = true;
   }
-  const next = cloneState(state);
-  const unit = next.units.find(piece => piece.id === action.unitId);
-  if (!unit) return next;
-
-  if (action.kind === 'royal-swap') {
-    const partner = next.units.find(piece => piece.id === action.targetId);
-    if (partner) applyRoyalSwap(next, unit, partner);
-    return finishSimulatedAction();
-  }
-
-  if (action.kind === 'capture' || action.kind === 'destroy') {
-    const target = next.units.find(piece => piece.id === action.targetId);
-    if (target && applyRookShieldRejection(next, level, unit, target)) {
-      return finishSimulatedAction();
-    }
-  }
-
-  const originX = unit.x;
-  const originY = unit.y;
-  unit.x = null;
-  unit.y = null;
-  releaseFriendlyPrisoners(next, originX, originY, unit.team);
-
-  if (action.kind === 'capture' || action.kind === 'destroy') {
-    const target = next.units.find(piece => piece.id === action.targetId);
-    if (target) {
-      if (action.kind === 'capture') {
-        target.captured = true;
-        target.destroyed = false;
-        target.capturedBy = unit.team;
-        target.x = action.x;
-        target.y = action.y;
-      } else {
-        target.destroyed = true;
-        target.captured = false;
-        target.capturedBy = null;
-        target.x = null;
-        target.y = null;
-      }
-    }
-  }
-
-  completeUnitMove(next, level, unit, { ...action, fromX: originX, fromY: originY });
-  return finishSimulatedAction();
+  return next;
 }
 
 function defaultActive(unit) {
   return Boolean(unit && !unit.captured && !unit.destroyed && !unit.inReserve);
 }
 
-function cloneState(state) {
+function cloneState(state, level) {
   // Only these flat objects and evolution counters are mutated by the
   // simulation. Board elements are immutable records; only the list changes.
   const units = state.units.map(unit => ({
@@ -249,8 +205,9 @@ function cloneState(state) {
   const teamEvolution = Object.fromEntries(Object.entries(state.teamEvolution ?? {})
     .map(([team, counters]) => [team, { ...counters }]));
   const boardElements = [...(state.boardElements ?? levelBoardElements(state))];
-  return {
+  return Object.assign(Object.create(GameState.prototype), {
     ...state,
+    level,
     units,
     teamEvolution,
     boardElements,
@@ -264,19 +221,10 @@ function cloneState(state) {
     active: typeof state.active === 'function' ? state.active : defaultActive,
     activeAt(x, y) { return this.units.find(unit => unit.x === x && unit.y === y && this.active(unit)) ?? null; },
     prisonersAt(x, y) { return this.units.filter(unit => unit.captured && !unit.destroyed && unit.x === x && unit.y === y); }
-  };
+  });
 }
 
 function levelBoardElements(state) { return state.level?.boardElements ?? []; }
-
-function releaseFriendlyPrisoners(state, x, y, team) {
-  state.prisonersAt(x, y)
-    .filter(piece => piece.team === team)
-    .forEach(piece => {
-      piece.captured = false;
-      piece.capturedBy = null;
-    });
-}
 
 function evaluate(state, level, aiTeam, ai, result) {
   if (result) return result.winner === aiTeam ? 100000 : -100000;

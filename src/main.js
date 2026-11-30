@@ -12,9 +12,10 @@ import { TutorialSystem } from './systems/TutorialSystem.js?v=20261125-promotion
 import { loadTutorialPreference, saveTutorialPreference } from './systems/TutorialPreference.js';
 import { BoardRenderer } from './render/BoardRenderer.js?v=20261130-qa002-1';
 import { turnStatusFor } from './render/turnStatus.js';
-import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-qa002-1';
-import { aiRequestFor } from './ai/AIWorker.js?v=20261130-qa002-1';
+import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-qa003-1';
+import { aiRequestFor } from './ai/AIWorker.js?v=20261130-qa003-1';
 import { legalActionsFor } from './core/rules.js?v=20261130-qa002-1';
+import { applyCombatAction } from './core/TurnEngine.js?v=20261130-qa003-1';
 import { victoryResultFor } from './core/victory.js';
 import { survivalProgressFor, countSkippedSurvivalTurn } from './core/survival.js';
 import { applyEncroachment } from './core/encroachment.js?v=20261130-qa002-1';
@@ -633,29 +634,16 @@ export class GameApp {
   }
 
   perform(unit, option) {
-    if (!unit || this.state.finished || this.state.pendingCapture) return;
-    if (option.kind === 'royal-swap') {
-      const partner = this.state.units.find(piece => piece.id === option.targetId);
-      if (partner && this.state.swapRoyalPair(unit, partner)) {
-        this.tutorial.notify('move-completed');
-        this.finishMove({kind:'royal-swap',unitId:unit.id,targetId:partner.id});
-      }
-      return;
-    }
+    if (!unit || !option || this.state.finished || this.state.pendingCapture) return;
     if (option.kind === 'capture') {
       this.chooseCaptureAction(unit, option);
       return;
     }
-    this.moveUnit(unit, option);
-  }
-
-  moveUnit(unit, option) {
-    const from = { x: unit.x, y: unit.y };
-    this.state.leaveOrigin(unit);
-    this.state.completeMove(unit, option);
-    this.renderer.queueMovement(unit, from);
-    this.tutorial.notify('move-completed');
-    this.finishMove({kind:option.kind,unitId:unit.id,from,to:{x:option.x,y:option.y}});
+    // move-frozen is a presentation option; the legal action is a move.
+    this.applyAndPresentCombatAction({
+      unitId: unit.id, kind: option.kind === 'move-frozen' ? 'move' : option.kind,
+      x: option.x, y: option.y, targetId: option.targetId
+    }, { player: true, displayKind: option.kind });
   }
 
   chooseCaptureAction(unit, option) {
@@ -668,49 +656,44 @@ export class GameApp {
   resolveCapture(action) {
     const pending = this.state.pendingCapture;
     if (!pending || this.state.finished) return;
-
-    const unit = this.state.units.find(piece => piece.id === pending.unitId);
-    const target = this.state.units.find(piece => piece.id === pending.targetId);
     this.state.pendingCapture = null;
+    if (!['capture', 'destroy'].includes(action) ||
+        !this.applyAndPresentCombatAction({ ...pending, kind: action }, { player: true })) this.render();
+  }
 
-    if (!unit || !target || !this.state.active(unit) || !this.state.active(target)) {
-      this.render();
-      return;
+  // UI effects follow the shared transition, never implement combat rules.
+  applyAndPresentCombatAction(action, { player = false, trusted = false, displayKind = action.kind } = {}) {
+    const result = applyCombatAction(this.state, this.level, action, { trusted });
+    if (!result) return false;
+    const { action: move, from, rejected } = result;
+    const unit = this.state.units.find(piece => piece.id === move.unitId);
+    if (move.kind === 'royal-swap') {
+      if (player) this.tutorial.notify('move-completed');
+      this.finishMove(player ? {kind:move.kind,unitId:move.unitId,targetId:move.targetId} : move);
+      return true;
     }
-
-    const intent = {kind:action,unitId:unit.id,targetId:target.id,from:{x:unit.x,y:unit.y},to:{x:pending.x,y:pending.y}};
-    if (this.state.rejectAttack(unit, target)) {
-      this.tutorial.notify('capture-rejected');
+    const attack = move.kind === 'capture' || move.kind === 'destroy';
+    const intent = player || !attack
+      ? {kind:displayKind,unitId:move.unitId,...(attack ? {targetId:move.targetId} : {}),from,to:{x:move.x,y:move.y}}
+      : {...move,from};
+    if (rejected) {
+      if (player) this.tutorial.notify('capture-rejected');
       this.finishMove({...intent,rejected:true});
-      return;
+      return true;
     }
-
-    const from = { x: unit.x, y: unit.y };
-    this.state.leaveOrigin(unit);
-
-    if (action === 'capture') {
-      target.captured = true;
-      target.capturedBy = unit.team;
-      target.x = pending.x;
-      target.y = pending.y;
-    } else {
-      target.destroyed = true;
-      target.captured = false;
-      target.capturedBy = null;
-      target.x = null;
-      target.y = null;
-    }
-
-    this.state.completeMove(unit, { ...pending, kind: action });
     this.renderer.queueMovement(unit, from);
-    this.renderer.queueImpact(action, pending.x, pending.y);
-    this.tutorial.notify('capture-resolved');
+    if (attack) {
+      this.renderer.queueImpact(move.kind, move.x, move.y);
+      if (player) this.tutorial.notify('capture-resolved');
+    } else {
+      this.tutorial.notify('move-completed');
+    }
     this.finishMove(intent);
+    return true;
   }
 
   finishMove(action = {}) {
     this.state.clearSelection();
-    this.state.combatActionsCompleted += 1;
     this.logEvent('combat.action', action);
     this.checkEnd();
     if (this.state.finished) return;
@@ -860,7 +843,7 @@ export class GameApp {
       // A fresh worker isolates queued messages from previous requests.
       this.aiWorker?.terminate();
       this.aiWorker = null;
-      this.aiWorker = new Worker(new URL('./ai/AIWorker.js?v=20261130-qa002-1', import.meta.url), { type: 'module' });
+      this.aiWorker = new Worker(new URL('./ai/AIWorker.js?v=20261130-qa003-1', import.meta.url), { type: 'module' });
       this.aiWorker.onmessage = event => {
         if (!isCurrent() || !request.searching) return;
         if (!event.data || typeof event.data !== 'object' || Array.isArray(event.data)) {
@@ -931,60 +914,18 @@ export class GameApp {
 
   // This method accepts only a canonical action already validated by playAiTurn.
   executeAiAction(action) {
-    const unit = this.state.units.find(piece => piece.id === action.unitId);
-    if (action.kind === 'royal-swap') {
-      const partner = this.state.units.find(piece => piece.id === action.targetId);
-      if (this.state.swapRoyalPair(unit, partner)) this.finishMove(action);
-      else {
-        this.logEvent('ai.invalid-action', {action,reason:'invalid-royal-swap'});
-        // Both generators now share the swap capability checks. In case of an
-        // unexpected executor mismatch, try at most one non-swap alternative.
-        const alternative = legalActionsFor(this.state, this.level).find(move => move.kind !== 'royal-swap');
-        if (alternative) {
-          this.logEvent('ai.fallback', {action:alternative,source:'first-legal'}, false);
-          this.executeAiAction(alternative);
-        } else {
-          // A rule/executor mismatch is an internal error, not a worker retry.
-          // Surface it through the existing diagnostics instead of searching forever.
-          this.logEvent('diagnostic.warning', {code:'ai-no-executable-action'});
-          this.finishDraw();
-        }
-      }
-      return;
+    if (this.applyAndPresentCombatAction(action, { trusted: true })) return;
+    this.logEvent('ai.invalid-action', {action,reason:'executor-rejected-action'});
+    // Defensive recovery for an internal rule/executor mismatch (QA-002).
+    const alternative = legalActionsFor(this.state, this.level).find(move => move.kind !== 'royal-swap' &&
+      (move.unitId !== action.unitId || move.kind !== action.kind || move.x !== action.x ||
+       move.y !== action.y || move.targetId !== action.targetId));
+    if (alternative) {
+      this.logEvent('ai.fallback', {action:alternative,source:'first-legal'}, false);
+      if (this.applyAndPresentCombatAction(alternative, { trusted: true })) return;
     }
-
-    if (action.kind === 'move') {
-      this.moveUnit(unit, action);
-      return;
-    }
-
-    const target = this.state.units.find(piece => piece.id === action.targetId);
-    const intent = {...action,from:{x:unit.x,y:unit.y}};
-    if (this.state.rejectAttack(unit, target)) {
-      this.finishMove({...intent,rejected:true});
-      return;
-    }
-    const from = { x: unit.x, y: unit.y };
-    this.state.leaveOrigin(unit);
-
-    if (action.kind === 'capture') {
-      target.captured = true;
-      target.destroyed = false;
-      target.capturedBy = unit.team;
-      target.x = action.x;
-      target.y = action.y;
-    } else {
-      target.destroyed = true;
-      target.captured = false;
-      target.capturedBy = null;
-      target.x = null;
-      target.y = null;
-    }
-
-    this.state.completeMove(unit, action);
-    this.renderer.queueMovement(unit, from);
-    this.renderer.queueImpact(action.kind, action.x, action.y);
-    this.finishMove(intent);
+    this.logEvent('diagnostic.warning', {code:'ai-no-executable-action'});
+    this.finishDraw();
   }
 
   checkEnd() {
