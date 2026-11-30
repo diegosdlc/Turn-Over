@@ -75,6 +75,19 @@ class GameApp {
     this.matchLog.record(type, details, snapshot ? this.state : null);
   }
 
+  logMobility() {
+    const turn = this.state.currentTurn;
+    try {
+      const counts = {};
+      for (const team of ['player','enemy']) {
+        this.state.currentTurn = team;
+        counts[team] = legalActionsFor(this.state, this.level).length;
+      }
+      return counts;
+    } catch { return null; }
+    finally { this.state.currentTurn = turn; }
+  }
+
   beginMatchLog(reason) {
     this.matchLog.begin(this.level, this.state, {mode: this.isTestMode ? 'lab' : 'campaign', reason});
   }
@@ -701,7 +714,13 @@ class GameApp {
     this.checkEnd();
     if (this.state.finished) return;
     const closure = applyEncroachment(this.state, this.level);
-    if (closure.status !== 'inactive') this.logEvent('arena.closure', closure);
+    if (closure.status !== 'inactive') {
+      const mobility = this.logMobility();
+      this.logEvent('arena.closure', {...closure,mobility});
+      if ((closure.status === 'trapped' || closure.noNextCandidate) && mobility && (!mobility.player || !mobility.enemy)) {
+        this.logEvent('diagnostic.warning', {code:'arena-loss-with-immobile-band',mobility});
+      }
+    }
     this.checkEnd(); // A collapsing tile can destroy a king or the last unit.
     if (this.state.finished) return;
     if (closure.status === 'trapped' || closure.noNextCandidate) {
@@ -833,7 +852,9 @@ class GameApp {
       console.error('AI worker failed', this.level.id, error, request.progress?.completedDepth ?? null);
       this.logEvent('ai.failure', {message:String(error?.message ?? error).slice(0,500),completedDepth:request.progress?.completedDepth ?? null});
       // Preserve the best result already obtained, even if the worker stalls.
-      applyResult(request.progress?.action ?? emergencyAiAction(this.state, this.level, this.ai));
+      const fallback = request.progress?.action ?? emergencyAiAction(this.state, this.level, this.ai);
+      this.logEvent('ai.fallback', {action:fallback,source:request.progress?.action ? 'progress' : 'emergency'}, false);
+      applyResult(fallback);
     };
 
     try {
