@@ -1,5 +1,5 @@
-import { AIController } from './AIController.js?v=20261130-qa004-1';
-import { GameState } from '../core/GameState.js?v=20261118-deployment-points-1';
+import { AIController } from './AIController.js?v=20261130-qa005-1';
+import { GameState } from '../core/GameState.js?v=20261130-qa005-1';
 
 // Only clone the rules-facing level data, not UI metadata or behavior hooks.
 // The authoritative state remains on the main thread.
@@ -7,7 +7,7 @@ export function aiRequestFor(state, level) {
   const { level: originalLevel, ...snapshot } = state;
   return {
     snapshot,
-    level: { board: level.board, rules: level.rules, boardElements: level.boardElements },
+    level: { id: level.id, board: level.board, rules: level.rules, boardElements: level.boardElements },
     config: level.ai
   };
 }

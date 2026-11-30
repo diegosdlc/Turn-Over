@@ -112,3 +112,7 @@ Las columnas `material`, `captured`, `mobility`, `space`, `objective`, `prisoner
 `center_control` premia la ocupación (doble peso) y el acceso legal a las casillas centrales por piezas distintas del rey; `development` premia avanzar esas piezas desde las filas iniciales hasta el centro, sin premiar seguir avanzando más allá. `quiet_king` favorece alternativas no regias entre jugadas de puntuación similar, salvo para capturas, reyes amenazados, trampas o resultados terminales. El perfil agresivo de supervivencia conserva su evaluación original (estos tres pesos son cero).
 
 Los valores son números finitos entre **0 y 2000**. El parser valida la cabecera, los perfiles repetidos, los números y las referencias inexistentes desde `levels.csv`. Si se edita un perfil, los niveles que lo utilizan lo heredan automáticamente al recargar la página. No se cambian las reglas de movimiento ni las condiciones de victoria; solo la puntuación de las jugadas.
+
+## Determinismo de IA (QA-005)
+
+`ai_randomness=0` elimina el margen de puntuación y el desempate aleatorio. La partida normal mantiene el límite temporal; la simulación puede elegir un límite por nodos y semilla reproducible. Véase [DETERMINISM.md](DETERMINISM.md).

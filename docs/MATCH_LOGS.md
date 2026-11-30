@@ -22,3 +22,5 @@ Validación: `npm test` (incluye `tests/match-log.test.js`). En navegador, jugar
 ### Diagnóstico de acciones de IA (QA-002)
 
 `ai.invalid-action` y `ai.no-action` indican resultados que no coinciden con las acciones legales del tablero al aplicarse; `legalCount` distingue una banda inmóvil de una respuesta inválida. `ai.fallback` registra la acción legal finalmente elegida y el origen (`progress`, `emergency`, `first-legal`). `ai.failure` registra fallos del worker y watchdog. Una banda sin acciones legales usa el ciclo de turno perdido/tablas sin volver a lanzar una búsqueda por una respuesta nula. Los mensajes de peticiones anteriores no se reutilizan.
+
+Desde QA-005, el encabezado registra `matchSeed` y `randomVersion`; cada snapshot conserva la semilla maestra y el cursor del cierre. `ai.request` registra `decisionSeed`, y las estadísticas de `ai.result` incluyen modo de presupuesto, nodos y corte. Véase [DETERMINISM.md](DETERMINISM.md).

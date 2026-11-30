@@ -1,14 +1,18 @@
 import { legalActionsFor, optionsFor } from '../core/rules.js?v=20261130-qa002-1';
-import { GameState } from '../core/GameState.js?v=20261130-ai-position-1';
+import { GameState } from '../core/GameState.js?v=20261130-qa005-1';
 import { applyCombatAction, completeTurnLifecycle } from '../core/TurnEngine.js?v=20261130-qa004-1';
 import { objectiveScoreFor, victoryResultFor } from '../core/victory.js?v=20260822-victory-1';
+import { aiDecisionSeed, createSeededRandom } from '../core/SeededRandom.js';
 
 export const DEFAULT_AI_SEARCH_BUDGET_MS = 4000;
 const SEARCH_TIMEOUT = Symbol('AI search deadline');
+const NODE_LIMIT = Symbol('AI search node limit');
 const monotonicNow = () => globalThis.performance?.now() ?? Date.now();
 
 function checkDeadline(search) {
-  if (search.now() >= search.deadline) throw SEARCH_TIMEOUT;
+  if (search.nodeLimit !== null) {
+    if (search.nodes >= search.nodeLimit) throw NODE_LIMIT;
+  } else if (search.now() >= search.deadline) throw SEARCH_TIMEOUT;
 }
 
 export class AIController {
@@ -17,6 +21,10 @@ export class AIController {
     this.depth = Number.isFinite(config.depth) ? Math.max(1, Math.floor(config.depth)) : 2;
     this.searchBudgetMs = Number.isFinite(config.searchBudgetMs) && config.searchBudgetMs > 0
       ? config.searchBudgetMs : DEFAULT_AI_SEARCH_BUDGET_MS;
+    this.searchBudgetNodes = config.searchBudgetNodes ?? null;
+    if (this.searchBudgetNodes !== null && (!Number.isSafeInteger(this.searchBudgetNodes) || this.searchBudgetNodes < 1)) {
+      throw new RangeError('searchBudgetNodes must be a positive safe integer');
+    }
     this.randomness = config.randomness ?? 0.08;
     // A tunable assault profile is active only in survival. Other objectives
     // retain their existing material-conscious minimax evaluation.
@@ -49,11 +57,14 @@ export class AIController {
     return !state.finished && state.currentTurn === this.team;
   }
 
-  chooseAction(state, level, { now = monotonicNow, onProgress = null, pruneRoot = true, random = Math.random } = {}) {
+  chooseAction(state, level, { now = monotonicNow, onProgress = null, pruneRoot = true, random = null } = {}) {
     const started = now();
-    const search = { now, deadline: started + this.searchBudgetMs, nodes: 0 };
+    const decisionSeed = aiDecisionSeed(state, level);
+    const chooseRandom = random ?? createSeededRandom(decisionSeed);
+    const search = { now, deadline: started + this.searchBudgetMs, nodeLimit: this.searchBudgetNodes, nodes: 0 };
+    const budget = { mode: search.nodeLimit === null ? 'time' : 'nodes', nodeLimit: search.nodeLimit, decisionSeed };
     const actions = state.finished || state.isDeploying?.() || victoryResultFor(state, level) ? [] : legalActions(state, level);
-    this.lastSearch = { completedDepth: 0, timedOut: false, elapsedMs: 0 };
+    this.lastSearch = { ...budget, completedDepth: 0, timedOut: false, nodeLimitReached: false, elapsedMs: 0, nodes: 0, bestScore: null };
     if (!actions.length) return null;
 
     // Iterative deepening retains the best fully evaluated iteration. A partial
@@ -63,6 +74,7 @@ export class AIController {
     let partial = [];
     let completedDepth = 0;
     let timedOut = false;
+    let nodeLimitReached = false;
     try {
       for (let depth = 1; depth <= this.depth; depth++) {
         partial = [];
@@ -73,7 +85,7 @@ export class AIController {
           // Fail-low values are upper bounds, not exact scores.
           const alpha = pruneRoot && depth > 1 && Number.isFinite(best) &&
             this.randomness >= 0 && this.randomness <= 1
-            ? best - Math.abs(best * this.randomness + 8) - 1e-7 : -Infinity;
+            ? best - randomnessMargin(best, this.randomness) - 1e-7 : -Infinity;
           item.next ??= simulate(state, level, item.action);
           const score = minimax(item.next, level, depth - 1, alpha, Infinity, this.team, this, search);
           const exact = score > alpha || alpha === -Infinity;
@@ -89,21 +101,27 @@ export class AIController {
         onProgress?.({ action: completed[0].action, completedDepth });
       }
     } catch (error) {
-      if (error !== SEARCH_TIMEOUT) throw error;
-      timedOut = true;
+      if (error !== SEARCH_TIMEOUT && error !== NODE_LIMIT) throw error;
+      timedOut = error === SEARCH_TIMEOUT;
+      nodeLimitReached = error === NODE_LIMIT;
     }
 
     const scored = completed.length ? completed : partial.filter(item => item.exact).sort((a, b) => b.score - a.score);
-    this.lastSearch = { completedDepth, timedOut, elapsedMs: Math.max(0, now() - started),
+    this.lastSearch = { ...budget, completedDepth, timedOut, nodeLimitReached, elapsedMs: Math.max(0, now() - started),
       nodes: search.nodes, bestScore: scored[0]?.score ?? null };
     if (!scored.length) return orderedActions(state, actions, this, level)[0];
     // Never randomize away an immediate forced win or into a forced loss.
-    const candidates = scored.filter(item => item.score >= scored[0].score - Math.abs(scored[0].score * this.randomness + 8) &&
+    const candidates = scored.filter(item => item.score >= scored[0].score - randomnessMargin(scored[0].score, this.randomness) &&
       (scored[0].score !== 100000 || item.score === 100000) &&
       (scored[0].score === -100000 || item.score !== -100000));
     const preferred = preferPositionalCandidates(state, level, candidates, this);
-    return preferred[Math.floor(random() * preferred.length)]?.action ?? scored[0].action;
+    // Zero disables both the tolerance and stochastic tie-breaking.
+    return (this.randomness === 0 ? preferred[0] : preferred[Math.floor(chooseRandom() * preferred.length)])?.action ?? scored[0].action;
   }
+}
+
+export function randomnessMargin(best, randomness) {
+  return randomness === 0 ? 0 : Math.abs(best * randomness + 8);
 }
 
 export function legalActions(state, level) {
@@ -156,6 +174,7 @@ function minimax(state, level, depth, alpha, beta, aiTeam, ai, search) {
   if (maximizing) {
     let best = -Infinity;
     for (const action of actions) {
+      if (search.nodeLimit !== null) checkDeadline(search);
       best = Math.max(best, minimax(simulate(state, level, action), level, depth - 1, alpha, beta, aiTeam, ai, search));
       alpha = Math.max(alpha, best);
       if (beta <= alpha) break;
@@ -165,6 +184,7 @@ function minimax(state, level, depth, alpha, beta, aiTeam, ai, search) {
 
   let best = Infinity;
   for (const action of actions) {
+    if (search.nodeLimit !== null) checkDeadline(search);
     best = Math.min(best, minimax(simulate(state, level, action), level, depth - 1, alpha, beta, aiTeam, ai, search));
     beta = Math.min(beta, best);
     if (beta <= alpha) break;

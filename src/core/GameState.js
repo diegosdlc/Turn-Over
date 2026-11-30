@@ -7,6 +7,7 @@ import {
 } from './evolution.js?v=20260821-evolution-3';
 import { pointCostForUnit } from '../content/balance.js?v=20261130-ai-position-1';
 import { facingForDisplacement } from './facing.js';
+import { hashSeed, validSeed, seedStreams } from './SeededRandom.js';
 
 const NEXT_TEAM = Object.freeze({ player: 'enemy', enemy: 'player' });
 const OPPOSITE_FACING = Object.freeze({ north: 'south', south: 'north' });
@@ -16,14 +17,6 @@ function clone(value) {
   return typeof structuredClone === 'function'
     ? structuredClone(value)
     : JSON.parse(JSON.stringify(value));
-}
-
-function seedForLevel(id) {
-  let seed = 2166136261;
-  for (const character of String(id)) {
-    seed = Math.imul(seed ^ character.charCodeAt(0), 16777619) >>> 0;
-  }
-  return seed;
 }
 
 function physicallyActive(unit) {
@@ -149,8 +142,10 @@ export function planDeploymentWaves(units, costOf) {
 }
 
 export class GameState {
-  constructor(level) {
+  constructor(level, { seed = hashSeed(level.id ?? '') } = {}) {
+    if (!validSeed(seed)) throw new RangeError('Seed must be an unsigned 32-bit integer');
     this.level = level;
+    this.matchSeed = seed;
     this.reset();
   }
 
@@ -158,7 +153,8 @@ export class GameState {
     this.boardElements = clone(this.level.boardElements ?? []);
     this.combatActionsCompleted = 0;
     this.pendingClosure = null;
-    this.encroachmentSeed = seedForLevel(this.level.id ?? '');
+    this.encroachmentSeed = seedStreams(this.matchSeed).arena;
+    this.turnResult = null;
     this.units = clone(this.level.units).map(unit => ({
       ...unit,
       evolutionStage: normalizeEvolutionStage(unit),

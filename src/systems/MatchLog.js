@@ -1,6 +1,8 @@
+import { RANDOM_VERSION } from '../core/SeededRandom.js';
+
 // Local playtest diagnostics. Never write into campaign/session storage or send telemetry.
 export const MATCH_LOG_KEY = 'turn-over:match-logs:v1';
-export const MATCH_LOG_BUILD = '20261130-match-logs-1';
+export const MATCH_LOG_BUILD = '20261130-qa005-1';
 const MAX_MATCHES = 8;
 const MAX_EVENTS = 300;
 const MAX_BYTES = 1000000; // conservative character limit for browser storage
@@ -13,6 +15,7 @@ export function matchSnapshot(state) {
     actions: state.combatActionsCompleted ?? 0, rounds: state.roundsElapsed ?? 0,
     deploymentRound: state.deploymentRound, deploymentTurn: state.deploymentTurn,
     pendingClosure: state.pendingClosure ?? null, encroachmentSeed: state.encroachmentSeed,
+    matchSeed: state.matchSeed,
     teamEvolution: state.teamEvolution, pendingCapture: state.pendingCapture ?? null,
     units: (state.units ?? []).map(u => ({
       id:u.id, team:u.team, factionId:u.factionId, pieceType:u.pieceType,
@@ -46,7 +49,7 @@ export class MatchLog {
       const startedAt = this.now();
       this.current = {
         id: globalThis.crypto?.randomUUID?.() ?? startedAt + '-' + Math.random().toString(36).slice(2),
-        build: MATCH_LOG_BUILD, startedAt, mode, reason,
+        build: MATCH_LOG_BUILD, startedAt, mode, reason, randomVersion:RANDOM_VERSION, matchSeed:state.matchSeed,
         levelId:level.id, teams:copy(level.teams ?? {}), rules:copy(level.rules ?? {}),
         board:copy(level.board ?? {}), ai:copy(level.ai ?? null),
         droppedEvents:0, events:[]

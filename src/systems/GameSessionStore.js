@@ -1,3 +1,5 @@
+import { validSeed } from '../core/SeededRandom.js';
+
 export function restoreSessionState(state, savedState) {
   if (!Array.isArray(savedState?.units)) return;
 
@@ -25,6 +27,7 @@ export function restoreSessionState(state, savedState) {
     ? {x: pending.x, y: pending.y, forAction: pending.forAction} : null;
   state.combatActionsCompleted = Number.isSafeInteger(savedState.combatActionsCompleted) && savedState.combatActionsCompleted >= 0
     ? savedState.combatActionsCompleted : 0;
+  if (validSeed(savedState.matchSeed)) state.matchSeed = savedState.matchSeed;
   state.encroachmentSeed = Number.isSafeInteger(savedState.encroachmentSeed)
     ? savedState.encroachmentSeed >>> 0 : state.encroachmentSeed;
   // Older in-progress campaigns were saved before the free mission king existed.
@@ -105,6 +108,7 @@ export class GameSessionStore {
           units: state.units,
           boardElements: state.boardElements,
           combatActionsCompleted: state.combatActionsCompleted,
+          matchSeed: state.matchSeed,
           encroachmentSeed: state.encroachmentSeed,
           pendingClosure: state.pendingClosure,
           currentTurn: state.currentTurn,

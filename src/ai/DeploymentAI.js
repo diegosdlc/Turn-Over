@@ -1,5 +1,7 @@
+import { decisionSeed } from '../core/SeededRandom.js';
+
 // Simple objective-aware, deterministic setup heuristics. Does not use combat turns.
-export function deployEnemyWave(state, level) {
+export function deployEnemyWave(state, level, { randomizeTies = false } = {}) {
   if (!state.isAlternatingDeployment() || state.deploymentTurn !== 'enemy') return;
   const plannedIds = new Set(state.enemyDeploymentPlan().waves[state.deploymentRound - 1]);
   const available = state.deploymentRoster('enemy').filter(unit => unit.inReserve && plannedIds.has(unit.id));
@@ -16,7 +18,12 @@ export function deployEnemyWave(state, level) {
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       if (state.canDeployAt(unit, x, y)) cells.push({ x, y, score: scoreCell(state, level, unit, x, y, size) });
     }
-    cells.sort((a, b) => b.score - a.score || a.y - b.y || a.x - b.x);
+    // Preserve production CSV placements and deterministic coordinate ordering.
+    // Simulations may opt into seeded variation among exactly tied fallback cells.
+    if (randomizeTies) for (const cell of cells) {
+      cell.tie = decisionSeed(state, 'deployment', state.deploymentRound, unit.id, cell.x, cell.y);
+    }
+    cells.sort((a, b) => b.score - a.score || (randomizeTies ? a.tie - b.tie : 0) || a.y - b.y || a.x - b.x);
     if (cells.length) state.placeDeploymentUnit(unit, cells[0].x, cells[0].y);
   }
 }
