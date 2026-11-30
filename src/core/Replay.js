@@ -1,11 +1,11 @@
-import { GameState } from './GameState.js?v=20261130-qa005-1';
+import { GameState } from './GameState.js?v=20261130-qa007-rescue-1';
 import { applyCombatAction, completeTurnLifecycle, resolveTurnLifecycle } from './TurnEngine.js?v=20261130-qa004-1';
 import { BALANCE } from '../content/balance.js?v=20261130-ai-position-1';
 import { RANDOM_VERSION } from './SeededRandom.js';
 
 // Bump when rules or the replay contract change incompatibly.
 export const REPLAY_VERSION = 1;
-export const REPLAY_ENGINE = '20261130-qa006-1';
+export const REPLAY_ENGINE = '20261130-qa007-rescue-1';
 const jsonCopy = value => JSON.parse(JSON.stringify(value));
 const STATE_KEYS = [
   'units','boardElements','combatActionsCompleted','pendingClosure','encroachmentSeed','matchSeed',

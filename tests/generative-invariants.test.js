@@ -77,3 +77,7 @@ test('small positions compare fully evaluated pruned and unpruned root scores',(
     assert.equal(stateHash(state),before);
   }
 });
+
+test('regression: generated survival sequence 303 must not release two active pieces onto one tile',()=>{
+  verify({seed:303,mission:'survive',choices:[1172320184,0,4073583898,4281872714,653625663,0,3393292643,530319631,313585442,947716602,0,1,0]});
+});

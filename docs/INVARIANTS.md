@@ -16,3 +16,7 @@ QA_CASE='{"seed":1,"mission":"elimination","choices":[0,1,2]}' npm run test:inva
 ```
 
 - Reducción delta-debugging de las palabras de elección: elimina bloques y simplifica valores, hasta 80 intentos; cada candidato vuelve a generar las acciones legales en su nueva posición y conserva el código de fallo (o mensaje de excepción). Es una reducción de secuencia, no necesariamente el menor tablero/roster posible. El despliegue se reproduce desde su semilla; no se reduce todavía. Los artefactos permiten promover el fallo a una fixture permanente.
+
+## Primer contraejemplo real
+
+La semilla 303 de supervivencia detectó INV-02 en la [primera ejecución CI](https://github.com/diegosdlc/Turn-Over/actions/runs/46530823852). El rescate liberaba a todos los aliados acumulados al abandonar una casilla. Se conserva la secuencia reducida como regresión y se verifica salida normal y rechazo por escudo. La nueva regla libera uno por salida; el resto permanece congelado y puede rescatarse después.

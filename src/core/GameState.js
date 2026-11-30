@@ -50,13 +50,16 @@ export function completeUnitMove(state, level, unit, action) {
   return evolved;
 }
 
+// Captures can stack multiple friendly prisoners on a tile. Vacating it
+// makes room for exactly one active unit, not the entire stack. Preserve the
+// remaining prisoners and release them in stable roster order on later exits.
 function releaseFriendlyPrisoners(state, x, y, team) {
-  state.units
-    .filter(piece => piece.captured && !piece.destroyed && piece.x === x && piece.y === y && piece.team === team)
-    .forEach(piece => {
-      piece.captured = false;
-      piece.capturedBy = null;
-    });
+  if (x == null || y == null) return;
+  const prisoner = state.units.find(piece => piece.captured && !piece.destroyed &&
+    piece.x === x && piece.y === y && piece.team === team);
+  if (!prisoner) return;
+  prisoner.captured = false;
+  prisoner.capturedBy = null;
 }
 
 export function applyRookShieldRejection(state, level, attacker, target) {
@@ -453,13 +456,7 @@ export class GameState {
   }
 
   releaseFriendlyPrisonerFrom(x, y, team) {
-    if (x == null || y == null) return;
-    this.prisonersAt(x, y)
-      .filter(piece => piece.team === team)
-      .forEach(piece => {
-        piece.captured = false;
-        piece.capturedBy = null;
-      });
+    releaseFriendlyPrisoners(this, x, y, team);
   }
 
   leaveOrigin(unit) {

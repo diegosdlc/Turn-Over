@@ -1,9 +1,9 @@
 import { RANDOM_VERSION } from '../core/SeededRandom.js';
-import { createReplayHeader, makeReplayStep } from '../core/Replay.js?v=20261130-qa006-1';
+import { createReplayHeader, makeReplayStep } from '../core/Replay.js?v=20261130-qa007-rescue-1';
 
 // Local playtest diagnostics. Never write into campaign/session storage or send telemetry.
 export const MATCH_LOG_KEY = 'turn-over:match-logs:v1';
-export const MATCH_LOG_BUILD = '20261130-qa006-1';
+export const MATCH_LOG_BUILD = '20261130-qa007-rescue-1';
 const MAX_MATCHES = 8;
 const MAX_EVENTS = 300;
 const MAX_BYTES = 1000000; // conservative character limit for browser storage

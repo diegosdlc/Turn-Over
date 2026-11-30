@@ -1,5 +1,5 @@
 import { legalActionsFor, optionsFor } from '../core/rules.js?v=20261130-qa002-1';
-import { GameState } from '../core/GameState.js?v=20261130-qa005-1';
+import { GameState } from '../core/GameState.js?v=20261130-qa007-rescue-1';
 import { applyCombatAction, completeTurnLifecycle } from '../core/TurnEngine.js?v=20261130-qa004-1';
 import { objectiveScoreFor, victoryResultFor } from '../core/victory.js?v=20260822-victory-1';
 import { aiDecisionSeed, createSeededRandom } from '../core/SeededRandom.js';

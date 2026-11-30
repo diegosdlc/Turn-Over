@@ -186,3 +186,7 @@ Survival (`tutorial-04`) has an asymmetric 20-point player budget against 30 ene
 ## AI profile balance tables
 
 Six CSV files live under `balance/`: piece costs, campaign levels, enemy formations, obstacles, tactical `ai-profiles.csv` and test-only `player-presets.csv`. The runtime reads AI profiles at startup and levels refer to them by `ai_profile`. The shared minimax uses the profile's evaluation weights and tactical threat/chase/king safety scores; survival assault also reads the profile's elimination, attacker preservation and destruction bonuses. Levels still configure search depth, randomness, delay and aggression independently. Maintain level CSV + profile CSV foreign-key validation and do not hardcode profiles into game logic.
+
+## Stacked prisoner rescue (QA-007)
+
+If multiple friendly prisoners share a vacated tile, release only the first in stable roster order; remaining prisoners stay frozen and can be rescued on subsequent exits. Applies to normal moves and shield displacement. One physically active unit per cell is invariant; do not destroy or relocate additional prisoners implicitly.
