@@ -16,7 +16,7 @@ const HEADERS = Object.freeze({
   enemies: 'level_id,unit_id,piece_type,faction,facing,evolution_stage,x,y',
   obstacles: 'level_id,obstacle_id,x,y,type,blocking,asset,scale,y_offset',
   playerPresets: 'level_id,unit_id,piece_type,faction,facing,evolution_stage',
-  aiProfiles: 'profile_id,material,captured,mobility,space,objective,prisoner_safety,rescue_potential,pursuit,threat,king_safety,survival_target,own_force,destroy_bonus'
+  aiProfiles: 'profile_id,material,captured,mobility,space,objective,prisoner_safety,rescue_potential,pursuit,threat,king_safety,survival_target,own_force,destroy_bonus,center_control,development,quiet_king'
 });
 const VICTORIES = new Set(['elimination', 'escort-king', 'capture-king', 'survive']);
 
@@ -82,7 +82,10 @@ export function parseBalanceTables({ pieces, levels, enemies, obstacles, playerP
         kingSafety: positive('king_safety'),
         survivalTarget: positive('survival_target'),
         ownForce: positive('own_force'),
-        destroyBonus: positive('destroy_bonus')
+        destroyBonus: positive('destroy_bonus'),
+        centerControl: positive('center_control'),
+        development: positive('development'),
+        quietKing: positive('quiet_king')
       }
     };
   }
