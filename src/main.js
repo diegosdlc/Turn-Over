@@ -23,7 +23,7 @@ import { deployEnemyWave } from './ai/DeploymentAI.js?v=20261118-deployment-poin
 
 import { browserMatchLog } from './systems/MatchLog.js?v=20261130-match-logs-1';
 
-class GameApp {
+export class GameApp {
   constructor() {
     this.board = document.querySelector('#board');
     this.gameShell = document.querySelector('#game-shell');
@@ -861,11 +861,11 @@ class GameApp {
     try {
       this.aiWorker ??= new Worker(new URL('./ai/AIWorker.js?v=20261130-skipped-turn-1', import.meta.url), { type: 'module' });
       this.aiWorker.onmessage = event => {
-        if (!isCurrent()) return;
+        if (!isCurrent() || !request.searching) return;
         if (event.data.progress) {
           request.progress = event.data.progress;
           return;
-        }o
+        }
         if (event.data.error) {
           fail(event.data.error);
           return;
@@ -1117,4 +1117,5 @@ class GameApp {
   }
 }
 
-new GameApp().start();
+// Importing the controller in Node tests must not start a browser session.
+if (typeof document !== 'undefined') new GameApp().start();

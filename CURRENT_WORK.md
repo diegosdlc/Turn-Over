@@ -95,7 +95,7 @@ The green faction pawn uses turquoise glass WebP sprites: north shows its back a
 
 ## Quality roadmap / next focus (2026-11-30)
 
-The technical audit and automated testing backlog are tracked in [docs/QA_ROADMAP.md](docs/QA_ROADMAP.md). Start with **QA-001** (worker final-result handler), then address each task individually, adding regression evidence and updating its status. The roadmap distinguishes static findings from unvalidated strategic risks; no fixes have been applied by the audit itself.
+The technical audit and automated testing backlog are tracked in [docs/QA_ROADMAP.md](docs/QA_ROADMAP.md). **QA-001** (worker final-result handler): fix applied, targeted controller reproduction passed; full CI and browser verification pending. Continue with QA-002 after verification. Address each task individually, adding regression evidence and updating its status.
 
 ## Remaining work / next focus
 
