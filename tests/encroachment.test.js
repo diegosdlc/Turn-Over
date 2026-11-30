@@ -211,3 +211,58 @@ test('the AI sees the warned tile but its search must not consume the warning', 
   assert.deepEqual(state.pendingClosure,pending);
   assert.equal(state.boardElements.filter(item=>item.type==='encroachment').length,0);
 });
+
+function blockedTurnFixture(blockedTeam = 'enemy', bothBlocked = false) {
+  const {level,state}=ready('tutorial-01');
+  const player=state.units.find(u=>u.team==='player' && u.pieceType===(blockedTeam==='player' || bothBlocked ? 'pawn' : 'king'));
+  const enemy=state.units.find(u=>u.team==='enemy' && u.pieceType===(blockedTeam==='enemy' || bothBlocked ? 'pawn' : 'king'));
+  state.units=[player,enemy];
+  Object.assign(player,{x:0,y:2,inReserve:false,captured:false,destroyed:false,evolutionStage:'base'});
+  Object.assign(enemy,{x:0,y:1,inReserve:false,captured:false,destroyed:false,evolutionStage:'base'});
+  state.boardElements=[];
+  state.combatActionsCompleted=10;
+  return {level,state,player,enemy};
+}
+
+for (const team of ['player','enemy']) {
+  test('an already immobile '+team+' passes without a forced arena loss, even with a pending warning', () => {
+    const {level,state}=blockedTurnFixture(team);
+    const other=team==='enemy' ? 'player' : 'enemy';
+    assert.equal(victoryResultFor(state,level),null);
+    assert.ok(movesFor(state,level,other).length>0);
+    assert.equal(movesFor(state,level,team).length,0);
+    state.pendingClosure={x:7,y:7,forAction:10};
+    const seed=state.encroachmentSeed;
+    assert.equal(applyEncroachment(state,level).status,'deferred');
+    assert.equal(state.currentTurn,team);
+    assert.equal(state.pendingClosure,null);
+    assert.equal(state.boardElements.length,0);
+    assert.equal(state.encroachmentSeed,seed);
+    assert.equal(state.combatActionsCompleted,10);
+    assert.equal(state.finished,false);
+  });
+}
+
+test('if both bands are immobile the arena defers so the normal draw can resolve', () => {
+  const {level,state}=blockedTurnFixture('enemy',true);
+  assert.equal(victoryResultFor(state,level),null);
+  assert.equal(movesFor(state,level,'player').length,0);
+  assert.equal(movesFor(state,level,'enemy').length,0);
+  assert.equal(applyEncroachment(state,level).status,'deferred');
+  assert.equal(state.pendingClosure,null);
+});
+
+test('warnings resume with a full action of notice once both bands can move again', () => {
+  const {level,state,player}=blockedTurnFixture();
+  assert.equal(applyEncroachment(state,level).status,'deferred');
+  player.x=1;player.y=3;
+  state.combatActionsCompleted=11;
+  assert.ok(movesFor(state,level,'enemy').length>0);
+  const resumed=applyEncroachment(state,level);
+  assert.equal(resumed.status,'warning');
+  assert.equal(resumed.warning.forAction,12);
+  assert.equal(state.boardElements.length,0);
+  state.combatActionsCompleted=12;
+  assert.equal(applyEncroachment(state,level).status,'blocked');
+  assert.equal(state.boardElements.length,1);
+});
