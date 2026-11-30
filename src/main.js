@@ -146,6 +146,7 @@ class GameApp {
     document.querySelector('#home-settings').addEventListener('click', () => this.openSettings());
     document.querySelector('#game-settings').addEventListener('click', () => this.openSettings());
     document.querySelector('#export-match-logs')?.addEventListener('click', () => this.exportMatchLogs());
+    window.addEventListener('game:export-match-logs', () => this.exportMatchLogs());
     document.querySelector('#close-settings').addEventListener('click', () => this.settingsDialog.close());
     document.querySelector('#settings-language')?.addEventListener('change', event => setLanguage(event.target.value));
     document.querySelector('#settings-gender')?.addEventListener('change', event => setGender(event.target.value));
