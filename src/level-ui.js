@@ -86,6 +86,9 @@ function notebookSections() {
         <div class="notebook-settings-row"><label for="notebook-language">${t('ui.settings.language')}</label><select id="notebook-language"><option value="es">${t('ui.language.es')}</option><option value="en">${t('ui.language.en')}</option></select></div>
         <div class="notebook-settings-row"><label for="notebook-gender">${t('ui.settings.gender')}</label><select id="notebook-gender"><option value="masculine">${t('ui.gender.masculine')}</option><option value="feminine">${t('ui.gender.feminine')}</option><option value="neutral">${t('ui.gender.neutral')}</option></select></div>
         <label class="notebook-tutorial-toggle"><input id="notebook-tutorials" type="checkbox"> ${t('ui.faction.tutorials')}</label>
+        <h3>${t('ui.logs.title')}</h3>
+        <button id="notebook-export-match-logs" type="button" class="primary-button">${t('ui.logs.export')}</button>
+        <p>${t('ui.logs.help')}</p>
         <p>${playerText('player.greeting')}</p><p>${t('notebook.settings.audio_help')}</p><h3>${t('notebook.settings.labs')}</h3>
         <div class="notebook-lab-list"><label class="notebook-lab-label" for="notebook-mechanics-lab">${t('notebook.settings.scenario')}</label>
         <select id="notebook-mechanics-lab" class="notebook-lab-select"><option value="">${t('notebook.settings.select_lab')}</option>${mechanicsLabOptions()}</select></div>` }
@@ -219,6 +222,9 @@ class NotebookUI {
   }
 
   bindSettingsControls() {
+    this.root.querySelector('#notebook-export-match-logs')?.addEventListener('click', () => {
+      window.dispatchEvent(new Event('game:export-match-logs'));
+    });
     const language = this.root.querySelector('#notebook-language');
     const gender = this.root.querySelector('#notebook-gender');
     if (language) { language.value = getLanguage(); language.addEventListener('change', () => setLanguage(language.value)); }
