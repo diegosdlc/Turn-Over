@@ -58,7 +58,7 @@ export class AIController {
 
     // Iterative deepening retains the best fully evaluated iteration. A partial
     // first iteration is still preferable to returning no move at all.
-    let ordered = orderedActions(state, actions, this, true).map(action => ({ action, next: null }));
+    let ordered = orderedActions(state, actions, this, level).map(action => ({ action, next: null }));
     let completed = [];
     let partial = [];
     let completedDepth = 0;
@@ -96,7 +96,7 @@ export class AIController {
     const scored = completed.length ? completed : partial.filter(item => item.exact).sort((a, b) => b.score - a.score);
     this.lastSearch = { completedDepth, timedOut, elapsedMs: Math.max(0, now() - started),
       nodes: search.nodes, bestScore: scored[0]?.score ?? null };
-    if (!scored.length) return orderedActions(state, actions, this, true)[0];
+    if (!scored.length) return orderedActions(state, actions, this, level)[0];
     // Never randomize away an immediate forced win or into a forced loss.
     const candidates = scored.filter(item => item.score >= scored[0].score - Math.abs(scored[0].score * this.randomness + 8) &&
       (scored[0].score !== 100000 || item.score === 100000) &&
@@ -112,7 +112,7 @@ export function legalActions(state, level) {
 
 // Order tactical moves first for alpha-beta cutoffs. All legal moves remain
 // eligible; order does not change the evaluation or the configured depth.
-function orderedActions(state, actions, ai, root = false) {
+function orderedActions(state, actions, ai, rootLevel = null) {
   const attacks = [];
   const quiet = [];
   for (const action of actions) {
@@ -127,10 +127,9 @@ function orderedActions(state, actions, ai, root = false) {
   attacks.sort((a, b) => b.priority - a.priority);
   // A deadline before the first completed evaluation must not systematically
   // select the first king in the roster. Captures retain absolute priority.
-  if (root && ai.tactics.quietKing > 0) {
-    const byId = new Map(state.units.map(unit => [unit.id, unit]));
-    quiet.sort((a,b) => Number(byId.get(a.unitId)?.pieceType === 'king' && a.kind === 'move') -
-      Number(byId.get(b.unitId)?.pieceType === 'king' && b.kind === 'move'));
+  if (rootLevel && ai.tactics.quietKing > 0) {
+    const isQuietKing = quietKingPredicate(state, rootLevel);
+    quiet.sort((a,b) => Number(isQuietKing(a)) - Number(isQuietKing(b)));
   }
   return [...attacks.map(item => item.action), ...quiet];
 }
@@ -141,7 +140,7 @@ export function emergencyAiAction(state, level, ai) {
   // when possible and prefer tactical actions over arbitrary piece order.
   const warning = state.pendingClosure;
   const safe = actions.filter(action => !warning || action.x !== warning.x || action.y !== warning.y);
-  return orderedActions(state, safe.length ? safe : actions, ai, true)[0] ?? null;
+  return orderedActions(state, safe.length ? safe : actions, ai, level)[0] ?? null;
 }
 
 function minimax(state, level, depth, alpha, beta, aiTeam, ai, search) {
@@ -497,20 +496,20 @@ export function positionalScore(state, level, aiTeam, ai, movesFor = optionsFor)
 export function preferPositionalCandidates(state, level, candidates, ai) {
   const tolerance = ai.tactics?.quietKing ?? 0;
   if (!tolerance || candidates.length < 2 || Math.abs(candidates[0].score) >= 100000) return candidates;
+  const isQuietKing = quietKingPredicate(state, level);
+  const threshold = candidates[0].score - tolerance;
+  const alternatives = candidates.filter(item => item.score >= threshold && !isQuietKing(item.action));
+  return alternatives.length ? alternatives : candidates;
+}
+
+function quietKingPredicate(state, level) {
   const team = state.currentTurn;
   const opponent = team === 'enemy' ? 'player' : 'enemy';
-  const kings = state.units.filter(u => state.active(u) && u.team === team && u.pieceType === 'king');
   // Do not discourage saving a king threatened by capture or an announced trap.
-  const expendableKingMove = item => {
-    if (item.action.kind !== 'move') return false;
-    const king = kings.find(u => u.id === item.action.unitId);
-    if (!king) return false;
-    if (state.pendingClosure?.x === king.x && state.pendingClosure?.y === king.y) return false;
-    return !canTeamReachSquare(state,level,opponent,king.x,king.y,['capture']);
-  };
-  const threshold = candidates[0].score - tolerance;
-  const alternatives = candidates.filter(item => item.score >= threshold && !expendableKingMove(item));
-  return alternatives.length ? alternatives : candidates;
+  const safeKingIds = new Set(state.units.filter(u => state.active(u) && u.team === team &&
+    u.pieceType === 'king' && !(state.pendingClosure?.x === u.x && state.pendingClosure?.y === u.y) &&
+    !canTeamReachSquare(state,level,opponent,u.x,u.y,['capture'])).map(u=>u.id));
+  return action => action.kind === 'move' && safeKingIds.has(action.unitId);
 }
 
 function proximityScore(state, team) {
