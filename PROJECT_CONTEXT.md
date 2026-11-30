@@ -11,6 +11,8 @@ This document is the durable development context for **Turn Over** across local 
 Repository: `diegosdlc/Turn-Over`  
 Default branch: `main`
 
+**Development workflow:** Work directly on `main` by default. Create a pull request only when the project owner explicitly requests one; do not create feature branches or pull requests as the default workflow.
+
 Before changing code, read `PROJECT_CONTEXT.md`, `CURRENT_WORK.md`, `README.md`, the relevant contract in `docs/`, and the current implementation. If conversation history conflicts with GitHub, resolve the discrepancy from the repository and Git history.
 
 ## Product direction
