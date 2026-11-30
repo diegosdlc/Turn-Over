@@ -1,5 +1,5 @@
-import { AIController } from './AIController.js?v=20261125-search-budget-3';
-import { GameState } from '../core/GameState.js?v=20261118-deployment-points-1';
+import { AIController } from './AIController.js?v=20261130-ai-position-1';
+import { GameState } from '../core/GameState.js?v=20261130-ai-position-1';
 
 // Only clone the rules-facing level data, not UI metadata or behavior hooks.
 // The authoritative state remains on the main thread.
