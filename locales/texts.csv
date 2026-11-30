@@ -246,3 +246,6 @@
 "ui.turn.player","Indicador del turno de combate del jugador.","Tu turno","Your turn","Turnos"
 "ui.turn.enemy","Indicador del turno rival antes o después del cálculo.","Turno rival","Enemy turn","Turnos"
 "ui.turn.thinking","Indicador mientras el motor de IA calcula una acción.","Rival pensando…","Enemy thinking…","Turnos"
+"ui.logs.title","Nombre del registro local de testing.","Registro de partidas","Match logs","Testing"
+"ui.logs.export","Botón para descargar el registro JSON de testing.","Exportar logs","Export logs","Testing"
+"ui.logs.help","Explicación del registro local de testing.","Registro local de testing, sin envío automático de datos.","Local playtest log, no automatic data transmission.","Testing"
