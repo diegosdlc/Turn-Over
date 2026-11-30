@@ -1,4 +1,4 @@
-import { AIController } from './AIController.js?v=20261130-skipped-turn-1';
+import { AIController } from './AIController.js?v=20261130-qa002-1';
 import { GameState } from '../core/GameState.js?v=20261118-deployment-points-1';
 
 // Only clone the rules-facing level data, not UI metadata or behavior hooks.

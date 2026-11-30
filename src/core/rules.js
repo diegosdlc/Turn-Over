@@ -1,4 +1,4 @@
-import { moveProfileFor } from './evolution.js?v=20260821-evolution-3';
+import { moveProfileFor, evolutionCapabilitiesFor } from './evolution.js?v=20260821-evolution-3';
 
 export function inside(level, x, y) {
   const size = level.board.size ?? 8;
@@ -179,10 +179,11 @@ export function optionsFor(state, level, unit) {
 
   const royalPartnerType = unit.pieceType === 'king' ? 'queen' : unit.pieceType === 'queen' ? 'king' : null;
   const royalPartner = royalPartnerType && state.units.find(piece =>
-    state.active(piece) && piece.team === unit.team && piece.pieceType === royalPartnerType
+    state.active(piece) && piece.team === unit.team && piece.pieceType === royalPartnerType &&
+    evolutionCapabilitiesFor(piece).royalSwap
   );
   if (royalPartner && (state.teamEvolution?.[unit.team]?.royalSwapCharges ?? 0) > 0 &&
-      unit.evolutionStage === 'evolved' && royalPartner.evolutionStage === 'evolved') {
+      evolutionCapabilitiesFor(unit).royalSwap) {
     moves.push({ x: royalPartner.x, y: royalPartner.y, kind: 'royal-swap', targetId: royalPartner.id });
   }
   return moves;

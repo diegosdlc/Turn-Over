@@ -2,7 +2,7 @@ import { t, pieceName } from '../i18n/index.js';
 import { cellBox, insetBox, place } from '../core/geometry.js';
 import { movementVector, VISUAL_DURATION_MS } from './animationGeometry.js';
 import { escortGoalCells } from './escortGoals.js';
-import { optionsFor } from '../core/rules.js?v=20260821-evolution-3';
+import { optionsFor } from '../core/rules.js?v=20261130-qa002-1';
 import { evolutionCapabilitiesFor, isEvolved } from '../core/evolution.js?v=20260821-evolution-3';
 
 const CHAINS_SVG = `<svg viewBox="0 0 100 70" fill="none" xmlns="http://www.w3.org/2000/svg">

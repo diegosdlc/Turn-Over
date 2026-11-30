@@ -1,4 +1,4 @@
-import { optionsFor } from './rules.js';
+import { optionsFor } from './rules.js?v=20261130-qa002-1';
 import { victoryResultFor } from './victory.js';
 
 // Geometric connectivity ignores movable units but respects every permanent wall.

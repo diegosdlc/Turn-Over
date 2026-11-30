@@ -10,14 +10,14 @@ import { GameSessionStore, restoreSessionState } from './systems/GameSessionStor
 import { ProgressionStore } from './systems/ProgressionStore.js?v=20260821-evolution-3';
 import { TutorialSystem } from './systems/TutorialSystem.js?v=20261125-promotion-close-1';
 import { loadTutorialPreference, saveTutorialPreference } from './systems/TutorialPreference.js';
-import { BoardRenderer } from './render/BoardRenderer.js?v=20261125-turn-status-1';
+import { BoardRenderer } from './render/BoardRenderer.js?v=20261130-qa002-1';
 import { turnStatusFor } from './render/turnStatus.js';
-import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-skipped-turn-1';
-import { aiRequestFor } from './ai/AIWorker.js?v=20261130-skipped-turn-1';
-import { legalActionsFor } from './core/rules.js?v=20260821-evolution-3';
+import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-qa002-1';
+import { aiRequestFor } from './ai/AIWorker.js?v=20261130-qa002-1';
+import { legalActionsFor } from './core/rules.js?v=20261130-qa002-1';
 import { victoryResultFor } from './core/victory.js';
 import { survivalProgressFor, countSkippedSurvivalTurn } from './core/survival.js';
-import { applyEncroachment } from './core/encroachment.js?v=20261130-skipped-turn-1';
+import { applyEncroachment } from './core/encroachment.js?v=20261130-qa002-1';
 import { buildNextPlayerBand } from './core/campaign.js?v=20260821-budget-1';
 import { deployEnemyWave } from './ai/DeploymentAI.js?v=20261118-deployment-points-1';
 
@@ -829,16 +829,16 @@ export class GameApp {
       this.state === request.state && this.level === request.level &&
       !this.gameShell.hidden && this.ai?.isTurn(this.state);
 
-    const applyResult = action => {
+    const applyResult = (action, failed = false) => {
       if (!isCurrent() || !request.searching) return;
       window.clearTimeout(request.watchdog);
       request.searching = false;
       this.renderTurnIndicator();
       const apply = () => {
-        this.aiTimer = null;
         if (!isCurrent()) return;
+        this.aiTimer = null;
         this.aiRequest = null;
-        this.playAiTurn(action);
+        this.playAiTurn(action, { progress: request.progress?.action, failed });
       };
       const remaining = request.earliestApply - performance.now();
       if (remaining > 0) this.aiTimer = window.setTimeout(apply, remaining);
@@ -852,16 +852,21 @@ export class GameApp {
       this.renderTurnIndicator();
       console.error('AI worker failed', this.level.id, error, request.progress?.completedDepth ?? null);
       this.logEvent('ai.failure', {message:String(error?.message ?? error).slice(0,500),completedDepth:request.progress?.completedDepth ?? null});
-      // Preserve the best result already obtained, even if the worker stalls.
-      const fallback = request.progress?.action ?? emergencyAiAction(this.state, this.level, this.ai);
-      this.logEvent('ai.fallback', {action:fallback,source:request.progress?.action ? 'progress' : 'emergency'}, false);
-      applyResult(fallback);
+      // Revalidate even the last progress result when applying to the live board.
+      applyResult(null, true);
     };
 
     try {
-      this.aiWorker ??= new Worker(new URL('./ai/AIWorker.js?v=20261130-skipped-turn-1', import.meta.url), { type: 'module' });
+      // A fresh worker isolates queued messages from previous requests.
+      this.aiWorker?.terminate();
+      this.aiWorker = null;
+      this.aiWorker = new Worker(new URL('./ai/AIWorker.js?v=20261130-qa002-1', import.meta.url), { type: 'module' });
       this.aiWorker.onmessage = event => {
         if (!isCurrent() || !request.searching) return;
+        if (!event.data || typeof event.data !== 'object' || Array.isArray(event.data)) {
+          fail('Invalid AI worker message');
+          return;
+        }
         if (event.data.progress) {
           request.progress = event.data.progress;
           return;
@@ -885,24 +890,66 @@ export class GameApp {
     }
   }
 
-  playAiTurn(action) {
-    if (!this.ai?.isTurn(this.state)) return;
-    if (!action) {
-      this.logEvent('ai.no-action');
+  playAiTurn(action, { progress = null, failed = false } = {}) {
+    if (!this.ai?.isTurn(this.state) || this.state.isDeploying() || this.gameShell.hidden) return;
+    // The worker is not authoritative. Match every action field against the
+    // current board, including after a delay, and execute only the canonical move.
+    const legal = legalActionsFor(this.state, this.level);
+    const match = candidate => candidate && typeof candidate === 'object'
+      ? legal.find(move => move.unitId === candidate.unitId && move.kind === candidate.kind &&
+          move.x === candidate.x && move.y === candidate.y && move.targetId === candidate.targetId)
+      : undefined;
+    let selected = match(action);
+    if (!selected && !failed) {
+      this.logEvent(action == null ? 'ai.no-action' : 'ai.invalid-action',
+        {action: action ?? null, reason: 'not-legal-in-current-state', legalCount: legal.length});
+    }
+    if (!legal.length) {
+      // Only genuine immobility can cause a skip or draw. Do not retry a search
+      // merely because the worker returned null while moves were available.
       this.resolveTurn();
       return;
     }
-
-    const unit = this.state.units.find(piece => piece.id === action.unitId);
-    if (!unit || !this.state.active(unit)) {
-      this.logEvent('ai.invalid-action', {action,reason:'inactive-unit'});
-      return;
+    if (!selected) {
+      selected = match(progress);
+      let source = 'progress';
+      if (!selected) {
+        source = 'emergency';
+        try { selected = match(emergencyAiAction(this.state, this.level, this.ai)); }
+        catch (error) {
+          this.logEvent('diagnostic.warning', {code:'ai-emergency-failed',message:String(error)});
+        }
+      }
+      if (!selected) {
+        selected = legal[0];
+        source = 'first-legal';
+      }
+      this.logEvent('ai.fallback', {action:selected,source}, false);
     }
+    this.executeAiAction(selected);
+  }
 
+  // This method accepts only a canonical action already validated by playAiTurn.
+  executeAiAction(action) {
+    const unit = this.state.units.find(piece => piece.id === action.unitId);
     if (action.kind === 'royal-swap') {
       const partner = this.state.units.find(piece => piece.id === action.targetId);
-      if (partner && this.state.swapRoyalPair(unit, partner)) this.finishMove(action);
-      else this.logEvent('ai.invalid-action', {action,reason:'invalid-royal-swap'});
+      if (this.state.swapRoyalPair(unit, partner)) this.finishMove(action);
+      else {
+        this.logEvent('ai.invalid-action', {action,reason:'invalid-royal-swap'});
+        // Both generators now share the swap capability checks. In case of an
+        // unexpected executor mismatch, try at most one non-swap alternative.
+        const alternative = legalActionsFor(this.state, this.level).find(move => move.kind !== 'royal-swap');
+        if (alternative) {
+          this.logEvent('ai.fallback', {action:alternative,source:'first-legal'}, false);
+          this.executeAiAction(alternative);
+        } else {
+          // A rule/executor mismatch is an internal error, not a worker retry.
+          // Surface it through the existing diagnostics instead of searching forever.
+          this.logEvent('diagnostic.warning', {code:'ai-no-executable-action'});
+          this.finishDraw();
+        }
+      }
       return;
     }
 
@@ -912,10 +959,6 @@ export class GameApp {
     }
 
     const target = this.state.units.find(piece => piece.id === action.targetId);
-    if (!target || !this.state.active(target)) {
-      this.logEvent('ai.invalid-action', {action,reason:'inactive-target'});
-      return;
-    }
     const intent = {...action,from:{x:unit.x,y:unit.y}};
     if (this.state.rejectAttack(unit, target)) {
       this.finishMove({...intent,rejected:true});
