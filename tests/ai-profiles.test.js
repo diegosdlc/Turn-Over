@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { BALANCE, parseBalanceTables, aiProfileForLevel } from '../src/content/balance.js';
 import { getLevel } from '../src/content/levels/index.js';
 import { GameState } from '../src/core/GameState.js';
-import { AIController, profileTacticalScore, survivalAssaultScore } from '../src/ai/AIController.js';
+import { AIController, profileTacticalScore, survivalAssaultScore, positionalScore, preferPositionalCandidates, emergencyAiAction } from '../src/ai/AIController.js';
 
 const sources = Object.fromEntries(Object.entries({
   pieces: 'pieces.csv', levels: 'levels.csv', enemies: 'enemy-formations.csv',
@@ -121,4 +121,57 @@ test('survival still accepts sacrifices under the aggressive CSV profile', () =>
   queen.destroyed=true;
   pawn.destroyed=true;
   assert.ok(survivalAssaultScore(state,level,ai)>before);
+});
+
+function positionalFixture() {
+  const level=getLevel('tutorial-01');
+  const state=new GameState(level);
+  state.phase='play'; state.currentTurn='enemy'; state.boardElements=[];
+  const king=state.units.find(u=>u.team==='enemy' && u.pieceType==='king');
+  const rook=state.units.find(u=>u.team==='enemy' && u.pieceType==='rook');
+  const player=state.units.find(u=>u.team==='player' && u.pieceType==='king');
+  for(const [u,x,y] of [[king,5,0],[rook,0,0],[player,7,7]]) Object.assign(u,{x,y,inReserve:false,captured:false,destroyed:false});
+  state.units=[king,rook,player];
+  return {state,level,king,rook,player,ai:new AIController(level.ai)};
+}
+
+test('central occupation and development improve positional score without rewarding king wandering',()=>{
+  const {state,level,king,rook,ai}=positionalFixture();
+  const before=positionalScore(state,level,'enemy',ai);
+  king.y=1;
+  assert.equal(positionalScore(state,level,'enemy',ai),before);
+  rook.x=3;rook.y=3;
+  assert.ok(positionalScore(state,level,'enemy',ai)>before);
+  assert.equal(state.currentTurn,'enemy');
+});
+
+test('near-equivalent quiet moves favor non-royal pieces, preserving strong and terminal king moves',()=>{
+  const {state,level,king,rook,ai}=positionalFixture();
+  const k={action:{unitId:king.id,kind:'move',x:5,y:1},score:100};
+  const r={action:{unitId:rook.id,kind:'move',x:0,y:3},score:95};
+  assert.deepEqual(preferPositionalCandidates(state,level,[k,r],ai),[r]);
+  assert.deepEqual(preferPositionalCandidates(state,level,[k,{...r,score:1}],ai),[k,{...r,score:1}]);
+  const win={...k,score:100000};
+  assert.deepEqual(preferPositionalCandidates(state,level,[win,r],ai),[win,r]);
+  state.pendingClosure={x:king.x,y:king.y};
+  assert.deepEqual(preferPositionalCandidates(state,level,[k,r],ai),[k,r]);
+  state.pendingClosure=null;
+  assert.deepEqual(preferPositionalCandidates(state,level,[k],ai),[k]);
+});
+
+test('deadline fallback does not always select the first royal piece',()=>{
+  const {state,level,rook,ai}=positionalFixture();
+  assert.equal(emergencyAiAction(state,level,ai).unitId,rook.id);
+  let tick=0;
+  const action=ai.chooseAction(state,level,{now:()=>tick++*10000});
+  assert.equal(action.unitId,rook.id);
+});
+
+test('positional weights are configurable and survival retains its existing profile',()=>{
+  assert.ok(BALANCE.aiProfiles.balanced.tactics.centerControl>0);
+  assert.ok(BALANCE.aiProfiles.balanced.tactics.development>0);
+  assert.ok(BALANCE.aiProfiles.balanced.tactics.quietKing>0);
+  assert.equal(BALANCE.aiProfiles.aggressive.tactics.centerControl,0);
+  assert.equal(BALANCE.aiProfiles.aggressive.tactics.development,0);
+  assert.equal(BALANCE.aiProfiles.aggressive.tactics.quietKing,0);
 });
