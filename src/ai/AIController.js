@@ -1,7 +1,7 @@
 import { legalActionsFor, optionsFor } from '../core/rules.js?v=20260821-evolution-3';
 import { applyRookShieldRejection, applyRoyalSwap, completeUnitMove } from '../core/GameState.js?v=20261111-ai-profiles-1';
 import { objectiveScoreFor, victoryResultFor } from '../core/victory.js?v=20260822-victory-1';
-import { applyEncroachment } from '../core/encroachment.js?v=20261125-ai-search-3';
+import { applyEncroachment } from '../core/encroachment.js?v=20261130-skipped-turn-1';
 
 export const DEFAULT_AI_SEARCH_BUDGET_MS = 4000;
 const SEARCH_TIMEOUT = Symbol('AI search deadline');

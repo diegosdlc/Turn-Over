@@ -132,6 +132,13 @@ function nextSeed(seed) {
 }
 
 function announce(state, level) {
+  // An existing lack of legal moves is handled by the normal turn lifecycle,
+  // not by arena defeat. Pause warnings until both bands can move again.
+  // A previously warned cell is still resolved if it passes canCloseCell.
+  if (!hasActionForTeam(state,level,'player') || !hasActionForTeam(state,level,'enemy')) {
+    state.pendingClosure=null;
+    return {status:'deferred'};
+  }
   const cells=validClosureCells(state,level);
   if (!cells.length) {
     state.pendingClosure=null;
@@ -186,5 +193,5 @@ export function applyEncroachment(state, level) {
   if (victoryResultFor(state,level)) return result; // No next warning after a normal victory.
   const next=announce(state,level);
   return next.status==='trapped' ? {...result,nextWarning:null,noNextCandidate:true} :
-    {...result,nextWarning:next.warning};
+    {...result,nextWarning:next.warning ?? null};
 }
