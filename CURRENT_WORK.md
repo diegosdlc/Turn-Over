@@ -95,7 +95,7 @@ The green faction pawn uses turquoise glass WebP sprites: north shows its back a
 
 ## Quality roadmap / next focus (2026-11-30)
 
-The technical audit and automated testing backlog are tracked in [docs/QA_ROADMAP.md](docs/QA_ROADMAP.md). **QA-001** (worker final-result handler): CI and deployment passed; browser verification remains in QA-008. **QA-002** (AI action validation and bounded recovery): fix and regression suite passed CI; browser verification remains in QA-008. **QA-003**: shared combat transition and parity tests added; CI pending. QA-004 will unify the remaining lifecycle. Address each task individually, adding regression evidence and updating its status.
+The technical audit and automated testing backlog are tracked in [docs/QA_ROADMAP.md](docs/QA_ROADMAP.md). **QA-001** (worker final-result handler): CI and deployment passed; browser verification remains in QA-008. **QA-002** (AI action validation and bounded recovery): fix and regression suite passed CI; browser verification remains in QA-008. **QA-003**: shared combat transition and parity tests passed CI; browser verification remains in QA-008. Continue with QA-004 to unify the remaining lifecycle. Address each task individually, adding regression evidence and updating its status.
 
 ## Remaining work / next focus
 
