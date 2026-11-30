@@ -18,10 +18,10 @@ import { legalActionsFor } from './core/rules.js?v=20261130-qa002-1';
 import { applyCombatAction, completeTurnLifecycle, resolveTurnLifecycle } from './core/TurnEngine.js?v=20261130-qa004-1';
 import { survivalProgressFor } from './core/survival.js';
 import { buildNextPlayerBand } from './core/campaign.js?v=20260821-budget-1';
-import { deployEnemyWave } from './ai/DeploymentAI.js?v=20261130-qa005-1';
+import { deployEnemyWave } from './ai/DeploymentAI.js?v=20261130-qa006-1';
 
 import { aiDecisionSeed } from './core/SeededRandom.js';
-import { browserMatchLog } from './systems/MatchLog.js?v=20261130-qa005-1';
+import { browserMatchLog } from './systems/MatchLog.js?v=20261130-qa006-1';
 
 export class GameApp {
   constructor() {
@@ -73,6 +73,10 @@ export class GameApp {
 
   logEvent(type, details = {}, snapshot = true) {
     this.matchLog.record(type, details, snapshot ? this.state : null);
+  }
+
+  recordReplay(command) {
+    this.matchLog?.recordReplay?.(command,this.state);
   }
 
   logMobility() {
@@ -497,6 +501,7 @@ export class GameApp {
         remove.setAttribute('aria-label', t('ui.deployment.remove_aria', { name: pieceName(unit) }));
         remove.addEventListener('click', () => {
           if (!this.state.reserveDeploymentUnit(unit)) return;
+          this.recordReplay({kind:'deployment.reserve',unitId:unit.id});
           this.logEvent('deployment.reserve', {unitId:unit.id});
           this.saveSession();
           this.render();
@@ -597,6 +602,7 @@ export class GameApp {
     else this.renderer.queueDeployment(selected);
     this.state.clearSelection();
     this.tutorial.notify('deployment-unit-placed');
+    this.recordReplay({kind:'deployment.place',unitId:selected.id,x,y});
     this.logEvent('deployment.place', {unitId:selected.id, from, to:{x,y}});
     this.saveSession();
     this.render();
@@ -605,13 +611,14 @@ export class GameApp {
   deployEnemy() {
     if (!this.state?.isAlternatingDeployment() || this.state.deploymentTurn !== 'enemy') return;
     const previous = new Map(this.state.units.filter(unit => unit.team === 'enemy').map(unit => [unit.id, { x: unit.x, y: unit.y }]));
-    deployEnemyWave(this.state, this.level);
+    const placements = deployEnemyWave(this.state, this.level);
     for (const unit of this.state.units.filter(unit => unit.team === 'enemy' && unit.x != null && unit.y != null)) {
       const from = previous.get(unit.id);
       if (!from || from.x == null || from.y == null) this.renderer.queueDeployment(unit);
       else this.renderer.queueMovement(unit, from);
     }
     this.state.finishEnemyDeploymentRound();
+    this.recordReplay({kind:'deployment.enemy-wave',placements});
     this.logEvent('deployment.enemy-wave');
     this.saveSession();
   }
@@ -619,6 +626,7 @@ export class GameApp {
   startDeployedGame() {
     if (this.state?.isAlternatingDeployment() && this.state.deploymentRound < 3) {
       if (!this.state.canFinishDeploymentRound() || !this.state.advanceDeploymentRound()) return;
+      this.recordReplay({kind:'deployment.confirm'});
       this.logEvent('deployment.confirm');
       this.deployEnemy();
       this.tutorial.notify('deployment-round-confirmed');
@@ -627,6 +635,7 @@ export class GameApp {
       return;
     }
     if (!this.state?.beginPlay()) return;
+    this.recordReplay({kind:'combat.started'});
     this.logEvent('combat.started');
     this.saveSession();
     this.resolveTurn();
@@ -665,6 +674,7 @@ export class GameApp {
     const result = applyCombatAction(this.state, this.level, action, { trusted });
     if (!result) return false;
     const { action: move, from, rejected } = result;
+    this.recordReplay({kind:'combat.action',action:move});
     const unit = this.state.units.find(piece => piece.id === move.unitId);
     if (move.kind === 'royal-swap') {
       if (player) this.tutorial.notify('move-completed');
@@ -695,14 +705,18 @@ export class GameApp {
     this.state.clearSelection();
     this.logEvent('combat.action', action);
     this.cancelAiTurn();
-    this.presentTurnOutcome(completeTurnLifecycle(this.state, this.level,
-      (type, details) => this.logTurnEvent(type, details)));
+    const outcome = completeTurnLifecycle(this.state, this.level,
+      (type, details) => this.logTurnEvent(type, details));
+    if (outcome.status !== 'inactive') this.recordReplay({kind:'combat.lifecycle'});
+    this.presentTurnOutcome(outcome);
   }
 
   resolveTurn() {
     this.cancelAiTurn();
-    this.presentTurnOutcome(resolveTurnLifecycle(this.state, this.level,
-      (type, details) => this.logTurnEvent(type, details)));
+    const outcome = resolveTurnLifecycle(this.state, this.level,
+      (type, details) => this.logTurnEvent(type, details));
+    if (outcome.status !== 'inactive') this.recordReplay({kind:'turn.resolve'});
+    this.presentTurnOutcome(outcome);
   }
 
   logTurnEvent(type, details) {

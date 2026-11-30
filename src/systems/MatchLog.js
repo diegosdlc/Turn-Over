@@ -1,8 +1,9 @@
 import { RANDOM_VERSION } from '../core/SeededRandom.js';
+import { createReplayHeader, makeReplayStep } from '../core/Replay.js?v=20261130-qa006-1';
 
 // Local playtest diagnostics. Never write into campaign/session storage or send telemetry.
 export const MATCH_LOG_KEY = 'turn-over:match-logs:v1';
-export const MATCH_LOG_BUILD = '20261130-qa005-1';
+export const MATCH_LOG_BUILD = '20261130-qa006-1';
 const MAX_MATCHES = 8;
 const MAX_EVENTS = 300;
 const MAX_BYTES = 1000000; // conservative character limit for browser storage
@@ -54,9 +55,23 @@ export class MatchLog {
         board:copy(level.board ?? {}), ai:copy(level.ai ?? null),
         droppedEvents:0, events:[]
       };
+      if (typeof state.isDeploying === 'function') {
+        try { this.current.replay = createReplayHeader(level,state,reason); }
+        catch { this.current.replay = {error:'initialization-failed'}; }
+      }
       this.matches.push(this.current);
       this.record('match.started', {reason}, state);
     } catch { this.current = null; }
+  }
+
+  recordReplay(command, state) {
+    const header = this.current?.replay;
+    if (!header || header.unsupported || header.error) return;
+    try {
+      this.record('replay.step', makeReplayStep(header,command,state));
+    } catch {
+      header.error = 'step-recording-failed';
+    }
   }
 
   record(type, details = {}, state = null) {

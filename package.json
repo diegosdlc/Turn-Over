@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --import ./scripts/node-file-fetch.mjs --test"
+    "test": "node --import ./scripts/node-file-fetch.mjs --test",
+    "replay": "node --import ./scripts/node-file-fetch.mjs ./scripts/replay.mjs"
   }
 }

@@ -109,3 +109,7 @@ Session schema `7` saves in-progress units (including facing, evolution and rese
 - [`docs/MECHANICS_LABS.md`](docs/MECHANICS_LABS.md) — mechanics-lab workflow.
 
 AI behavior is configured per campaign level with `ai_profile` in `balance/levels.csv`. Reusable `balanced`, `defensive`, `interceptor`, `hunter` and `aggressive` profiles are edited in `balance/ai-profiles.csv`; individual levels retain their `ai_depth`, `ai_randomness`, `ai_think_delay_ms` and `ai_aggression` controls. See `docs/BALANCE.md`.
+
+## Verifying exported matches
+
+Run `npm run replay -- path/to/log.json` from a compatible checkout to reapply recorded deployment and combat commands and identify the first divergent state. See [docs/REPLAY.md](docs/REPLAY.md).

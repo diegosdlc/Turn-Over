@@ -2,7 +2,8 @@ import { decisionSeed } from '../core/SeededRandom.js';
 
 // Simple objective-aware, deterministic setup heuristics. Does not use combat turns.
 export function deployEnemyWave(state, level, { randomizeTies = false } = {}) {
-  if (!state.isAlternatingDeployment() || state.deploymentTurn !== 'enemy') return;
+  if (!state.isAlternatingDeployment() || state.deploymentTurn !== 'enemy') return [];
+  const placements = [];
   const plannedIds = new Set(state.enemyDeploymentPlan().waves[state.deploymentRound - 1]);
   const available = state.deploymentRoster('enemy').filter(unit => unit.inReserve && plannedIds.has(unit.id));
   // Each planned wave fits its points cap; the AI keeps the CSV formation when possible.
@@ -11,6 +12,7 @@ export function deployEnemyWave(state, level, { randomizeTies = false } = {}) {
     const preferred = level.units.find(piece => piece.id === unit.id && piece.team === 'enemy');
     // CSV coordinates define the rival formation; heuristics are a fallback only.
     if (preferred && state.placeDeploymentUnit(unit, preferred.x, preferred.y)) {
+      placements.push({unitId:unit.id,x:preferred.x,y:preferred.y});
       continue;
     }
     const size = level.board.size ?? 8;
@@ -24,8 +26,11 @@ export function deployEnemyWave(state, level, { randomizeTies = false } = {}) {
       cell.tie = decisionSeed(state, 'deployment', state.deploymentRound, unit.id, cell.x, cell.y);
     }
     cells.sort((a, b) => b.score - a.score || (randomizeTies ? a.tie - b.tie : 0) || a.y - b.y || a.x - b.x);
-    if (cells.length) state.placeDeploymentUnit(unit, cells[0].x, cells[0].y);
+    if (cells.length && state.placeDeploymentUnit(unit, cells[0].x, cells[0].y)) {
+      placements.push({unitId:unit.id,x:cells[0].x,y:cells[0].y});
+    }
   }
+  return placements;
 }
 function priority(unit, level) {
   const victory = level.rules?.victory;
