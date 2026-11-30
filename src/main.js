@@ -12,14 +12,16 @@ import { TutorialSystem } from './systems/TutorialSystem.js?v=20261125-promotion
 import { loadTutorialPreference, saveTutorialPreference } from './systems/TutorialPreference.js';
 import { BoardRenderer } from './render/BoardRenderer.js?v=20261125-turn-status-1';
 import { turnStatusFor } from './render/turnStatus.js';
-import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-ai-position-1';
-import { aiRequestFor } from './ai/AIWorker.js?v=20261130-ai-position-1';
+import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-skipped-turn-1';
+import { aiRequestFor } from './ai/AIWorker.js?v=20261130-skipped-turn-1';
 import { legalActionsFor } from './core/rules.js?v=20260821-evolution-3';
 import { victoryResultFor } from './core/victory.js';
 import { survivalProgressFor, countSkippedSurvivalTurn } from './core/survival.js';
-import { applyEncroachment } from './core/encroachment.js';
+import { applyEncroachment } from './core/encroachment.js?v=20261130-skipped-turn-1';
 import { buildNextPlayerBand } from './core/campaign.js?v=20260821-budget-1';
 import { deployEnemyWave } from './ai/DeploymentAI.js?v=20261118-deployment-points-1';
+
+import { browserMatchLog } from './systems/MatchLog.js?v=20261130-match-logs-1';
 
 class GameApp {
   constructor() {
@@ -66,6 +68,42 @@ class GameApp {
     this.isTestMode = false;
     this.nextPlayerBand = null;
     this.lastDialog = null;
+    this.matchLog = browserMatchLog();
+  }
+
+  logEvent(type, details = {}, snapshot = true) {
+    this.matchLog.record(type, details, snapshot ? this.state : null);
+  }
+
+  logMobility() {
+    const turn = this.state.currentTurn;
+    try {
+      const counts = {};
+      for (const team of ['player','enemy']) {
+        this.state.currentTurn = team;
+        counts[team] = legalActionsFor(this.state, this.level).length;
+      }
+      return counts;
+    } catch { return null; }
+    finally { this.state.currentTurn = turn; }
+  }
+
+  beginMatchLog(reason) {
+    this.matchLog.begin(this.level, this.state, {mode: this.isTestMode ? 'lab' : 'campaign', reason});
+  }
+
+  exportMatchLogs() {
+    try { this.matchLog.download(document); }
+    catch (error) { console.error('Match log export failed', error); }
+  }
+
+  appendLogExport(card) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'primary-button';
+    button.textContent = t('ui.logs.export');
+    button.addEventListener('click', () => this.exportMatchLogs());
+    card.append(button);
   }
 
   async start() {
@@ -75,6 +113,8 @@ class GameApp {
     const forceTutorial = params.get(GAME_CONFIG.tutorialQueryParam) === '1';
     try { await initI18n(); } catch (error) { console.error('Localizations could not be loaded', error); }
     this.bindMenu();
+    window.addEventListener('error', event => this.logEvent('runtime.error', {message: String(event.message ?? 'Resource error').slice(0,500)}));
+    window.addEventListener('unhandledrejection', event => this.logEvent('runtime.rejection', {message: String(event.reason?.message ?? event.reason).slice(0,500)}));
     onLocaleChange(() => this.refreshLanguage());
     window.addEventListener('game:return-home', () => this.showHome());
     if (requestedLevelId) {
@@ -105,6 +145,7 @@ class GameApp {
     document.querySelector('#continue-game').addEventListener('click', () => this.continueGame());
     document.querySelector('#home-settings').addEventListener('click', () => this.openSettings());
     document.querySelector('#game-settings').addEventListener('click', () => this.openSettings());
+    document.querySelector('#export-match-logs')?.addEventListener('click', () => this.exportMatchLogs());
     document.querySelector('#close-settings').addEventListener('click', () => this.settingsDialog.close());
     document.querySelector('#settings-language')?.addEventListener('change', event => setLanguage(event.target.value));
     document.querySelector('#settings-gender')?.addEventListener('change', event => setGender(event.target.value));
@@ -155,6 +196,7 @@ class GameApp {
   }
 
   showHome() {
+    if (this.state && !this.gameShell.hidden) this.logEvent('match.left');
     this.isTestMode = false;
     this.cancelAiTurn();
     if (this.welcomeDialog?.open) this.welcomeDialog.close();
@@ -213,6 +255,7 @@ class GameApp {
     window.dispatchEvent(new Event('game:mission-updated'));
     this.state = new GameState(level);
     if (savedState) this.restoreSavedState(savedState);
+    this.beginMatchLog(savedState ? 'resumed' : 'new');
     this.ai = level.ai ? new AIController(level.ai) : null;
     this.renderer = new BoardRenderer({
       board: this.board,
@@ -247,10 +290,12 @@ class GameApp {
     if (!this.isTestMode && this.level && this.state && !this.state.finished) this.session.save(this.level, this.state);
   }
 
-  resetLevel() {
+  resetLevel(reason = 'manual') {
+    this.logEvent('match.reset', {reason});
     this.cancelAiTurn();
     this.renderer?.clearVisualEffects();
     this.state.reset();
+    this.beginMatchLog('reset:' + reason);
     this.saveSession();
     if (this.resultDialog.open) this.resultDialog.close();
     this.resolvePhase();
@@ -451,6 +496,7 @@ class GameApp {
         remove.setAttribute('aria-label', t('ui.deployment.remove_aria', { name: pieceName(unit) }));
         remove.addEventListener('click', () => {
           if (!this.state.reserveDeploymentUnit(unit)) return;
+          this.logEvent('deployment.reserve', {unitId:unit.id});
           this.saveSession();
           this.render();
         });
@@ -550,6 +596,7 @@ class GameApp {
     else this.renderer.queueDeployment(selected);
     this.state.clearSelection();
     this.tutorial.notify('deployment-unit-placed');
+    this.logEvent('deployment.place', {unitId:selected.id, from, to:{x,y}});
     this.saveSession();
     this.render();
   }
@@ -564,12 +611,14 @@ class GameApp {
       else this.renderer.queueMovement(unit, from);
     }
     this.state.finishEnemyDeploymentRound();
+    this.logEvent('deployment.enemy-wave');
     this.saveSession();
   }
 
   startDeployedGame() {
     if (this.state?.isAlternatingDeployment() && this.state.deploymentRound < 3) {
       if (!this.state.canFinishDeploymentRound() || !this.state.advanceDeploymentRound()) return;
+      this.logEvent('deployment.confirm');
       this.deployEnemy();
       this.tutorial.notify('deployment-round-confirmed');
       this.saveSession();
@@ -577,6 +626,7 @@ class GameApp {
       return;
     }
     if (!this.state?.beginPlay()) return;
+    this.logEvent('combat.started');
     this.saveSession();
     this.resolveTurn();
   }
@@ -587,7 +637,7 @@ class GameApp {
       const partner = this.state.units.find(piece => piece.id === option.targetId);
       if (partner && this.state.swapRoyalPair(unit, partner)) {
         this.tutorial.notify('move-completed');
-        this.finishMove();
+        this.finishMove({kind:'royal-swap',unitId:unit.id,targetId:partner.id});
       }
       return;
     }
@@ -604,7 +654,7 @@ class GameApp {
     this.state.completeMove(unit, option);
     this.renderer.queueMovement(unit, from);
     this.tutorial.notify('move-completed');
-    this.finishMove();
+    this.finishMove({kind:option.kind,unitId:unit.id,from,to:{x:option.x,y:option.y}});
   }
 
   chooseCaptureAction(unit, option) {
@@ -627,9 +677,10 @@ class GameApp {
       return;
     }
 
+    const intent = {kind:action,unitId:unit.id,targetId:target.id,from:{x:unit.x,y:unit.y},to:{x:pending.x,y:pending.y}};
     if (this.state.rejectAttack(unit, target)) {
       this.tutorial.notify('capture-rejected');
-      this.finishMove();
+      this.finishMove({...intent,rejected:true});
       return;
     }
 
@@ -653,15 +704,23 @@ class GameApp {
     this.renderer.queueMovement(unit, from);
     this.renderer.queueImpact(action, pending.x, pending.y);
     this.tutorial.notify('capture-resolved');
-    this.finishMove();
+    this.finishMove(intent);
   }
 
-  finishMove() {
+  finishMove(action = {}) {
     this.state.clearSelection();
     this.state.combatActionsCompleted += 1;
+    this.logEvent('combat.action', action);
     this.checkEnd();
     if (this.state.finished) return;
     const closure = applyEncroachment(this.state, this.level);
+    if (closure.status !== 'inactive') {
+      const mobility = this.logMobility();
+      this.logEvent('arena.closure', {...closure,mobility});
+      if ((closure.status === 'trapped' || closure.noNextCandidate) && mobility && (!mobility.player || !mobility.enemy)) {
+        this.logEvent('diagnostic.warning', {code:'arena-loss-with-immobile-band',mobility});
+      }
+    }
     this.checkEnd(); // A collapsing tile can destroy a king or the last unit.
     if (this.state.finished) return;
     if (closure.status === 'trapped' || closure.noNextCandidate) {
@@ -677,7 +736,9 @@ class GameApp {
     this.cancelAiTurn();
     if (this.state.finished || this.state.isDeploying()) return;
 
-    if (legalActionsFor(this.state, this.level).length) {
+    const legalCount = legalActionsFor(this.state, this.level).length;
+    this.logEvent('turn.started', {legalCount});
+    if (legalCount) {
       this.render();
       this.scheduleAiTurn();
       return;
@@ -691,9 +752,12 @@ class GameApp {
     this.state.clearSelection();
     countSkippedSurvivalTurn(this.state, this.level, skippedTeam);
     this.state.changeTurn();
+    this.logEvent('turn.skipped', {team:skippedTeam,reason:'no-legal-actions'});
     this.checkEnd();
     if (this.state.finished) return;
-    if (legalActionsFor(this.state, this.level).length) {
+    const nextLegalCount = legalActionsFor(this.state, this.level).length;
+    this.logEvent('turn.started', {legalCount:nextLegalCount});
+    if (nextLegalCount) {
       this.render();
       this.showTurnPassed(skippedTeam);
       return;
@@ -726,6 +790,7 @@ class GameApp {
     actions.append(continueTurn);
 
     card.append(title, explanation, actions);
+    this.appendLogExport(card);
     this.resultContent.append(card);
     if (!this.resultDialog.open) this.resultDialog.showModal();
   }
@@ -756,6 +821,7 @@ class GameApp {
     const request = { state: this.state, level: this.level, searching: true,
       earliestApply: performance.now() + minDelayMs };
     this.aiRequest = request;
+    this.logEvent('ai.request', {budgetMs:this.ai.searchBudgetMs,depth:this.ai.depth}, false);
     this.renderTurnIndicator();
 
     const isCurrent = () => this.aiRequest === request &&
@@ -784,23 +850,27 @@ class GameApp {
       this.aiWorker = null;
       this.renderTurnIndicator();
       console.error('AI worker failed', this.level.id, error, request.progress?.completedDepth ?? null);
+      this.logEvent('ai.failure', {message:String(error?.message ?? error).slice(0,500),completedDepth:request.progress?.completedDepth ?? null});
       // Preserve the best result already obtained, even if the worker stalls.
-      applyResult(request.progress?.action ?? emergencyAiAction(this.state, this.level, this.ai));
+      const fallback = request.progress?.action ?? emergencyAiAction(this.state, this.level, this.ai);
+      this.logEvent('ai.fallback', {action:fallback,source:request.progress?.action ? 'progress' : 'emergency'}, false);
+      applyResult(fallback);
     };
 
     try {
-      this.aiWorker ??= new Worker(new URL('./ai/AIWorker.js?v=20261130-ai-position-1', import.meta.url), { type: 'module' });
+      this.aiWorker ??= new Worker(new URL('./ai/AIWorker.js?v=20261130-skipped-turn-1', import.meta.url), { type: 'module' });
       this.aiWorker.onmessage = event => {
         if (!isCurrent()) return;
         if (event.data.progress) {
           request.progress = event.data.progress;
           return;
-        }
+        }o
         if (event.data.error) {
           fail(event.data.error);
           return;
         }
         if (event.data.stats) console.debug('AI search', this.level.id, event.data.stats);
+        this.logEvent('ai.result', {action:event.data.action,stats:event.data.stats ?? null}, false);
         applyResult(event.data.action);
       };
       this.aiWorker.onerror = event => fail(event.message);
@@ -817,16 +887,21 @@ class GameApp {
   playAiTurn(action) {
     if (!this.ai?.isTurn(this.state)) return;
     if (!action) {
+      this.logEvent('ai.no-action');
       this.resolveTurn();
       return;
     }
 
     const unit = this.state.units.find(piece => piece.id === action.unitId);
-    if (!unit || !this.state.active(unit)) return;
+    if (!unit || !this.state.active(unit)) {
+      this.logEvent('ai.invalid-action', {action,reason:'inactive-unit'});
+      return;
+    }
 
     if (action.kind === 'royal-swap') {
       const partner = this.state.units.find(piece => piece.id === action.targetId);
-      if (partner && this.state.swapRoyalPair(unit, partner)) this.finishMove();
+      if (partner && this.state.swapRoyalPair(unit, partner)) this.finishMove(action);
+      else this.logEvent('ai.invalid-action', {action,reason:'invalid-royal-swap'});
       return;
     }
 
@@ -836,9 +911,13 @@ class GameApp {
     }
 
     const target = this.state.units.find(piece => piece.id === action.targetId);
-    if (!target || !this.state.active(target)) return;
+    if (!target || !this.state.active(target)) {
+      this.logEvent('ai.invalid-action', {action,reason:'inactive-target'});
+      return;
+    }
+    const intent = {...action,from:{x:unit.x,y:unit.y}};
     if (this.state.rejectAttack(unit, target)) {
-      this.finishMove();
+      this.finishMove({...intent,rejected:true});
       return;
     }
     const from = { x: unit.x, y: unit.y };
@@ -861,17 +940,18 @@ class GameApp {
     this.state.completeMove(unit, action);
     this.renderer.queueMovement(unit, from);
     this.renderer.queueImpact(action.kind, action.x, action.y);
-    this.finishMove();
+    this.finishMove(intent);
   }
 
   checkEnd() {
     const result = victoryResultFor(this.state, this.level);
-    if (result) this.finish(result.winner);
+    if (result) this.finish(result.winner, result.reason);
   }
 
   finishEncroachmentLoss() {
     if (this.state.finished) return;
     this.state.finished = true;
+    this.logEvent('match.ended', {winner:'enemy',reason:'encroachment'});
     if (!this.isTestMode) this.session.clear();
     this.cancelAiTurn();
     this.render();
@@ -884,15 +964,16 @@ class GameApp {
     const message = document.createElement('p');
     message.textContent = t('ui.encroachment.loss_body');
     card.append(heading, message);
+    this.appendLogExport(card);
     this.resultContent.append(card);
     if (!this.resultDialog.open) this.resultDialog.showModal();
     const finishedState = this.state;
     window.setTimeout(() => {
-      if (this.state === finishedState && this.homeScreen.hidden) this.resetLevel();
+      if (this.state === finishedState && this.homeScreen.hidden) this.resetLevel('encroachment');
     }, 2000);
   }
 
-  finish(winner) {
+  finish(winner, reason = 'objective') {
     if (this.state.finished) return;
     this.state.finished = true;
     if (!this.isTestMode) this.session.clear();
@@ -911,6 +992,7 @@ class GameApp {
       });
     }
 
+    this.logEvent('match.ended', {winner,reason,playerRecruits:playerRecruits.map(u=>u.id),enemyRecruits:enemyRecruits.map(u=>u.id)});
     this.render();
     this.showResult(winner, playerRecruits, enemyRecruits);
   }
@@ -918,6 +1000,7 @@ class GameApp {
   finishDraw() {
     if (this.state.finished) return;
     this.state.finished = true;
+    this.logEvent('match.ended', {winner:null,reason:'no-legal-actions'});
     if (!this.isTestMode) this.session.clear();
     this.cancelAiTurn();
     this.render();
@@ -945,6 +1028,7 @@ class GameApp {
     actions.append(restart);
 
     card.append(title, explanation, actions);
+    this.appendLogExport(card);
     this.resultContent.append(card);
     if (!this.resultDialog.open) this.resultDialog.showModal();
   }
@@ -995,6 +1079,7 @@ class GameApp {
     }
 
     card.append(title, explanation, grid, actions);
+    this.appendLogExport(card);
     this.resultContent.append(card);
     if (!this.resultDialog.open) this.resultDialog.showModal();
   }
