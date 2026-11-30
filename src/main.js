@@ -2,8 +2,8 @@ import { initI18n, t, pieceName, factionName, onLocaleChange, setLanguage, setGe
 import { GAME_CONFIG } from './config/gameConfig.js';
 import { welcomeTextFor } from './content/mission.js?v=20261111-level-welcome-merged-1';
 import { FACTIONS, PLAYER_FACTION_IDS } from './content/factions.js?v=20261111-green-characters-1';
-import { getLevel, getNextLevel, listMechanicLabs, playerPresetBandForLevel } from './content/levels/index.js?v=20261125-deployment-rounds-1';
-import { GameState } from './core/GameState.js?v=20261118-deployment-points-1';
+import { getLevel, getNextLevel, listMechanicLabs, playerPresetBandForLevel } from './content/levels/index.js?v=20261130-ai-position-1';
+import { GameState } from './core/GameState.js?v=20261130-ai-position-1';
 import { AssetRegistry } from './systems/AssetRegistry.js';
 import { AudioManager } from './systems/AudioManager.js?v=20260814-1700';
 import { GameSessionStore, restoreSessionState } from './systems/GameSessionStore.js?v=20261111-rival-factions-1';
@@ -12,8 +12,8 @@ import { TutorialSystem } from './systems/TutorialSystem.js?v=20261125-promotion
 import { loadTutorialPreference, saveTutorialPreference } from './systems/TutorialPreference.js';
 import { BoardRenderer } from './render/BoardRenderer.js?v=20261125-turn-status-1';
 import { turnStatusFor } from './render/turnStatus.js';
-import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261125-search-budget-3';
-import { aiRequestFor } from './ai/AIWorker.js?v=20261125-search-budget-3';
+import { AIController, emergencyAiAction } from './ai/AIController.js?v=20261130-ai-position-1';
+import { aiRequestFor } from './ai/AIWorker.js?v=20261130-ai-position-1';
 import { legalActionsFor } from './core/rules.js?v=20260821-evolution-3';
 import { victoryResultFor } from './core/victory.js';
 import { survivalProgressFor, countSkippedSurvivalTurn } from './core/survival.js';
@@ -789,7 +789,7 @@ class GameApp {
     };
 
     try {
-      this.aiWorker ??= new Worker(new URL('./ai/AIWorker.js?v=20261125-search-budget-3', import.meta.url), { type: 'module' });
+      this.aiWorker ??= new Worker(new URL('./ai/AIWorker.js?v=20261130-ai-position-1', import.meta.url), { type: 'module' });
       this.aiWorker.onmessage = event => {
         if (!isCurrent()) return;
         if (event.data.progress) {
