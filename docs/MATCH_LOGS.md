@@ -1,6 +1,6 @@
 # Registro de partidas (testing)
 
-Disponible en campaña y laboratorio, sin activar ningún parámetro. En Ajustes o en los diálogos de resultado/turno perdido, pulsa **Exportar logs**. Se descarga un JSON con las partidas recientes; adjúntalo al informe de error. Tras una derrota con reinicio automático, también se puede exportar desde Ajustes.
+Disponible en campaña y laboratorio, sin activar ningún parámetro. En Cuaderno → Ajustes durante la partida, en Ajustes del menú principal o en los diálogos de resultado/turno perdido, pulsa **Exportar JSON**. Se descarga un JSON con las partidas recientes; adjúntalo al informe de error. Tras una derrota con reinicio automático, también se puede exportar desde Ajustes.
 
 ## Contenido
 
