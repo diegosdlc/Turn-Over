@@ -113,3 +113,5 @@ AI behavior is configured per campaign level with `ai_profile` in `balance/level
 ## Verifying exported matches
 
 Run `npm run replay -- path/to/log.json` from a compatible checkout to reapply recorded deployment and combat commands and identify the first divergent state. See [docs/REPLAY.md](docs/REPLAY.md).
+
+Run `npm run test:invariants` for seeded generative rule checks and reproducible reduced counterexamples. See [docs/INVARIANTS.md](docs/INVARIANTS.md).
