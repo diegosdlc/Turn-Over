@@ -1,0 +1,16 @@
+schema: spec-driven
+
+context: |
+  Games of Tag — Turn Over.
+  Repository language: Spanish; existing English contracts remain valid.
+  Browser is an official distribution platform. Current production is native JS/HTML/CSS.
+  Game rules, CSV IDs, localization, campaign persistence and deterministic replay must be preserved.
+  GDD and TDD live in design-docs/; detailed existing contracts live in docs/.
+  Do not alter production during Godot migration until gates are met.
+rules:
+  proposal:
+    - Identify affected game capabilities, compatibility and source contracts.
+  specs:
+    - Express requirements and testable scenarios; preserve existing rules.
+  tasks:
+    - Include regression, browser and documentation checks as applicable.

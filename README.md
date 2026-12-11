@@ -115,3 +115,18 @@ AI behavior is configured per campaign level with `ai_profile` in `balance/level
 Run `npm run replay -- path/to/log.json` from a compatible checkout to reapply recorded deployment and combat commands and identify the first divergent state. See [docs/REPLAY.md](docs/REPLAY.md).
 
 Run `npm run test:invariants` for seeded generative rule checks and reproducible reduced counterexamples. See [docs/INVARIANTS.md](docs/INVARIANTS.md).
+
+
+## Games of Tag — documentación y SDD
+
+Estructura alineada con [Game Design Toolkit @ 53c38e8](https://github.com/diegosdlc/game-design-toolkit/tree/53c38e88dfa88249a5a028c9f482478010195c58).
+
+- [Game Pitch](design-docs/GamePitch.md)
+- [GDD](design-docs/GDD.md)
+- [Art Bible](design-docs/ArtBible.md)
+- [Technical Design Document](design-docs/TechnicalDesignDocument.md)
+- [Plan de migración a Godot](design-docs/GodotMigrationPlan.md) (propuesta, no implementada)
+- [Directrices de diseño](guidelines/GameDesign.md) y [desarrollo](guidelines/Development.md)
+- [OpenSpec: godot-migration](openspec/changes/godot-migration/proposal.md)
+
+La producción sigue siendo JavaScript. Los contratos de docs/ y los comandos de desarrollo actuales siguen vigentes. La migración no modifica reglas ni balance y el navegador continúa como plataforma oficial.

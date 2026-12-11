@@ -1,0 +1,54 @@
+# Technical Design Document — Turn Over
+
+- Estado: Borrador de documentación del juego existente; decisiones nuevas pendientes de aprobación.
+- Versión: 0.1
+- Plantilla de origen: [Game Design Toolkit @ 53c38e8](https://github.com/diegosdlc/game-design-toolkit/tree/53c38e88dfa88249a5a028c9f482478010195c58)
+- Baseline: [Turn Over @ f35cf97](https://github.com/diegosdlc/Turn-Over/tree/f35cf972292074aae1a9124a1fab537c1d6e18dc)
+- Revisión: 2026-12-11
+
+## 1. Contexto y restricciones
+Actual: HTML/CSS/JavaScript modular, Node para tests, sitio estático GitHub Pages. Web oficial, escritorio y móvil en navegador. Objetivo propuesto: Godot 4.5.1 estable + GDScript + Compatibility/WebGL 2 + export web monohilo, igual que [Wyrmalist](https://github.com/diegosdlc/Wyrmalist). No sustituir web por aplicación nativa. Licencias y matriz mínima de hardware pendientes.
+
+## 2. Arquitectura
+Actual: src/core (GameState, rules, TurnEngine, evolución, campaña), src/ai, src/content, src/render, src/systems y controlador src/main.js. El motor y la IA comparten la transición autoritativa.
+Objetivo: proyecto en game/project.godot; lógica pura GDScript separada de escenas Node2D/Control y adaptadores de plataforma. Una sola fuente de reglas; UI recibe estados/eventos; IA busca sobre copia de estado. Plan y mapa de módulos en [GodotMigrationPlan.md](GodotMigrationPlan.md).
+
+## 3. Sistemas técnicos
+
+| Sistema | Responsabilidad | Interfaces / datos | Riesgos |
+| --- | --- | --- | --- |
+| Core | Acciones legales, turnos, cierre, victoria, campaña | Estado/comandos/eventos | Divergencia semántica |
+| IA | Minimax, despliegue, perfiles y fallback | Mismo motor, búsqueda por presupuesto | Bloqueo del frame en web |
+| Content | Niveles, facciones y datos | CSV con IDs estables | Importación/exportación y validación |
+| UI/entrada | Tablero proyectado, cuaderno, interacción táctil | Escenas Control/Node2D | Alineación, responsive |
+| Audio | Música y mute | Adaptador de audio | Autoplay y foco |
+| Persistencia | Sesión, campaña, opciones | JSON versionado, almacenamiento local | Migración, pérdida de datos |
+| QA | Replays, invariantes, pruebas browser/headless | Fixtures compartidas | Falsas equivalencias |
+
+## 4. Datos y persistencia
+[balance/](../balance/) tiene seis CSV (cinco productivos y preset de pruebas); [locales/texts.csv](../locales/texts.csv) conserva claves, ES/EN, descripciones, parámetros y género. Mantener edición sin tocar código. Sesiones schema 7 con compatibilidad 6; migrar claves legacy, progreso, ajustes y estado desde localStorage sin borrar originales; user:// en nativo y web con IndexedDB o adaptador equivalente. Previews aisladas por ruta/namespace. Replay v1 con motor versionado, JSON canónico y hashes; [REPLAY](../docs/REPLAY.md) y [DETERMINISM](../docs/DETERMINISM.md) definen contratos existentes.
+
+## 5. Rendimiento y recursos
+Medir baseline JS y Godot en los mismos dispositivos, carga fría/caliente, tamaño comprimido, memoria, p95 de frame y búsqueda, profundidad y fallback. Web sin hilos requiere búsqueda cooperativa o alternativa validada; no bloquear interacción. Umbrales propuestos en el plan, por confirmar tras baseline.
+
+## 6. Seguridad y privacidad
+Sin backend ni autenticación requeridos para el juego actual. Validar CSV, guardados y replays importados; no ejecutar hooks desde datos. Sin permisos innecesarios, no añadir telemetría ni enviar datos locales sin decisión explícita. Evitar credenciales en export presets.
+
+## 7. Herramientas y pipeline
+OpenSpec, GitHub, Node tests del legado; Godot headless y export templates fijadas para futuro CI. Reutilizar patrón de Wyrmalist para previews por rama y PR sin cambiar la publicación estable hasta paridad. Desarrollo desde tablet mediante GitHub y editor Godot Android; validar importación/editor. iOS requiere macOS/Xcode/firma.
+
+## 8. Pruebas y observabilidad
+[QA roadmap](../docs/QA_ROADMAP.md), [invariantes](../docs/INVARIANTS.md), replays y logs se conservan como referencia. Comparación diferencial JS/GDScript, tests headless y smoke tests reales en navegador; pruebas físicas obligatorias para declarar soporte móvil. No confundir compilación con validación.
+
+## 9. Decisiones y alternativas
+
+| ID | Decisión | Alternativas | Justificación | Estado |
+| --- | --- | --- | --- | --- |
+| TD-001 | Web como distribución oficial | Solo app nativa | Preservar acceso actual | Requisito |
+| TD-002 | Godot 4.5.1/GDScript/Compatibility | Mantener JS, otro motor | Stack común y export web | Propuesta |
+| TD-003 | Migración paralela y reversible | Reemplazo inmediato | Conservar producción y baseline | Propuesta |
+| TD-004 | Búsqueda cooperativa web | Worker externo, hilos | Evitar bloqueo sin cabeceras especiales | Propuesta; benchmark decide |
+| TD-005 | CSV y claves estables | Datos hardcodeados | Iteración de diseño y continuidad | Requisito existente |
+
+## 10. Trazabilidad OpenSpec
+[Propuesta de migración](../openspec/changes/godot-migration/proposal.md), [diseño](../openspec/changes/godot-migration/design.md), [tareas](../openspec/changes/godot-migration/tasks.md), [requisitos](../openspec/changes/godot-migration/specs/godot-migration/spec.md). Los contratos detallados actuales permanecen en docs/; OpenSpec se incorpora progresivamente, sin afirmar que todo el legado esté ya especificado.

@@ -190,3 +190,12 @@ Six CSV files live under `balance/`: piece costs, campaign levels, enemy formati
 ## Stacked prisoner rescue (QA-007)
 
 If multiple friendly prisoners share a vacated tile, release only the first in stable roster order; remaining prisoners stay frozen and can be rescued on subsequent exits. Applies to normal moves and shield displacement. One physically active unit per cell is invariant; do not destroy or relocate additional prisoners implicitly.
+
+
+## 2026-12-11 — Toolkit y migración propuesta
+
+Adoptar [Game Design Toolkit @ 53c38e8](https://github.com/diegosdlc/game-design-toolkit/tree/53c38e88dfa88249a5a028c9f482478010195c58) como estructura documental: design-docs/ (Pitch, GDD, Art Bible y TDD), guidelines/ y openspec/. Los documentos de docs/ siguen siendo contratos técnicos vigentes; los CSV actuales y el código/tests prevalecen sobre entradas históricas desfasadas. OpenSpec se adopta para cambios futuros; seguir directrices y actualizar artefactos antes de implementar. Los nuevos documentos de diseño son borradores y sus hipótesis no son decisiones aprobadas.
+
+El navegador sigue siendo plataforma de distribución oficial. [Plan Godot](design-docs/GodotMigrationPlan.md) y [cambio OpenSpec](openspec/changes/godot-migration/proposal.md) proponen una migración paralela, sin sustituir el runtime de main hasta obtener evidencia de paridad y aprobación. Para la implementación de la migración usar rama independiente según ese plan; el flujo habitual no cambia para esta actualización documental.
+
+Aclaración de baseline: balance/ contiene seis CSV (cinco de producción y un preset); los valores históricos de supervivencia en este documento no son normativos. levels.csv actualmente indica 24 puntos del jugador y 20 rondas; la desigualdad con el rival es intencional. Consultar CSV y tests antes de cambiar reglas.

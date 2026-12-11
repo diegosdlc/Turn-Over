@@ -1,0 +1,28 @@
+## 1. Baseline and viability
+- [ ] 1.1 Record JS SHA/build, npm test, fixtures/replays, known QA issues and save schemas; capture screenshots and performance baseline.
+- [ ] 1.2 Pin Godot 4.5.1/templates and create separate implementation branch with game/project.godot.
+- [ ] 1.3 Export web spike with input, CSV, audio and storage; publish preview under Pages subpath, test real devices, set performance budgets and record gate decision.
+
+## 2. Engine and content
+- [ ] 2.1 Port CSV readers, localization and validation; retain single canonical sources.
+- [ ] 2.2 Port GameState, legal actions, shared TurnEngine, closure, objectives, evolution and campaign.
+- [ ] 2.3 Port regression/invariant tests and compare canonical states and legal actions against JS fixtures.
+
+## 3. AI
+- [ ] 3.1 Port profiles, deployment and minimax with deterministic test budget.
+- [ ] 3.2 Implement measurable cooperative search/cancellation/fallback; compare decisions, timing and frames.
+
+## 4. UI and platform
+- [ ] 4.1 Port board projection/input, pieces, notebook, menu, contextual controls and mission HUD.
+- [ ] 4.2 Port visual feedback, audio, localization, reduced motion and current pause behavior; document existing pending work.
+- [ ] 4.3 Preserve URLs and test mode; compare responsive layout and touch on real devices.
+
+## 5. Data and QA
+- [ ] 5.1 Implement validated idempotent legacy save migration, separate preview namespace, export/import and rollback data path.
+- [ ] 5.2 Port replay/logging with version compatibility and canonical comparisons.
+- [ ] 5.3 Add headless and browser CI, branch/PR preview builds, verify all migration requirements and relevant QA gates.
+
+## 6. Release
+- [ ] 6.1 Review results, documentation, relative links and unresolved risks; obtain owner approval before stable release.
+- [ ] 6.2 Publish at current URL, smoke test and verify recoverable legacy build and data.
+- [ ] 6.3 Archive OpenSpec change only after validation; remove legacy runtime only as separate approved task.

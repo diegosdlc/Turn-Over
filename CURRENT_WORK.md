@@ -171,3 +171,8 @@ The fourth campaign level has an intentionally smaller player deployment budget 
 ## AI profiles from CSV (2026-11-11)
 
 The five runtime tactical profiles `balanced`, `defensive`, `interceptor`, `hunter`, `aggressive` live in `balance/ai-profiles.csv`. Each campaign level selects its behavior via `balance/levels.csv` column `ai_profile`. The level still overrides search depth, randomness, delay and (for survival) aggression. Profile fields weight material, mobility, objectives, chase pressure, capture threats, king safety, survival eliminations and willingness to sacrifice. The shared minimax, legal moves and terminal goals remain unchanged. CSV parser validates references, duplicates and numeric ranges.
+
+
+## 2026-12-11 — Alineación documental y plan Godot
+
+Se incorporan los cuatro documentos del toolkit en design-docs/, sus directrices y el cambio OpenSpec godot-migration. El port aún no se inicia. Siguiente paso de la migración: M0 (baseline, fixtures, navegador y rendimiento), seguido de M1 (spike Web monohilo). El backlog [QA](docs/QA_ROADMAP.md) permanece vigente, incluido QA-008. Main conserva JavaScript, assets, pruebas, balance y despliegue actuales. Los apartados históricos que describen 8 rondas de supervivencia y cuatro CSV no representan la configuración vigente; consultar balance/levels.csv (20 rondas) y las seis tablas. No se han ejecutado tests del motor en esta actualización documental.

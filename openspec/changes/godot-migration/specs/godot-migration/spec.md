@@ -1,0 +1,63 @@
+## ADDED Requirements
+
+### Requirement: Official browser distribution
+The migrated game SHALL remain playable from its existing GitHub Pages URL using Godot 4.5.1 Compatibility and single-thread Web export without requiring custom cross-origin isolation headers.
+
+#### Scenario: Release loads on supported browsers
+- **WHEN** a player opens the release URL on a browser in the approved test matrix
+- **THEN** the game loads, receives mouse or touch input as applicable, and allows a campaign encounter to complete without installing a native app.
+
+#### Scenario: Preview does not replace production
+- **WHEN** CI builds a migration branch or pull request
+- **THEN** it publishes a separate preview under the Pages subpath and preserves the stable JS deployment until release approval.
+
+### Requirement: Logical parity
+The Godot engine SHALL preserve the baseline's legal actions, rules, objectives, deployment, campaign transitions, RNG semantics and documented exceptions without changing balance.
+
+#### Scenario: Identical deterministic fixture
+- **WHEN** both engines receive the same resolved data, initial state, seed and sequence of legal commands
+- **THEN** legal action sets and normalized logical states agree at each transition, or an intentional version incompatibility is explicitly approved before release.
+
+#### Scenario: All campaign objectives
+- **WHEN** destruction, escort, capture and survival fixtures run with boundary conditions
+- **THEN** the engine reproduces baseline victory/defeat, skip/draw, closure, roster and reset semantics.
+
+### Requirement: Shared AI and responsive web input
+The AI SHALL consume the same authoritative transitions as the player, enforce a bounded search and return a legal action or valid pass without freezing the interface beyond approved performance budgets.
+
+#### Scenario: Interrupted search
+- **WHEN** a search expires, is cancelled or its state becomes obsolete
+- **THEN** it cannot apply an obsolete or illegal action and the game remains responsive with a bounded recovery path.
+
+### Requirement: Data-driven content and presentation
+The migration SHALL preserve CSV sources and stable identifiers, localization keys, mission and notebook workflows, animations, input and accessible options already supported by the baseline.
+
+#### Scenario: Balance edit
+- **WHEN** a valid cost, formation, obstacle or level value changes in its canonical CSV
+- **THEN** the next supported load/build consumes that value without changing game logic code, and invalid values are rejected with diagnostics.
+
+#### Scenario: Campaign playtest
+- **WHEN** a user opens a supported level URL with lab mode
+- **THEN** the configured preset loads, and playtest results do not modify normal progress or session.
+
+### Requirement: Save and replay continuity
+The migrated game SHALL preserve existing supported browser saves, settings and replay verification or provide a validated versioned recovery path without silently deleting data.
+
+#### Scenario: Legacy session migration
+- **WHEN** a valid schema 6 or 7 session and associated progress exist in the stable browser origin
+- **THEN** the migrated release restores supported logical state, retains the original data and can repeat migration safely without duplicating progress.
+
+#### Scenario: Storage unavailable or preview
+- **WHEN** browser persistence is unavailable or the player opens a preview
+- **THEN** the game reports unavailable persistence where applicable, provides a recovery/export path and never overwrites stable campaign data from a preview.
+
+### Requirement: Verified and reversible release
+The production deployment SHALL remain unchanged until regression, differential, real-browser/device, data migration and approved performance gates are satisfied and the owner authorizes publication.
+
+#### Scenario: Gate fails
+- **WHEN** any mandatory migration gate fails
+- **THEN** stable release remains on the validated JS build, or the previous build is restored if publication already occurred, and the failure is recorded.
+
+#### Scenario: Release candidate approved
+- **WHEN** all migration gates have evidence and the owner approves release
+- **THEN** CI can publish the Godot build at the existing URL and verify it, with a tested legacy rollback and data recovery procedure.
