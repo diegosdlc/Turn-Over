@@ -181,3 +181,7 @@ Se incorporan los cuatro documentos del toolkit en design-docs/, sus directrices
 ## 2026-12-14 — Godot migration initiated
 
 Branch migration/godot created from c1b7ff4. Initial Godot 4.5.1 project, single-thread Web preset, canonical CSV/music staging, technical grid/input/audio/storage probe and CI artifact workflow added. See [M0 evidence](docs/GODOT_MIGRATION_BASELINE.md) and [local workflow](game/README.md). M0/M1 remain open; public Pages preview, actual device tests, measurements, replay/save fixtures and approval pending. No legacy runtime, balance or stable deploy workflow changed.
+
+
+### Preview follow-up
+The initial CI run 49310793054 passed legacy tests and the Godot headless smoke test. Web export failed with a blank configuration error; enable ETC2/ASTC import (required by the mobile texture export option, as in Wyrmalist) and rerun. Browser verification remains pending until CI succeeds. The Pages publisher must use the compiled artifact, never the source archive, for the migration PR.

@@ -8,7 +8,7 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 try {
   await page.goto('http://127.0.0.1:8765/Turn-Over/preview/migration-godot/index.html');
-  await page.waitForFunction(() => window.turnOverMigrationSpike?.ready, { timeout: 90000 });
+  await page.waitForFunction(() => window.turnOverMigrationSpike?.ready, null, { timeout: 90000 });
   const result = await page.evaluate(() => ({
     ...window.turnOverMigrationSpike,
     isolated: window.crossOriginIsolated

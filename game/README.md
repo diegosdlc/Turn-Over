@@ -20,6 +20,6 @@ godot --headless --path game --export-release Web "$PWD/build/godot-web/index.ht
 python3 -m http.server 8000 --directory build/godot-web
 ```
 
-CI creates an artifact named turn-over-godot-web and tests a local nested URL in Chromium. Public Pages preview is pending a trusted publishing integration; the current main workflow publishes raw JS archives on PR events only. No PR or change to stable Pages is required for this first spike.
+CI creates an artifact named turn-over-godot-web and tests a local nested URL in Chromium. The migration PR uses the trusted Pages publisher on main to serve the compiled artifact under its PR preview path. Until CI succeeds, the preview shows a build-pending page. The root stable release remains the legacy JS game.
 
 The root CSV and audio remain canonical. Never edit generated staged files. M0/M1 still need real browser/device tests, audio playback and reload validation, baseline measurements and approved budgets. See [migration plan](../design-docs/GodotMigrationPlan.md).
