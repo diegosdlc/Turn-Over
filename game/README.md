@@ -23,3 +23,15 @@ python3 -m http.server 8000 --directory build/godot-web
 CI creates an artifact named turn-over-godot-web and tests a local nested URL in Chromium. The migration PR uses the trusted Pages publisher on main to serve the compiled artifact under its PR preview path. Until CI succeeds, the preview shows a build-pending page. The root stable release remains the legacy JS game.
 
 The root CSV and audio remain canonical. Never edit generated staged files. M0/M1 still need real browser/device tests, audio playback and reload validation, baseline measurements and approved budgets. See [migration plan](../design-docs/GodotMigrationPlan.md).
+
+
+## M2 — Combat port and rules laboratory
+
+Open the spike and select **Probar motor de reglas**. The temporary lab uses synthetic lineups, manual control of both sides, four objective choices, legal destinations, capture/destroy, frozen prisoners, evolved abilities, turn resolution and seeded arena closure. It is not the production campaign or AI. To compare the migrated engine with the original:
+
+```sh
+node scripts/generate-godot-parity.mjs
+godot --headless --path game --script res://tests/combat_parity.gd
+```
+
+The generator uses the unchanged JS core as the oracle. Full deployment, campaign level construction/CSV validation, legacy saves and UI/AI integration remain pending. The port is not certified until the differential and browser CI pass.

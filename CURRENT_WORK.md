@@ -189,3 +189,8 @@ The initial CI run 49310793054 passed legacy tests and the Godot headless smoke 
 
 ### Preview CI: runner compatibility
 Run 49312100516 confirmed the ETC2/ASTC fix: headless tests, single-thread Web export and artifact upload all passed. Chromium dependency installation failed because ubuntu-latest resolved to Ubuntu 26.04, unsupported by Playwright 1.56.1. Pin the Godot Web job to ubuntu-24.04; keep the browser smoke test and successful-CI deployment gate. Production runtime unchanged. New CI and public preview verification pending.
+
+
+## M2 — Combat rules first increment
+
+M1 CI 49313279375 passed (legacy, Godot headless, export and Chromium); public prototype confirmed by owner. Full M0/M1 device and performance evidence remains open. Owner requested starting the rules port. Added pure combat state, legal action ordering, capture/destroy and single prisoner rescue, promotion/facing, rook shield, royal swap, four victory rules, skip/draw, seeded warning/closure and campaign carryover. Added JS-generated differential fixtures and a manually controlled synthetic rules lab in the preview. No AI or production deployment/level builder yet; development hooks, full CSV validation, save/replay migration and device tests remain pending. CI not yet verified for this increment. No changes to the legacy JS engine or stable release.

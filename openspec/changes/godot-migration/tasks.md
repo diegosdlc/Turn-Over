@@ -29,3 +29,6 @@
 
 
 M0/M1: branch and pinned project/preset committed; see docs/GODOT_MIGRATION_BASELINE.md. Export, public preview, real devices and baseline evidence remain unverified until CI/results are reviewed; 1.1 and 1.3 remain open.
+
+
+M2 first increment: combat core and campaign carryover implemented, differential fixtures generated from JS, manual lab available; full deployment and production content loading still pending. Do not mark 2.1–2.3 complete until the full parity gate passes.

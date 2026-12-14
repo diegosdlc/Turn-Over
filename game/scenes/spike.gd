@@ -28,7 +28,7 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var info := Label.new()
-	info.text = "Prueba técnica · %d niveles CSV · sin reglas de combate" % levels.size()
+	info.text = "Prueba técnica · %d niveles CSV · laboratorio de reglas disponible" % levels.size()
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(info)
@@ -61,6 +61,10 @@ func _ready() -> void:
 	music_button.text = "Reproducir música"
 	music_button.pressed.connect(_toggle_music)
 	column.add_child(music_button)
+	var lab_button := Button.new()
+	lab_button.text = "Probar motor de reglas"
+	lab_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/rules_lab.tscn"))
+	column.add_child(lab_button)
 	audio = AudioStreamPlayer.new()
 	audio.stream = load("res://staged/music.mp3") as AudioStream
 	audio.volume_db = -15.0

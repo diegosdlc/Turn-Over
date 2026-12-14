@@ -31,14 +31,20 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Stage canonical data
-        run: python3 scripts/stage-godot-content.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Stage canonical data and JS reference fixtures
+        run: |
+          python3 scripts/stage-godot-content.py
+          node scripts/generate-godot-parity.mjs
       - name: Install pinned Godot and templates
         run: bash scripts/install-godot.sh web
       - name: Import and test
         run: |
           godot --headless --path game --editor --import
           godot --headless --path game --script res://tests/smoke_test.gd
+          godot --headless --path game --script res://tests/combat_parity.gd
       - name: Export web single-threaded
         run: |
           mkdir -p "$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"
