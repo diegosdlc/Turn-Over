@@ -6,6 +6,9 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Godot migration CI']
+    types: [completed]
 
 permissions:
   actions: read
@@ -16,10 +19,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'migration/godot')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -55,9 +59,26 @@ jobs:
             echo "Building preview for PR #${pr}"
             git fetch --force --no-tags origin \
               "pull/${pr}/head:refs/remotes/origin/pr-${pr}"
-            mkdir -p "_site/preview/pr-${pr}"
-            git archive "refs/remotes/origin/pr-${pr}" | \
-              tar -x -C "_site/preview/pr-${pr}"
+            dest="_site/preview/pr-${pr}"
+            mkdir -p "$dest"
+            head_branch=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}" --jq '.head.ref')
+            if [[ "$head_branch" == "migration/godot" ]]; then
+              # Only use a successful same-repository CI artifact; never run PR code here.
+              # Keep the last successful build available while a newer commit is tested.
+              run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?branch=migration%2Fgodot&status=success&per_page=50" \
+                --jq '[.workflow_runs[] | select(.name == "Godot migration CI" and .head_repository.full_name == .repository.full_name)] | first | .id // empty')
+              if [[ -n "$run" ]] && gh run download "$run" --repo "$GITHUB_REPOSITORY" --name turn-over-godot-web --dir "$dest" && \
+                test -s "$dest/index.html" && test -s "$dest/index.js" && test -s "$dest/index.wasm" && test -s "$dest/index.pck"; then
+                echo "Published validated Godot build from run $run"
+                printf '%s\n' "$run" > "$dest/build-run.txt"
+              else
+                rm -rf "$dest"
+                mkdir -p "$dest"
+                printf '%s\n' '<!doctype html><html lang="es"><meta charset="utf-8"><title>Turn Over — Godot</title><h1>Preview Godot pendiente</h1><p>Todavía no hay una compilación web validada disponible. Consulta GitHub Actions.</p></html>' > "$dest/index.html"
+              fi
+            else
+              git archive "refs/remotes/origin/pr-${pr}" | tar -x -C "$dest"
+            fi
           done
 
           touch _site/.nojekyll
