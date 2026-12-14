@@ -37,7 +37,7 @@ jobs:
       - name: Stage canonical data and JS reference fixtures
         run: |
           python3 scripts/stage-godot-content.py
-          node scripts/generate-godot-parity.mjs
+          node --import ./scripts/node-file-fetch.mjs scripts/generate-godot-parity.mjs
       - name: Install pinned Godot and templates
         run: bash scripts/install-godot.sh web
       - name: Import and test

@@ -194,3 +194,5 @@ Run 49312100516 confirmed the ETC2/ASTC fix: headless tests, single-thread Web e
 ## M2 — Combat rules first increment
 
 M1 CI 49313279375 passed (legacy, Godot headless, export and Chromium); public prototype confirmed by owner. Full M0/M1 device and performance evidence remains open. Owner requested starting the rules port. Added pure combat state, legal action ordering, capture/destroy and single prisoner rescue, promotion/facing, rook shield, royal swap, four victory rules, skip/draw, seeded warning/closure and campaign carryover. Added JS-generated differential fixtures and a manually controlled synthetic rules lab in the preview. No AI or production deployment/level builder yet; development hooks, full CSV validation, save/replay migration and device tests remain pending. CI not yet verified for this increment. No changes to the legacy JS engine or stable release.
+
+Parity CI 49314884031: legacy tests passed; the JS fixture generator needed the existing Node file-fetch adapter for balance CSV imports. Added the same --import used in npm test. Re-run pending.

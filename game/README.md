@@ -30,7 +30,7 @@ The root CSV and audio remain canonical. Never edit generated staged files. M0/M
 Open the spike and select **Probar motor de reglas**. The temporary lab uses synthetic lineups, manual control of both sides, four objective choices, legal destinations, capture/destroy, frozen prisoners, evolved abilities, turn resolution and seeded arena closure. It is not the production campaign or AI. To compare the migrated engine with the original:
 
 ```sh
-node scripts/generate-godot-parity.mjs
+node --import ./scripts/node-file-fetch.mjs scripts/generate-godot-parity.mjs
 godot --headless --path game --script res://tests/combat_parity.gd
 ```
 
