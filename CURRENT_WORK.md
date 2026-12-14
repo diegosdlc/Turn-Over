@@ -176,3 +176,8 @@ The five runtime tactical profiles `balanced`, `defensive`, `interceptor`, `hunt
 ## 2026-12-11 — Alineación documental y plan Godot
 
 Se incorporan los cuatro documentos del toolkit en design-docs/, sus directrices y el cambio OpenSpec godot-migration. El port aún no se inicia. Siguiente paso de la migración: M0 (baseline, fixtures, navegador y rendimiento), seguido de M1 (spike Web monohilo). El backlog [QA](docs/QA_ROADMAP.md) permanece vigente, incluido QA-008. Main conserva JavaScript, assets, pruebas, balance y despliegue actuales. Los apartados históricos que describen 8 rondas de supervivencia y cuatro CSV no representan la configuración vigente; consultar balance/levels.csv (20 rondas) y las seis tablas. No se han ejecutado tests del motor en esta actualización documental.
+
+
+## 2026-12-14 — Godot migration initiated
+
+Branch migration/godot created from c1b7ff4. Initial Godot 4.5.1 project, single-thread Web preset, canonical CSV/music staging, technical grid/input/audio/storage probe and CI artifact workflow added. See [M0 evidence](docs/GODOT_MIGRATION_BASELINE.md) and [local workflow](game/README.md). M0/M1 remain open; public Pages preview, actual device tests, measurements, replay/save fixtures and approval pending. No legacy runtime, balance or stable deploy workflow changed.

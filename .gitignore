@@ -1,1 +1,7 @@
 testing-artifacts/
+
+# Godot migration generated files
+game/.godot/
+game/staged/
+build/
+node_modules/

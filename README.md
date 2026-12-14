@@ -130,3 +130,8 @@ Estructura alineada con [Game Design Toolkit @ 53c38e8](https://github.com/diego
 - [OpenSpec: godot-migration](openspec/changes/godot-migration/proposal.md)
 
 La producción sigue siendo JavaScript. Los contratos de docs/ y los comandos de desarrollo actuales siguen vigentes. La migración no modifica reglas ni balance y el navegador continúa como plataforma oficial.
+
+
+## Godot migration branch
+
+On migration/godot only: see [game/README.md](game/README.md) for staging, opening Godot 4.5.1, running the technical probe and exporting Web. [M0 evidence](docs/GODOT_MIGRATION_BASELINE.md). The root JS game remains the reference; this is not a replacement release.

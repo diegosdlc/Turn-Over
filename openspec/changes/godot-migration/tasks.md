@@ -1,6 +1,6 @@
 ## 1. Baseline and viability
 - [ ] 1.1 Record JS SHA/build, npm test, fixtures/replays, known QA issues and save schemas; capture screenshots and performance baseline.
-- [ ] 1.2 Pin Godot 4.5.1/templates and create separate implementation branch with game/project.godot.
+- [x] 1.2 Pin Godot 4.5.1/templates and create separate implementation branch with game/project.godot.
 - [ ] 1.3 Export web spike with input, CSV, audio and storage; publish preview under Pages subpath, test real devices, set performance budgets and record gate decision.
 
 ## 2. Engine and content
@@ -26,3 +26,6 @@
 - [ ] 6.1 Review results, documentation, relative links and unresolved risks; obtain owner approval before stable release.
 - [ ] 6.2 Publish at current URL, smoke test and verify recoverable legacy build and data.
 - [ ] 6.3 Archive OpenSpec change only after validation; remove legacy runtime only as separate approved task.
+
+
+M0/M1: branch and pinned project/preset committed; see docs/GODOT_MIGRATION_BASELINE.md. Export, public preview, real devices and baseline evidence remain unverified until CI/results are reviewed; 1.1 and 1.3 remain open.

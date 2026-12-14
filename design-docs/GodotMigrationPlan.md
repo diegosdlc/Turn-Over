@@ -1,6 +1,6 @@
 # Plan de migración — Turn Over a Godot
 
-- Estado: propuesta; implementación no iniciada.
+- Estado: iniciada en migration/godot; M0/M1 en curso, gates pendientes. See [baseline](../docs/GODOT_MIGRATION_BASELINE.md) and [spike](../game/README.md).
 - Fecha: 2026-12-11.
 - Baseline: [Turn Over @ f35cf97](https://github.com/diegosdlc/Turn-Over/tree/f35cf972292074aae1a9124a1fab537c1d6e18dc).
 - Arquitectura de referencia: [Wyrmalist](https://github.com/diegosdlc/Wyrmalist), Godot 4.5.1 estable, GDScript, Compatibility, Web sin hilos.
