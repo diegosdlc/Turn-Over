@@ -1,5 +1,5 @@
 extends RefCounted
-## Pure encounter state for combat. Deployment setup is a separate pending port.
+## Pure encounter state for deployment and combat.
 const MASK = 0xffffffff
 var level: Dictionary
 var units: Array = []
@@ -14,6 +14,12 @@ var pendingClosure: Variant = null
 var encroachmentSeed: int = 0
 var matchSeed: int = 0
 var turnResult: Variant = null
+var selectedId: Variant = null
+var deploymentMode = "classic"
+var deploymentRound = 1
+var deploymentTurn = "player"
+var deploymentCommittedIds: Array = []
+var initialEnemyDeploymentIds: Array = []
 
 func _init(definition: Dictionary = {}, seed: int = -1) -> void:
 	level = definition.duplicate(true)
@@ -48,12 +54,42 @@ func reset() -> void:
 		u["destroyed"] = false
 		u["capturedBy"] = null
 		u["recruitedBy"] = null
+	selectedId = null
+	deploymentMode = level.get("deployment",{}).get("mode","classic")
+	deploymentRound = 1
+	deploymentTurn = "enemy" if phase == "deployment" and deploymentMode == "alternating" else "player"
+	deploymentCommittedIds = []
+	initialEnemyDeploymentIds = []
+	if phase == "deployment":
+		var d = level.deployment
+		var team = d.get("team","player")
+		var budgeted = d.get("pointLimit") != null or deploymentMode == "alternating"
+		for u in units:
+			if u.team == team:
+				if u.get("missionKing",false):
+					deploymentCommittedIds.append(u.id)
+				else:
+					u.merge({"x":null,"y":null,"inReserve":budgeted},true)
+		if deploymentMode == "alternating":
+			var enemies = units.filter(func(u):return u.team=="enemy")
+			var fixed = enemies.filter(func(u):return d.get("initialEnemyPieceTypes",["king"]).has(u.pieceType))
+			if fixed.is_empty() and not enemies.is_empty():
+				fixed = [enemies[0]]
+			for u in fixed:
+				initialEnemyDeploymentIds.append(u.id)
+				deploymentCommittedIds.append(u.id)
+			for u in enemies:
+				if not initialEnemyDeploymentIds.has(u.id):
+					u.merge({"x":null,"y":null,"inReserve":true},true)
+	refresh_team_evolution(false)
+
+func refresh_team_evolution(active_only: bool) -> void:
 	teamEvolution = {}
 	for team in ["player", "enemy"]:
 		var king = false
 		var queen = false
 		for u in units:
-			if u.team == team and u.evolutionStage == "evolved":
+			if u.team == team and u.evolutionStage == "evolved" and (active(u) if active_only else not u.inReserve):
 				king = king or u.pieceType == "king"
 				queen = queen or u.pieceType == "queen"
 		teamEvolution[team] = {"royalSwapCharges": 1 if king and queen else 0}
@@ -147,6 +183,12 @@ func restore(data: Dictionary) -> void:
 func fork():
 	var other = get_script().new(level, matchSeed)
 	other.restore(snapshot())
+	other.selectedId = selectedId
+	other.deploymentMode = deploymentMode
+	other.deploymentRound = deploymentRound
+	other.deploymentTurn = deploymentTurn
+	other.deploymentCommittedIds = deploymentCommittedIds.duplicate()
+	other.initialEnemyDeploymentIds = initialEnemyDeploymentIds.duplicate()
 	return other
 
 func change_turn() -> void:

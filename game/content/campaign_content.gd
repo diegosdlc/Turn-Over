@@ -1,0 +1,191 @@
+extends RefCounted
+## Canonical staged CSVs; no duplicate editable balance. AI values are not used in manual play.
+const SPECIAL = {"green":"bishop","red":"rook","yellow":"knight"}
+const PIECES = {"king":["Rey","♚","king","royal"],"queen":["Reina","♛","queen","royal"],"bishop":["Alfil","♝","diagonal","bishop"],"knight":["Caballo","♞","knight","knight"],"rook":["Torre","♜","orthogonal","rook"],"pawn":["Peón","♟","pawn","pawn"]}
+const HEADERS = {"pieces":"piece_type,base,evolved","levels":"level_id,kind,name,name_key,victory,next_level_id,point_limit,target_row,survive_rounds,ai_depth,ai_randomness,ai_think_delay_ms,mission_king_x,mission_king_y,encroachment_start_action,ai_aggression,ai_profile","enemy-formations":"level_id,unit_id,piece_type,faction,facing,evolution_stage,x,y","obstacles":"level_id,obstacle_id,x,y,type,blocking,asset,scale,y_offset","player-presets":"level_id,unit_id,piece_type,faction,facing,evolution_stage"}
+var costs: Dictionary = {}
+var levels: Dictionary = {}
+var enemies: Dictionary = {}
+var walls: Dictionary = {}
+var presets: Dictionary = {}
+var error = ""
+
+func fail(message: String) -> bool:
+	error = message
+	push_error(message)
+	return false
+
+func rows(table: String) -> Array:
+	var f = FileAccess.open("res://staged/"+table+".txt",FileAccess.READ)
+	if f == null:
+		fail("CSV no disponible: "+table)
+		return []
+	var header = f.get_csv_line()
+	if not header.is_empty():
+		header[0] = header[0].trim_prefix("\ufeff")
+	if ",".join(header) != HEADERS[table]:
+		fail("Cabecera incorrecta: "+table)
+		return []
+	var result = []
+	while f.get_position() < f.get_length():
+		var cells = f.get_csv_line()
+		if cells.size() == 1 and cells[0].strip_edges().is_empty():
+			continue
+		if cells.size() != header.size():
+			fail("Fila incorrecta: "+table)
+			return []
+		var row = {}
+		for i in header.size():
+			row[header[i]] = cells[i].strip_edges()
+		result.append(row)
+	return result
+
+func integer(value: String,low: int,high: int = 2147483647) -> bool:
+	return value.is_valid_int() and int(value) >= low and int(value) <= high
+
+func decimal(value: String,low: float,high: float = INF) -> bool:
+	return value.is_valid_float() and is_finite(float(value)) and float(value) >= low and float(value) <= high
+
+func coord(r: Dictionary) -> bool:
+	return integer(r.x,0,7) and integer(r.y,0,7)
+
+func has_cell(items: Array,x: int,y: int) -> bool:
+	for item in items:
+		if item.x == x and item.y == y:
+			return true
+	return false
+
+func has_id(items: Array,id: String) -> bool:
+	for item in items:
+		if item.id == id:
+			return true
+	return false
+
+func load_all() -> bool:
+	error = ""
+	costs.clear()
+	levels.clear()
+	enemies.clear()
+	walls.clear()
+	presets.clear()
+	for r in rows("pieces"):
+		if not PIECES.has(r.piece_type) or costs.has(r.piece_type) or not decimal(r.base,0) or not decimal(r.evolved,0) or float(r.evolved) <= float(r.base):
+			return fail("Coste inválido: "+r.piece_type)
+		costs[r.piece_type] = {"base":float(r.base),"evolved":float(r.evolved)}
+	if not error.is_empty() or costs.size() != PIECES.size():
+		return fail("Catálogo de costes incompleto")
+	for r in rows("levels"):
+		if r.level_id.is_empty() or levels.has(r.level_id) or r.kind not in ["campaign","lab"] or r.victory not in ["elimination","escort-king","capture-king","survive"] or not integer(r.point_limit,3) or int(r.point_limit)%3 != 0:
+			return fail("Nivel inválido: "+r.level_id)
+		if (not r.target_row.is_empty() and not integer(r.target_row,0,7)) or (r.victory == "escort-king" and r.target_row.is_empty()) or (not r.survive_rounds.is_empty() and not integer(r.survive_rounds,1)) or (r.victory == "survive" and r.survive_rounds.is_empty()) or (not r.encroachment_start_action.is_empty() and not integer(r.encroachment_start_action,1)):
+			return fail("Objetivo inválido: "+r.level_id)
+		var mission = r.kind == "campaign" and r.victory == "escort-king"
+		if mission:
+			if not integer(r.mission_king_x,0,7) or not integer(r.mission_king_y,6,7):
+				return fail("Rey de misión inválido: "+r.level_id)
+		elif not r.mission_king_x.is_empty() or not r.mission_king_y.is_empty():
+			return fail("Rey de misión inesperado")
+		levels[r.level_id] = r
+		if r.kind == "campaign":
+			enemies[r.level_id] = []
+			walls[r.level_id] = []
+			presets[r.level_id] = []
+	if not error.is_empty() or enemies.size() != 4:
+		return fail("Se requieren cuatro niveles de campaña")
+	for id in enemies:
+		var next = levels[id].next_level_id
+		if not next.is_empty() and not enemies.has(next):
+			return fail("Siguiente nivel inválido: "+id)
+	for r in rows("enemy-formations"):
+		if not enemies.has(r.level_id) or not PIECES.has(r.piece_type) or not SPECIAL.has(r.faction) or r.facing not in ["north","south"] or r.evolution_stage not in ["base","evolved"] or r.unit_id.is_empty() or not coord(r) or int(r.y)>1:
+			return fail("Formación rival inválida")
+		var roster = enemies[r.level_id]
+		if has_id(roster,r.unit_id) or has_cell(roster,int(r.x),int(r.y)):
+			return fail("Formación rival duplicada")
+		roster.append(piece(r.unit_id,"enemy",r.piece_type,r.faction,r.facing,r.evolution_stage,int(r.x),int(r.y)))
+	if not error.is_empty():
+		return false
+	for id in enemies:
+		var king = false
+		for u in enemies[id]:
+			king = king or u.pieceType == "king"
+		if not king:
+			return fail("Falta rey rival: "+id)
+	for r in rows("obstacles"):
+		if not walls.has(r.level_id) or r.obstacle_id.is_empty() or r.type.is_empty() or r.blocking not in ["true","false"] or not coord(r) or (not r.scale.is_empty() and not decimal(r.scale,0.01)) or (not r.y_offset.is_empty() and not decimal(r.y_offset,-10,10)):
+			return fail("Obstáculo inválido")
+		var x = int(r.x)
+		var y = int(r.y)
+		var items = walls[r.level_id]
+		if has_id(items,r.obstacle_id) or has_cell(items,x,y) or (r.blocking == "true" and has_cell(enemies[r.level_id],x,y)):
+			return fail("Obstáculo solapado")
+		items.append({"id":r.obstacle_id,"type":r.type,"name":"Obstáculo","i18nNameKey":"ui.unit.obstacle","x":x,"y":y,"blocking":r.blocking=="true","asset":null if r.asset.is_empty() else r.asset,"className":"tutorial-blocker","scale":1.0 if r.scale.is_empty() else float(r.scale),"yOffset":0.0 if r.y_offset.is_empty() else float(r.y_offset)})
+	if not error.is_empty():
+		return false
+	for id in enemies:
+		var r = levels[id]
+		if not r.mission_king_x.is_empty():
+			for item in walls[id]:
+				if item.blocking and item.x == int(r.mission_king_x) and item.y == int(r.mission_king_y):
+					return fail("Rey de misión solapado")
+	for r in rows("player-presets"):
+		if not presets.has(r.level_id) or r.unit_id.is_empty() or (not PIECES.has(r.piece_type) and r.piece_type != "special") or (r.faction != "player" and not SPECIAL.has(r.faction)) or (r.piece_type == "special" and r.faction != "player") or r.facing not in ["north","south"] or r.evolution_stage not in ["base","evolved"]:
+			return fail("Reserva de prueba inválida")
+		for prev in presets[r.level_id]:
+			if prev.unit_id == r.unit_id:
+				return fail("Reserva de prueba duplicada")
+		presets[r.level_id].append(r)
+	if not error.is_empty():
+		return false
+	for id in presets:
+		var affordable = 0
+		for r in presets[id]:
+			var type = "bishop" if r.piece_type == "special" else r.piece_type
+			if costs[type][r.evolution_stage] <= float(levels[id].point_limit)/3.0:
+				affordable += 1
+		if affordable < 3:
+			return fail("Reserva de prueba insuficiente: "+id)
+	return true
+
+static func piece(id: String,team: String,type: String,faction: String,facing: String,stage: String,x: int=0,y: int=7) -> Dictionary:
+	var p = PIECES[type]
+	return {"id":id,"team":team,"faction":faction,"facing":facing,"name":p[0],"pieceType":type,"fallbackGlyph":p[1],"moveProfile":p[2],"evolutionProfile":p[3],"evolutionStage":stage,"x":x,"y":y}
+
+func starting_band(faction: String, evolved: bool=false) -> Array:
+	var result = []
+	var positions = {"king":Vector2i(2,7),"queen":Vector2i(3,7),"pawn":Vector2i(3,6)}
+	for type in ["king","queen","pawn",SPECIAL[faction]]:
+		var pos = positions.get(type,Vector2i(0,7))
+		result.append(piece("player-"+type,"player",type,faction,"north","evolved" if evolved else "base",pos.x,pos.y))
+	return result
+
+func preset_band(id: String,faction: String) -> Array:
+	var result = []
+	for r in presets[id]:
+		var type = SPECIAL[faction] if r.piece_type == "special" else r.piece_type
+		result.append(piece(r.unit_id,"player",type,faction if r.faction == "player" else r.faction,r.facing,r.evolution_stage))
+	return result
+
+func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -> Dictionary:
+	if not enemies.has(id) or not SPECIAL.has(faction):
+		return {}
+	var r = levels[id]
+	var band = []
+	if not carried.is_empty():
+		for u in carried:
+			band.append(piece(u.id,"player",u.pieceType,u.get("faction",faction),u.get("facing","north"),u.get("evolutionStage","base"),int(u.x) if u.get("x") != null else 0,int(u.y) if u.get("y") != null else 7))
+	elif use_preset:
+		band = preset_band(id,faction)
+	else:
+		band = starting_band(faction,id != "tutorial-01")
+	if not r.mission_king_x.is_empty():
+		var mission = piece(id+"-mission-king","player","king",faction,"north","base",int(r.mission_king_x),int(r.mission_king_y))
+		mission.merge({"missionKing":true,"evolutionProfile":null,"evolutionStage":null},true)
+		band.append(mission)
+	band.append_array(enemies[id].duplicate(true))
+	var rules = {"victory":r.victory,"captureChoice":true,"encroachmentStartAction":null if r.encroachment_start_action.is_empty() else int(r.encroachment_start_action)}
+	if not r.target_row.is_empty():
+		rules["targetRow"] = int(r.target_row)
+	if not r.survive_rounds.is_empty():
+		rules["surviveRounds"] = int(r.survive_rounds)
+	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":enemies[id][0].faction},"deployment":{"team":"player","mode":"alternating","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":walls[id].duplicate(true),"pieceCosts":costs.duplicate(true)}
