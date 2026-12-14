@@ -1,0 +1,84 @@
+extends SceneTree
+const State = preload("res://core/combat_state.gd")
+const Content = preload("res://content/campaign_content.gd")
+const Deploy = preload("res://core/deployment.gd")
+const Lab = preload("res://scenes/rules_lab.tscn")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func equal(a: Variant,b: Variant) -> bool:
+	if a is Dictionary and b is Dictionary:
+		if a.size() != b.size():
+			return false
+		for k in a:
+			if not b.has(k) or not equal(a[k],b[k]):
+				return false
+		return true
+	if a is Array and b is Array:
+		if a.size() != b.size():
+			return false
+		for i in a.size():
+			if not equal(a[i],b[i]):
+				return false
+		return true
+	if (a is int or a is float) and (b is int or b is float):
+		return a == b
+	return a == b
+
+func check(name: String,actual: Variant,expected: Variant) -> bool:
+	if equal(actual,expected):
+		return true
+	push_error(name + "\nactual: " + JSON.stringify(actual) + "\nexpected: " + JSON.stringify(expected))
+	quit(1)
+	return false
+
+
+func snap(s) -> Dictionary:
+	var out = s.snapshot()
+	for key in ["finished","combatActionsCompleted","pendingClosure","encroachmentSeed","turnResult"]:
+		out.erase(key)
+	for key in ["deploymentMode","deploymentRound","deploymentTurn","deploymentCommittedIds","initialEnemyDeploymentIds","selectedId"]:
+		out[key] = s.get(key)
+	return out.duplicate(true)
+
+func _run() -> void:
+	var content = Content.new()
+	if not content.load_all():
+		quit(1)
+		return
+	var fixtures = JSON.parse_string(FileAccess.get_file_as_string("res://staged/deployment-parity.txt"))
+	if not fixtures is Array or fixtures.is_empty():
+		quit(1)
+		return
+	var count = 0
+	for f in fixtures:
+		var level = content.build(f.id,f.faction,[],f.usePreset)
+		var projected = level.duplicate(true)
+		projected.erase("pieceCosts")
+		if not check(f.id+" level content",projected,f.level):
+			return
+		var s = State.new(level,123)
+		if not check(f.id+" initial",snap(s),f.initial) or not check(f.id+" wave plan",Deploy.enemy_plan(s),f.plan):
+			return
+		for step in f.steps:
+			var args = step.args
+			var result = false
+			match step.op:
+				"place": result = Deploy.place(s,s.unit_by_id(args[0]),int(args[1]),int(args[2]))
+				"reserve": result = Deploy.reserve(s,s.unit_by_id(args[0]))
+				"finish_enemy": result = Deploy.finish_enemy(s)
+				"advance": result = Deploy.advance(s)
+				"begin": result = Deploy.begin(s)
+			if not check(f.id+" "+step.op,result,step.result) or not check(f.id+" state "+step.op,snap(s),step.after):
+				return
+			count += 1
+	var lab = Lab.instantiate()
+	root.add_child(lab)
+	await process_frame
+	if lab.state == null or lab.state.phase != "deployment" or lab.cells.size() != 64:
+		push_error("Manual campaign lab failed to initialize")
+		quit(1)
+		return
+	print("PASS: %d real encounter/faction fixtures, %d deployment commands, manual lab initialized" % [fixtures.size(),count])
+	quit(0)

@@ -32,3 +32,6 @@ M0/M1: branch and pinned project/preset committed; see docs/GODOT_MIGRATION_BASE
 
 
 M2 first increment: combat core and campaign carryover implemented, differential fixtures generated from JS, manual lab available; full deployment and production content loading still pending. Do not mark 2.1–2.3 complete until the full parity gate passes.
+
+
+M2 second increment adds actual CSV encounters, deployment, and continuous manual campaign lab. Keep M2 gate open until CI and manual testing confirm parity; AI profile evaluation is deferred to M3, as requested.

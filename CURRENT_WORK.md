@@ -196,3 +196,8 @@ Run 49312100516 confirmed the ETC2/ASTC fix: headless tests, single-thread Web e
 M1 CI 49313279375 passed (legacy, Godot headless, export and Chromium); public prototype confirmed by owner. Full M0/M1 device and performance evidence remains open. Owner requested starting the rules port. Added pure combat state, legal action ordering, capture/destroy and single prisoner rescue, promotion/facing, rook shield, royal swap, four victory rules, skip/draw, seeded warning/closure and campaign carryover. Added JS-generated differential fixtures and a manually controlled synthetic rules lab in the preview. No AI or production deployment/level builder yet; development hooks, full CSV validation, save/replay migration and device tests remain pending. CI not yet verified for this increment. No changes to the legacy JS engine or stable release.
 
 Parity CI 49314884031: legacy tests passed; the JS fixture generator needed the existing Node file-fetch adapter for balance CSV imports. Added the same --import used in npm test. Re-run pending.
+
+
+## M2 — Production campaign and manual deployment
+
+Added native campaign CSV loading and gameplay validation, faction-specific initial/preset/carry rosters, actual formations/obstacles/objectives, manual enemy/player waves, cost quotas, locks, refunds, expanded knight deployment, and next-level carryover. Retained the original synthetic lab as a separate option. AI intentionally excluded; enemy wave partition is deterministic and manual placement required. Legacy saves/replay migration, full i18n/tutorial presentation and final UI remain later phases. Differential deployment tests and browser build pending CI. No change to stable game.

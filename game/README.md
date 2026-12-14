@@ -35,3 +35,8 @@ godot --headless --path game --script res://tests/combat_parity.gd
 ```
 
 The generator uses the unchanged JS core as the oracle. Full deployment, campaign level construction/CSV validation, legacy saves and UI/AI integration remain pending. The port is not certified until the differential and browser CI pass.
+
+
+## M2 — Complete manual campaign lab
+
+The rules lab now opens actual CSV encounters. Select **Niveles reales (presets)** for independent level tests with the original preset roster, **Campaña continua** for the carried starting band and progression from level 1, or **Escenario libre anterior** for the original synthetic combat board. Faction selection changes the special piece. Place both sides manually, enemy first, three waves; the enemy roster partition is deterministic (not AI) and the UI requires its scheduled pieces to be placed before confirmation. Player waves may be empty except the final lineup must contain at least one regular piece. Use Retirar to refund uncommitted pieces. Enemy manual refund is a lab-only convenience. The next level is available after a player victory in continuous mode. Reset restarts the current encounter with its initial carried roster. No persistent campaign saves are written. The current lab is Spanish and does not replicate final art, tutorial UX, or legacy save/replay migration.

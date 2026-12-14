@@ -99,6 +99,7 @@ static func resolve(s) -> Dictionary:
 	if count > 0:
 		return {"status":"ready","skippedTeam":null,"legalCount":count}
 	var skipped = s.currentTurn
+	s.selectedId = null
 	if skipped == "enemy" and s.rules().get("victory") == "survive":
 		s.roundsElapsed += 1
 	s.change_turn()
@@ -113,6 +114,7 @@ static func resolve(s) -> Dictionary:
 static func complete(s) -> Dictionary:
 	if s.finished or s.phase != "play":
 		return {"status":"inactive"}
+	s.selectedId = null
 	var result = Victory.result(s)
 	if result != null:
 		return terminal(s,result)

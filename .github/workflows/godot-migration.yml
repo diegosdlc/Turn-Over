@@ -38,6 +38,7 @@ jobs:
         run: |
           python3 scripts/stage-godot-content.py
           node --import ./scripts/node-file-fetch.mjs scripts/generate-godot-parity.mjs
+          node --import ./scripts/node-file-fetch.mjs scripts/generate-deployment-parity.mjs
       - name: Install pinned Godot and templates
         run: bash scripts/install-godot.sh web
       - name: Import and test
@@ -45,6 +46,7 @@ jobs:
           godot --headless --path game --editor --import
           godot --headless --path game --script res://tests/smoke_test.gd
           godot --headless --path game --script res://tests/combat_parity.gd
+          godot --headless --path game --script res://tests/deployment_parity.gd
       - name: Export web single-threaded
         run: |
           mkdir -p "$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"
