@@ -13,3 +13,7 @@
 - Publish Godot preview under Pages only after trusted deployment integration; do not modify stable main without approval.
 
 M1 initial technical probe and CI added on migration branch. M0 and M1 gates are open; do not begin full core port until their evidence is reviewed.
+
+
+## Web export evidence
+[Run 49312100516](https://github.com/diegosdlc/Turn-Over/actions/runs/49312100516) passed legacy tests, Godot headless test and Web export; artifact upload succeeded. Browser test was not executed: Playwright dependency installation on Ubuntu 26.04 failed. The Web job is pinned to Ubuntu 24.04 for the next run. Do not mark the M1 browser gate complete until it passes.

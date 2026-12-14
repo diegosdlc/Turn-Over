@@ -185,3 +185,7 @@ Branch migration/godot created from c1b7ff4. Initial Godot 4.5.1 project, single
 
 ### Preview follow-up
 The initial CI run 49310793054 passed legacy tests and the Godot headless smoke test. Web export failed with a blank configuration error; enable ETC2/ASTC import (required by the mobile texture export option, as in Wyrmalist) and rerun. Browser verification remains pending until CI succeeds. The Pages publisher must use the compiled artifact, never the source archive, for the migration PR.
+
+
+### Preview CI: runner compatibility
+Run 49312100516 confirmed the ETC2/ASTC fix: headless tests, single-thread Web export and artifact upload all passed. Chromium dependency installation failed because ubuntu-latest resolved to Ubuntu 26.04, unsupported by Playwright 1.56.1. Pin the Godot Web job to ubuntu-24.04; keep the browser smoke test and successful-CI deployment gate. Production runtime unchanged. New CI and public preview verification pending.
