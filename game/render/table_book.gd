@@ -31,6 +31,7 @@ var motion: Tween
 @onready var turn_leaf: Node3D = $TurnLeaf
 
 func _ready() -> void:
+	apply_cover_art()
 	read_texts()
 	surface = SubViewport.new()
 	surface.size = Vector2i(W,H)
@@ -55,6 +56,27 @@ func _ready() -> void:
 	music.volume_db = -16.0
 	music.finished.connect(func(): music.play())
 	add_child(music)
+
+func apply_cover_art() -> void:
+	var source: Texture2D = preload("res://staged/book-title.webp")
+	var image: Image = source.get_image()
+	if image == null or image.is_empty():
+		return
+	var bounds: Rect2i = image.get_used_rect()
+	if bounds.size.x <= 0 or bounds.size.y <= 0:
+		return
+	var art := ImageTexture.create_from_image(image.get_region(bounds))
+	var ratio := float(bounds.size.x)/float(bounds.size.y)
+	var width := minf(2.42,3.8*ratio)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(width,width/ratio)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = art
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 1.0
+	quad.material = material
+	var title: MeshInstance3D = $Cover/Title
+	title.mesh = quad
 
 func read_texts() -> void:
 	var file := FileAccess.open("res://staged/texts.txt",FileAccess.READ)

@@ -17,6 +17,7 @@ sources = {
     "ai-profiles.txt": "balance/ai-profiles.csv",
     "player-presets.txt": "balance/player-presets.csv",
     "texts.txt": "locales/texts.csv",
+    "book-title.webp": "assets/menu/title-turn-over (20260817071053).webp",
     "music.mp3": "assets/music/magiksolo-pirate-tavern-full-version-167990.mp3",
 }
 for name, source in sources.items():
