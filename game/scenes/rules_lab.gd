@@ -2,6 +2,7 @@ extends Control
 ## Temporary manual two-sided rules laboratory, not production campaign UI.
 const TableBoard = preload("res://render/table_board.gd")
 var board_3d: SubViewportContainer
+var notebook_button: Button
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const EngineRules = preload("res://core/turn_engine.gd")
@@ -61,9 +62,24 @@ func _ready() -> void:
 	restart.text = "Reiniciar"
 	restart.pressed.connect(reset_lab)
 	top.add_child(restart)
+	notebook_button = Button.new()
+	notebook_button.text = "Libro"
+	notebook_button.custom_minimum_size = Vector2(90,36)
+	settings.add_child(notebook_button)
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
 	board_3d.camera_changed.connect(on_camera_changed)
+	notebook_button.pressed.connect(func(): board_3d.toggle_book())
+	board_3d.book_focus_changed.connect(func(active):
+		notebook_button.text = "Cerrar libro" if active else "Libro"
+		faction.disabled = active
+		mission.disabled = active
+		restart.disabled = active
+		next_button.disabled = active
+		if active and not pending.is_empty():
+			cancel_attack()
+		position_attack_menu()
+	)
 	board_3d.cell_pressed.connect(press_cell)
 	board_3d.reserve_pressed.connect(select_reserve_piece)
 	board_3d.deployment_drop.connect(drop_deployment_piece)
@@ -140,7 +156,7 @@ func on_camera_changed() -> void:
 func position_attack_menu() -> void:
 	if attack_menu == null:
 		return
-	if pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
+	if board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
 		attack_menu.hide()
 		return
 	var action: Dictionary = pending[0]

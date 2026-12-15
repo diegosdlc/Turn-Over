@@ -1,0 +1,245 @@
+extends Node3D
+## Physical notebook: all ink is rendered into a 2D viewport on the page mesh.
+const W := 1280
+const H := 840
+const PAPER := Color("#ebd8b0")
+const INK := Color("#49392c")
+const SECTIONS := ["rules","options","mission"]
+const RULE_PAGES := [
+	["notebook.rules.movement.title","notebook.rules.movement.body"],
+	["notebook.rules.deploy.title","notebook.rules.deploy.budget"],
+	["notebook.rules.deploy.title","notebook.rules.deploy.area"],
+	["notebook.rules.capture.title","notebook.rules.capture.body"],
+	["notebook.rules.traps.title","book.traps.body"],
+	["notebook.rules.promotion.title","book.promotion.body"]
+]
+var opened := false
+var busy := false
+var section := "rules"
+var page := 0
+var language := "es"
+var state
+var texts := {}
+var targets := {}
+var surface: SubViewport
+var canvas: Control
+var music: AudioStreamPlayer
+var motion: Tween
+@onready var cover: Node3D = $Cover
+@onready var left_base: Node3D = $LeftBase
+@onready var sheet: MeshInstance3D = $Sheet
+@onready var turn_leaf: Node3D = $TurnLeaf
+
+func _ready() -> void:
+	read_texts()
+	surface = SubViewport.new()
+	surface.size = Vector2i(W,H)
+	surface.transparent_bg = true
+	surface.disable_3d = true
+	surface.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(surface)
+	canvas = Control.new()
+	canvas.size = Vector2(W,H)
+	surface.add_child(canvas)
+	var ink_material := StandardMaterial3D.new()
+	ink_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink_material.albedo_texture = surface.get_texture()
+	ink_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	sheet.material_override = ink_material
+	sheet.hide()
+	left_base.hide()
+	turn_leaf.hide()
+	music = AudioStreamPlayer.new()
+	music.stream = load("res://staged/music.mp3")
+	music.volume_db = -16.0
+	music.finished.connect(func(): music.play())
+	add_child(music)
+
+func read_texts() -> void:
+	var file := FileAccess.open("res://staged/texts.txt",FileAccess.READ)
+	if file == null:
+		return
+	file.get_csv_line()
+	while not file.eof_reached():
+		var row := file.get_csv_line()
+		if row.size() >= 4 and not row[0].is_empty():
+			texts[row[0]] = {"es":row[2],"en":row[3]}
+
+func tr_book(key: String) -> String:
+	return str(texts.get(key,{}).get(language,key))
+
+func plain(key: String) -> String:
+	var value := tr_book(key)
+	var regex := RegEx.new()
+	regex.compile("<[^>]+>")
+	value = value.replace("</p>","\n\n").replace("<li>","• ").replace("</li>","\n")
+	return regex.sub(value,"",true).strip_edges()
+
+func set_state(value) -> void:
+	state = value
+	if opened and section == "mission" and not busy:
+		redraw()
+
+func set_open(value: bool) -> void:
+	opened = value
+	if motion != null and motion.is_valid():
+		motion.kill()
+	busy = true
+	turn_leaf.hide()
+	cover.show()
+	if opened:
+		left_base.show()
+		redraw()
+		sheet.show()
+	else:
+		sheet.hide()
+	motion = create_tween()
+	motion.tween_property(cover,"rotation:z",PI if opened else 0.0,0.42).set_trans(Tween.TRANS_SINE)
+	motion.tween_callback(func():
+		busy = false
+		if opened:
+			cover.hide()
+		else:
+			left_base.hide()
+	)
+
+func page_count() -> int:
+	return RULE_PAGES.size() if section == "rules" else 1
+
+func select_section(value: String) -> void:
+	if value not in SECTIONS or busy:
+		return
+	section = value
+	page = 0
+	redraw()
+
+func change_page(direction: int) -> void:
+	var next := clampi(page+direction,0,page_count()-1)
+	if busy or next == page:
+		return
+	busy = true
+	turn_leaf.rotation.z = 0.0 if direction > 0 else PI
+	turn_leaf.show()
+	motion = create_tween()
+	motion.tween_property(turn_leaf,"rotation:z",PI/2.0,0.18)
+	motion.tween_callback(func():
+		page = next
+		redraw()
+	)
+	motion.tween_property(turn_leaf,"rotation:z",PI if direction > 0 else 0.0,0.18)
+	motion.tween_callback(func():
+		turn_leaf.hide()
+		busy = false
+	)
+
+func rect_at(pos: Vector2, dimensions: Vector2, color: Color) -> void:
+	var rect := ColorRect.new()
+	rect.position = pos
+	rect.size = dimensions
+	rect.color = color
+	canvas.add_child(rect)
+
+func label_at(value: String,pos: Vector2,dimensions: Vector2,font_size: int=30,center: bool=false) -> void:
+	var label := Label.new()
+	label.position = pos
+	label.size = dimensions
+	label.text = value
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",INK)
+	if center:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	canvas.add_child(label)
+
+func action(id: String,value: String,area: Rect2,color: Color,enabled: bool=true,font_size: int=27) -> void:
+	rect_at(area.position,area.size,color)
+	label_at(value,area.position+Vector2(7,3),area.size-Vector2(14,6),font_size,true)
+	if enabled:
+		targets[id] = area
+
+func redraw() -> void:
+	for child in canvas.get_children():
+		canvas.remove_child(child)
+		child.queue_free()
+	targets.clear()
+	rect_at(Vector2.ZERO,Vector2(520,H),PAPER.darkened(0.035))
+	rect_at(Vector2(520,0),Vector2(520,H),PAPER)
+	rect_at(Vector2(515,0),Vector2(10,H),Color("#a88a60"))
+	for i in 3:
+		var key: String = SECTIONS[i]
+		var color: Color = [Color("#dca78d"),Color("#c8c79c"),Color("#ddbc74")][i]
+		if key == section:
+			color = color.lightened(0.18)
+		action(key,tr_book("book.tab."+key),Rect2(1040,70+i*145,238,122),color,true,27)
+	label_at("TURN OVER",Vector2(40,40),Vector2(440,75),44,true)
+	label_at(tr_book("book.tab."+section),Vector2(40,145),Vector2(440,90),35,true)
+	rect_at(Vector2(62,245),Vector2(395,3),INK.lightened(0.3))
+	if section == "rules":
+		for i in RULE_PAGES.size():
+			var topic: String = tr_book(RULE_PAGES[i][0])
+			action("topic_"+str(i),"%d. %s" % [i+1,topic],Rect2(44,275+i*65,432,56),Color("#d7b889") if i == page else PAPER.darkened(0.055),true,25)
+		label_at(tr_book(RULE_PAGES[page][0]),Vector2(555,50),Vector2(450,90),39)
+		label_at(plain(RULE_PAGES[page][1]),Vector2(555,145),Vector2(450,590),27)
+	elif section == "mission":
+		label_at(tr_book("book.mission.hint"),Vector2(62,285),Vector2(395,300),33)
+		var rules: Dictionary = state.rules() if state != null else {}
+		var kind: String = str(rules.get("victory","elimination"))
+		var key: String = str({"elimination":"mission.elimination","escort-king":"mission.escort_king","capture-king":"mission.capture_king","survive":"mission.survive_band"}.get(kind,"mission.elimination"))
+		label_at(tr_book("book.goal."+kind),Vector2(555,50),Vector2(450,90),39)
+		var body := plain(key).replace("{row}",str(int(rules.get("targetRow",0))+1)).replace("{rounds}",str(rules.get("surviveRounds",20)))
+		if state != null and kind == "survive":
+			body += "\n\n"+tr_book("book.remaining").replace("{rounds}",str(maxi(0,int(rules.get("surviveRounds",20))-int(state.roundsElapsed))))
+		label_at(body,Vector2(555,150),Vector2(450,590),30)
+	else:
+		label_at(tr_book("book.options.hint"),Vector2(62,285),Vector2(395,300),32)
+		label_at(tr_book("ui.settings.language"),Vector2(555,75),Vector2(450,70),38)
+		action("language",tr_book("ui.language."+language),Rect2(555,160,450,86),Color("#d7b889"),true,32)
+		label_at(tr_book("book.music"),Vector2(555,300),Vector2(450,70),38)
+		action("music",tr_book("book.on" if music.playing else "book.off"),Rect2(555,385,450,86),Color("#d7b889"),true,32)
+		label_at(tr_book("book.options.note"),Vector2(555,500),Vector2(450,180),27)
+	action("close",tr_book("book.close"),Rect2(44,750,432,65),Color("#d4ae88"))
+	action("prev","‹",Rect2(555,750,95,65),Color("#d7b889"),page>0,45)
+	label_at("%d / %d" % [page+1,page_count()],Vector2(655,750),Vector2(250,65),28,true)
+	action("next","›",Rect2(910,750,95,65),Color("#d7b889"),page<page_count()-1,45)
+	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# Convert a world ray into physical page UVs; no screen overlay or physics colliders.
+func hit(origin: Vector3,direction: Vector3) -> Variant:
+	var local_origin := to_local(origin)
+	var local_direction := global_transform.basis.inverse()*direction
+	var point = Plane(Vector3.UP,0.245 if opened else 0.29).intersects_ray(local_origin,local_direction)
+	if point == null:
+		return null
+	if not opened:
+		return Vector2.ZERO if point.x >= -0.15 and point.x <= 2.8 and absf(point.z)<=2.2 else null
+	var uv := Vector2((point.x+2.6)/6.4,(point.z+2.1)/4.2)
+	return uv*Vector2(W,H) if Rect2(Vector2.ZERO,Vector2.ONE).has_point(uv) else null
+
+# True only when the close bookmark was selected.
+func activate(point: Vector2) -> bool:
+	if busy:
+		return false
+	for id in targets:
+		if not targets[id].has_point(point):
+			continue
+		if id == "close":
+			return true
+		if id in SECTIONS:
+			select_section(id)
+		elif id == "next" or id == "prev":
+			change_page(1 if id == "next" else -1)
+		elif id.begins_with("topic_"):
+			change_page(int(id.trim_prefix("topic_"))-page)
+		elif id == "language":
+			language = "en" if language == "es" else "es"
+			redraw()
+		elif id == "music":
+			if music.playing:
+				music.stop()
+			else:
+				music.play()
+			redraw()
+		break
+	return false

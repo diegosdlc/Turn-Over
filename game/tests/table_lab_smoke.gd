@@ -102,6 +102,43 @@ func _run() -> void:
 		fail("Pinch generated a game action")
 		return
 	board.reset_view(1.0)
+	# Exercise the physical book through projected page coordinates, not game actions.
+	var book = board.book
+	if book == null or book.scene_file_path != "res://render/table_book.tscn" or book.tr_book("book.tab.rules") != "REGLAS BÁSICAS":
+		fail("Authored notebook and staged locale")
+		return
+	board.set_pan_offset(Vector2(-1,1))
+	board.set_zoom_factor(0.8)
+	var before_book_position: Vector3 = board.camera.position
+	var before_book_size: float = board.camera.size
+	board.toggle_book()
+	await create_timer(0.65).timeout
+	if not board.book_focused or not book.opened or book.busy or book.page_count() < 2:
+		fail("Notebook opens and focuses")
+		return
+	board.tap_cell(book_point(board,Vector2(957,782)))
+	await create_timer(0.5).timeout
+	if book.page != 1:
+		fail("Notebook page navigation")
+		return
+	board.tap_cell(book_point(board,Vector2(1159,421)))
+	if book.section != "mission" or book.page != 0:
+		fail("Notebook mission bookmark")
+		return
+	board.tap_cell(book_point(board,Vector2(1159,276)))
+	if book.section != "options":
+		fail("Notebook options bookmark")
+		return
+	board.tap_cell(book_point(board,Vector2(780,203)))
+	if book.language != "en" or book.tr_book("book.tab.rules") != "BASIC RULES":
+		fail("Notebook language control")
+		return
+	board.tap_cell(book_point(board,Vector2(260,782)))
+	await create_timer(0.65).timeout
+	if board.book_focused or book.opened or not board.camera.position.is_equal_approx(before_book_position) or not is_equal_approx(board.camera.size,before_book_size) or lab.state.combatActionsCompleted != 0 or lab.selected != null:
+		fail("Notebook close restores camera without game action")
+		return
+	board.reset_view(1.0)
 	# Existing synthetic player knight at (6,6), legal destination (7,4).
 	var source = 54
 	var destination = 39
@@ -321,6 +358,10 @@ func _run() -> void:
 		return
 	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
+
+func book_point(board, pixel: Vector2) -> Vector2:
+	var point: Vector3 = board.book.to_global(Vector3(pixel.x/1280.0*6.4-2.6,0.245,pixel.y/840.0*4.2-2.1))
+	return board.camera.unproject_position(point)/Vector2(board.view.size)*board.size
 
 func fail(message: String) -> void:
 	push_error(message)

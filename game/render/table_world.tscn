@@ -1,6 +1,8 @@
-[gd_scene load_steps=45 format=3]
+[gd_scene load_steps=46 format=3]
 
 [ext_resource type="PackedScene" path="res://render/turn_coin.tscn" id="1_turn_coin"]
+
+[ext_resource type="PackedScene" path="res://render/table_book.tscn" id="2_book"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -1189,6 +1191,8 @@ mesh = SubResource("BoxMesh_41")
 
 [node name="Left" type="Marker3D" parent="TableProps"]
 position = Vector3(-10, -0.275, 0)
+
+[node name="Notebook" parent="TableProps/Left" instance=ExtResource("2_book")]
 
 [node name="Right" type="Marker3D" parent="TableProps"]
 position = Vector3(10, -0.275, 0)

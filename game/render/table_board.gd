@@ -8,6 +8,7 @@ signal coin_pressed
 signal empty_table_pressed
 signal zoom_changed(factor: float)
 signal camera_changed
+signal book_focus_changed(active: bool)
 
 const MIN_ZOOM := 0.30
 const MAX_ZOOM := 1.25
@@ -31,6 +32,13 @@ const TEAM = {"player":Color("#314c37"),"enemy":Color("#783e39")}
 var view: SubViewport
 var world: Node3D
 var camera: Camera3D
+var book: Node3D
+var book_focused := false
+var book_transition := false
+var book_camera_tween: Tween
+var saved_camera_position := Vector3.ZERO
+var saved_camera_rotation := Vector3.ZERO
+var saved_camera_size := 0.0
 var tile_materials: Array[StandardMaterial3D] = []
 var tile_base_colors: Array[Color] = []
 var pieces: Node3D
@@ -83,6 +91,7 @@ func _ready() -> void:
 	world = TABLE_WORLD.instantiate()
 	view.add_child(world)
 	camera = world.get_node("Camera3D")
+	book = world.get_node("TableProps/Left/Notebook")
 	authored_camera_size = camera.size
 	authored_camera_position = camera.position
 	pieces = world.get_node("Pieces")
@@ -108,9 +117,17 @@ func fit_camera() -> void:
 	if camera == null or view == null or view.size.y <= 0:
 		return
 	var aspect = float(view.size.x)/float(view.size.y)
+	if book_focused:
+		if not book_transition:
+			camera.size = reading_size()
+		return
+	if book_transition:
+		return
 	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))/zoom_factor
 
 func set_zoom_factor(factor: float) -> void:
+	if book_focused or book_transition:
+		return
 	var next := clampf(factor, MIN_ZOOM, MAX_ZOOM)
 	if is_equal_approx(next, zoom_factor):
 		return
@@ -123,6 +140,8 @@ func adjust_zoom(direction: float) -> void:
 	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
 
 func set_pan_offset(offset: Vector2) -> void:
+	if book_focused or book_transition:
+		return
 	var next := offset.clamp(-PAN_LIMIT,PAN_LIMIT)
 	if next.is_equal_approx(pan_offset):
 		return
@@ -267,6 +286,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			remove_piece(id)
 		reserve_positions.clear()
 		reset_view(0.70 if s.phase == "deployment" else 1.0)
+	book.set_state(s)
 	turn_coin.set_colors(coin_color(s,"player"),coin_color(s,"enemy"))
 	var side: String = s.deploymentTurn if s.phase == "deployment" else s.currentTurn
 	turn_coin.set_turn(side,not s.finished,reset)
@@ -470,6 +490,8 @@ func project_reserve(id: String) -> Vector2:
 
 func begin_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
+	if book_focused or book_transition:
+		return
 	if is_animating() or coin_at(local):
 		return
 	var id := deployment_piece_at(local)
@@ -516,7 +538,52 @@ func coin_at(local: Vector2) -> bool:
 	var hit = Plane(Vector3.UP,center.y).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 	return hit != null and Vector2(hit.x-center.x,hit.z-center.z).length() <= turn_coin.RADIUS+0.15
 
+func reading_size() -> float:
+	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
+	return maxf(4.65,7.0/maxf(0.1,aspect))
+
+func toggle_book() -> void:
+	if not initialized or book_transition:
+		return
+	clear_piece_drag()
+	book_transition = true
+	book_camera_tween = create_tween().set_parallel(true)
+	if not book_focused:
+		saved_camera_position = camera.position
+		saved_camera_rotation = camera.rotation_degrees
+		saved_camera_size = camera.size
+		book_focused = true
+		book.set_open(true)
+		var center: Vector3 = book.to_global(Vector3(0.6,0,0))
+		book_camera_tween.tween_property(camera,"position",center+Vector3.UP*15.0,0.48)
+		book_camera_tween.tween_property(camera,"rotation_degrees",Vector3(-90,0,0),0.48)
+		book_camera_tween.tween_property(camera,"size",reading_size(),0.48)
+	else:
+		book_focused = false
+		book.set_open(false)
+		book_camera_tween.tween_property(camera,"position",saved_camera_position,0.48)
+		book_camera_tween.tween_property(camera,"rotation_degrees",saved_camera_rotation,0.48)
+		book_camera_tween.tween_property(camera,"size",saved_camera_size,0.48)
+	book_focus_changed.emit(book_focused)
+	book_camera_tween.finished.connect(func():
+		book_transition = false
+		fit_camera()
+		camera_changed.emit()
+	)
+
 func tap_cell(local: Vector2) -> void:
+	if book_transition:
+		return
+	if Rect2(Vector2.ZERO,size).has_point(local) and initialized:
+		var uv := local/size*Vector2(view.size)
+		var point = book.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+		if book_focused:
+			if point != null and book.activate(point):
+				toggle_book()
+			return
+		if point != null:
+			toggle_book()
+			return
 	if not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
 		return
 	if coin_at(local):

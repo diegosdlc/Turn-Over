@@ -224,3 +224,7 @@ Web preview publication requires successful end-to-end browser CI. Layout-depend
 
 ### Editable 3D art contract
 Owner requested visual editing: authoritative static art in res://render/table_world.tscn and six reusable res://render/pieces/*.tscn; runtime instantiates those resources, never regenerates the table or figures. Board cell names/coordinates and piece root/marker contracts documented in game/README.md. Keep state, picking, animation, faction tint and transient effects code-driven. Owner selected 16:9 landscape and 9:16 portrait reference compositions with centered portrait content and extendable table background; implementation remains a separate responsive UI task. Do not change rules or balance.
+
+
+## Physical notebook prototype
+The owner approved an in-world 3D book, with Rules, Options and Mission bookmarks, multipage navigation and a camera close-up. Use the editable table_book.tscn under TableProps/Left; text is staged from locales/texts.csv, rendered to a SubViewport texture. Ray-to-page coordinates route mouse and touch without changing game state; leaving reading mode restores the previous camera. Keep the temporary playtest controls and do not claim full localization or AI settings until implemented.

@@ -243,3 +243,7 @@ Run 49541226120 passed all headless tests and Web export but timed out entering 
 
 ## Editable 3D world and models
 CI 49552528898 passed actual Chromium 3D selection and movement; owner confirmed versioned Pages preview. Replaced procedural static art with a saved Node3D world and six reusable piece scenes using equivalent provisional geometry. Preserve authored base tile materials and camera size while adapting runtime highlights/fit. Dynamic obstacles and tokens remain procedural. Added scene identity/material isolation checks to the existing smoke test; new CI and local editor visual check pending. No changes to rules, stable release, or final layout.
+
+
+## Libro físico 3D — prototipo
+Libro en TableProps/Left, apertura y cámara de lectura, seis páginas de reglas, misión derivada del estado, opciones de idioma del libro y música, giro de hoja y retorno a la cámara previa. Textos canónicos en locales/texts.csv. El botón Libro permite encontrarlo fuera del encuadre. No se altera el motor ni el flujo de campaña; dificultad y localización completa de la interfaz pendientes. CI, Pages y prueba física pendientes.

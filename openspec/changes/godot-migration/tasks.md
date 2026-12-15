@@ -110,3 +110,9 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Remove redundant title, deployment hint, withdrawal button and numeric zoom indicator; retain physical gestures and compact status.
 
 - [x] Remove all four camera/zoom buttons; retain wheel, pinch and pan, and exercise gesture-only camera controls in browser smoke tests.
+
+
+### Physical notebook prototype
+- [x] Add physical book, three bookmarks, multiple rules pages, camera focus/restore and ray-based touch/click.
+- [x] Reuse canonical localized text and derive mission from encounter rules; functional notebook language and music controls.
+- [ ] Verify CI, Pages, browser interaction and physical tablet/phone legibility. Full UI localization and AI settings remain pending.
