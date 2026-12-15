@@ -9,6 +9,7 @@ signal empty_table_pressed
 signal zoom_changed(factor: float)
 signal camera_changed
 signal book_focus_changed(active: bool)
+signal start_menu_pressed(action: String)
 
 const MIN_ZOOM := 0.30
 const MAX_ZOOM := 1.25
@@ -33,7 +34,9 @@ var view: SubViewport
 var world: Node3D
 var camera: Camera3D
 var book: Node3D
+var start_menu := false
 var book_focused := false
+var authored_camera_rotation := Vector3.ZERO
 var book_transition := false
 var book_camera_tween: Tween
 var saved_camera_position := Vector3.ZERO
@@ -94,6 +97,7 @@ func _ready() -> void:
 	book = world.get_node("TableProps/Left/Notebook")
 	authored_camera_size = camera.size
 	authored_camera_position = camera.position
+	authored_camera_rotation = camera.rotation_degrees
 	pieces = world.get_node("Pieces")
 	obstacles = world.get_node("Obstacles")
 	tokens = world.get_node("Tokens")
@@ -123,10 +127,13 @@ func fit_camera() -> void:
 		return
 	if book_transition:
 		return
+	if start_menu:
+		camera.size = cover_size()
+		return
 	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))/zoom_factor
 
 func set_zoom_factor(factor: float) -> void:
-	if book_focused or book_transition:
+	if start_menu or book_focused or book_transition:
 		return
 	var next := clampf(factor, MIN_ZOOM, MAX_ZOOM)
 	if is_equal_approx(next, zoom_factor):
@@ -140,7 +147,7 @@ func adjust_zoom(direction: float) -> void:
 	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
 
 func set_pan_offset(offset: Vector2) -> void:
-	if book_focused or book_transition:
+	if start_menu or book_focused or book_transition:
 		return
 	var next := offset.clamp(-PAN_LIMIT,PAN_LIMIT)
 	if next.is_equal_approx(pan_offset):
@@ -490,7 +497,7 @@ func project_reserve(id: String) -> Vector2:
 
 func begin_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
-	if book_focused or book_transition:
+	if start_menu or book_focused or book_transition:
 		return
 	if is_animating() or coin_at(local):
 		return
@@ -547,7 +554,7 @@ func toggle_book() -> void:
 		return
 	clear_piece_drag()
 	book_transition = true
-	book_camera_tween = create_tween().set_parallel(true)
+	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not book_focused:
 		saved_camera_position = camera.position
 		saved_camera_rotation = camera.rotation_degrees
@@ -576,6 +583,14 @@ func tap_cell(local: Vector2) -> void:
 		return
 	if Rect2(Vector2.ZERO,size).has_point(local) and initialized:
 		var uv := local/size*Vector2(view.size)
+		if start_menu and not book_focused:
+			var action: String = book.menu_hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+			if action == "options":
+				book.select_section("options")
+				toggle_book()
+			elif not action.is_empty():
+				start_menu_pressed.emit(action)
+			return
 		var point = book.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 		if book_focused:
 			if point == null:
@@ -586,7 +601,7 @@ func tap_cell(local: Vector2) -> void:
 		if point != null:
 			toggle_book()
 			return
-	if not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
+	if start_menu or not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
 		return
 	if coin_at(local):
 		# Never pass a combat turn manually, nor queue a confirmation during a flip.
@@ -719,3 +734,39 @@ func on_gui_input(event: InputEvent) -> void:
 				pan_between(mouse_previous,event.position)
 			mouse_previous = event.position
 		accept_event()
+
+
+func cover_size() -> float:
+	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
+	return maxf(5.2,4.9/maxf(0.1,aspect))
+
+func show_start_menu(loadable: bool) -> void:
+	start_menu = true
+	book.set_start_menu(true,loadable)
+	camera.position = book.to_global(Vector3(1.65,0,0))+Vector3.UP*15.0
+	camera.rotation_degrees = Vector3(-90,0,0)
+	camera.size = cover_size()
+	camera_changed.emit()
+
+func leave_start_menu(deployment: bool) -> void:
+	if not start_menu or book_transition:
+		return
+	start_menu = false
+	book_transition = true
+	book.set_start_menu(false)
+	zoom_factor = 0.70 if deployment else 1.0
+	pan_offset = Vector2.ZERO
+	await get_tree().process_frame
+	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
+	var target_size := maxf(authored_camera_size,authored_camera_size*(12.8/10.3)/maxf(aspect,0.1))/zoom_factor
+	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	book_camera_tween.tween_property(camera,"position",authored_camera_position,0.95)
+	book_camera_tween.tween_property(camera,"rotation_degrees",authored_camera_rotation,0.95)
+	book_camera_tween.tween_property(camera,"size",target_size,0.95)
+	await book_camera_tween.finished
+	book_transition = false
+	fit_camera()
+	camera_changed.emit()
+
+func project_menu(id: String) -> Vector2:
+	return camera.unproject_position(book.menu_point(id))/Vector2(view.size)*size

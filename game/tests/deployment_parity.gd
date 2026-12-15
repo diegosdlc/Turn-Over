@@ -74,9 +74,20 @@ func _run() -> void:
 				return
 			count += 1
 	var lab = Lab.instantiate()
+	# Exercise the real entry flow without touching the player's autosave.
+	lab.save_path = "user://turn-over-deployment-parity-test.save"
+	if FileAccess.file_exists(lab.save_path):
+		DirAccess.remove_absolute(lab.save_path)
 	root.add_child(lab)
 	await process_frame
-	# Production opens the actual first campaign encounter, not a synthetic mode.
+	if not lab.board_3d.start_menu or lab.state != null:
+		push_error("Campaign must begin at the physical start menu")
+		quit(1)
+		return
+	lab.enter_game("new")
+	while lab.board_3d.book_transition:
+		await process_frame
+	# New game opens the actual first campaign encounter, not a synthetic mode.
 	if lab.state == null or lab.state.phase != "deployment" or lab.board_3d == null or not lab.board_3d.initialized or lab.board_3d.tile_materials.size() != 64:
 		push_error("Manual campaign lab failed to initialize")
 		quit(1)
@@ -133,5 +144,6 @@ func _run() -> void:
 		push_error("Campaign continuation did not carry the band into the next mission")
 		quit(1)
 		return
+	DirAccess.remove_absolute(lab.save_path)
 	print("PASS: %d real encounter/faction fixtures, %d deployment commands, campaign default and continuation" % [fixtures.size(),count])
 	quit(0)

@@ -9,6 +9,12 @@ const EngineRules = preload("res://core/turn_engine.gd")
 const Content = preload("res://content/campaign_content.gd")
 const Deploy = preload("res://core/deployment.gd")
 const Campaign = preload("res://core/campaign.gd")
+const Session = preload("res://systems/session_store.gd")
+@export var skip_start_menu := false
+var save_path := Session.PATH
+var qa_fixture := false
+var hud: Array[Control] = []
+var menu_save: Dictionary = {}
 const LEVEL_IDS = ["tutorial-01","tutorial-02","tutorial-03","tutorial-04"]
 const FACTIONS = ["green","red","yellow"]
 const PROFILES = {"king":"king","queen":"queen","rook":"orthogonal","bishop":"diagonal","knight":"knight","pawn":"pawn"}
@@ -85,6 +91,7 @@ func _ready() -> void:
 	board_3d.deployment_drop.connect(drop_deployment_piece)
 	board_3d.reserve_zone_pressed.connect(press_reserve_zone)
 	board_3d.coin_pressed.connect(confirm_coin)
+	board_3d.start_menu_pressed.connect(enter_game)
 	board_3d.empty_table_pressed.connect(func():
 		if not pending.is_empty():
 			cancel_attack()
@@ -104,10 +111,20 @@ func _ready() -> void:
 	col.add_child(carry_label)
 	create_attack_menu()
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
-	if OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"):
+	hud.assign([settings,top,status,next_button,carry_label])
+	qa_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'")
+	if qa_fixture:
 		reset_synthetic()
-	else:
+	elif skip_start_menu:
 		start_new()
+	else:
+		for control in hud:
+			control.hide()
+		menu_save = Session.read(save_path)
+		if not menu_save.is_empty() and not LEVEL_IDS.has(menu_save.level.id):
+			menu_save = {}
+		board_3d.show_start_menu(not menu_save.is_empty())
+		call_deferred("report_table_after_layout")
 
 func create_attack_menu() -> void:
 	# Two independent floating buttons. The gap stays transparent to input.
@@ -185,6 +202,37 @@ func position_attack_menu() -> void:
 	destroy_button.size = extent
 	capture_button.global_position = Vector2(left_x,row_y)
 	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y)
+
+func enter_game(action: String) -> void:
+	if not board_3d.start_menu or board_3d.book_transition or board_3d.book_focused or not content_ok:
+		return
+	if action == "load" and menu_save.is_empty():
+		return
+	if action not in ["new","load"]:
+		return
+	for control in hud:
+		control.show()
+	if action == "load":
+		var saved := menu_save
+		state = State.new(saved.level,saved.match_seed)
+		state.restore(saved.snapshot)
+		state.deploymentMode = saved.deployment.mode
+		state.deploymentRound = saved.deployment.round
+		state.deploymentTurn = saved.deployment.turn
+		state.deploymentCommittedIds = saved.deployment.committed
+		state.initialEnemyDeploymentIds = saved.deployment.initial_enemy
+		state.selectedId = null
+		carried = saved.carried
+		prior_band = saved.prior_band
+		mission.select(LEVEL_IDS.find(saved.level.id))
+		faction.select(saved.faction)
+		selected = null
+		pending = []
+		message = ""
+		refresh()
+	else:
+		start_new()
+	board_3d.leave_start_menu(state.phase == "deployment")
 
 func start_new() -> void:
 	carried = []
@@ -434,6 +482,9 @@ func refresh() -> void:
 	if not message.is_empty():
 		status.text += "\n"+message
 	update_deployment_ui()
+	if not qa_fixture and not skip_start_menu and LEVEL_IDS.has(state.level.get("id")):
+		if not Session.write(state,carried,prior_band,faction.selected,save_path):
+			status.text += " · "+board_3d.book.tr_book("book.start.save_error")
 	call_deferred("report_table_after_layout")
 
 # Read-only browser diagnostics used by smoke tests; input still goes through
@@ -447,7 +498,20 @@ func report_table_after_layout() -> void:
 		report_table_web()
 
 func report_table_web() -> void:
-	if not OS.has_feature("web") or board_3d == null or not board_3d.initialized or state == null or board_3d.size.x <= 0 or board_3d.size.y <= 0:
+	if not OS.has_feature("web") or board_3d == null or not board_3d.initialized or board_3d.size.x <= 0 or board_3d.size.y <= 0:
+		return
+	if board_3d.book_transition:
+		return
+	if board_3d.start_menu:
+		var menu_points := {}
+		for id in ["new","load","options","rules","mission"]:
+			var point: Vector2 = board_3d.get_global_rect().position+board_3d.project_menu(id)
+			menu_points[id] = [point.x,point.y]
+		var dimensions := get_viewport().get_visible_rect().size
+		var menu_data := {"ready":true,"start_menu":true,"width":dimensions.x,"height":dimensions.y,"menu_points":menu_points,"load_enabled":not menu_save.is_empty(),"options_open":board_3d.book_focused}
+		JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(menu_data),true)
+		return
+	if state == null:
 		return
 	var points = []
 	for i in 64:

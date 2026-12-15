@@ -6,7 +6,57 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	var menu = Lab.instantiate()
+	menu.save_path = "user://turn-over-start-menu-test.save"
+	if FileAccess.file_exists(menu.save_path):
+		DirAccess.remove_absolute(menu.save_path)
+	root.add_child(menu)
+	await process_frame
+	await process_frame
+	var menu_board = menu.board_3d
+	if not menu_board.start_menu or menu.state != null or menu_board.book.menu_loadable:
+		fail("Initial physical menu without save")
+		return
+	menu_board.tap_cell(menu_board.project_menu("rules"))
+	menu_board.tap_cell(menu_board.project_menu("mission"))
+	menu_board.tap_cell(menu_board.project_menu("load"))
+	if menu_board.book_focused or menu.state != null:
+		fail("Locked menu actions")
+		return
+	menu_board.tap_cell(menu_board.project_menu("options"))
+	await create_timer(0.65).timeout
+	if not menu_board.book_focused or menu_board.book.section != "options" or menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
+		fail("Options-only start notebook")
+		return
+	menu_board.toggle_book()
+	await create_timer(0.65).timeout
+	menu_board.tap_cell(menu_board.project_menu("new"))
+	await create_timer(1.2).timeout
+	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
+		fail("New game camera transition")
+		return
+	var path: String = menu.save_path
+	var expected: Dictionary = menu.state.snapshot()
+	menu.queue_free()
+	await process_frame
+	var resumed = Lab.instantiate()
+	resumed.save_path = path
+	root.add_child(resumed)
+	await process_frame
+	await process_frame
+	if not resumed.board_3d.book.menu_loadable:
+		fail("Saved game available")
+		return
+	resumed.board_3d.tap_cell(resumed.board_3d.project_menu("load"))
+	await create_timer(1.2).timeout
+	if resumed.state == null or resumed.state.snapshot() != expected or resumed.board_3d.start_menu or resumed.board_3d.book_transition:
+		fail("Load restores campaign and transitions")
+		return
+	resumed.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(path)
 	var lab = Lab.instantiate()
+	lab.skip_start_menu = true
 	root.add_child(lab)
 	lab.reset_synthetic()
 	await process_frame
