@@ -13,6 +13,16 @@ func _run() -> void:
 	if board == null or not board.initialized or board.tile_materials.size()!=64 or board.piece_nodes.size()!=12 or lab.state.phase!="play":
 		fail("3D lab initialization")
 		return
+	if board.world.scene_file_path != "res://render/table_world.tscn" or board.world.get_node("Board/Cells").get_child_count() != 64:
+		fail("authored world scene contract")
+		return
+	if board.tile_materials[0] == board.tile_materials[2] or board.tile_base_colors.size() != 64:
+		fail("independent tile materials")
+		return
+	for node in board.piece_nodes.values():
+		if not node.scene_file_path.begins_with("res://render/pieces/") or node.get_parent() != board.pieces:
+			fail("authored reusable piece scene contract")
+			return
 	# Existing synthetic player knight at (6,6), legal destination (7,4).
 	var source = 54
 	var destination = 39

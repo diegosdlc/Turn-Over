@@ -215,3 +215,7 @@ Godot 4.8 upgrade CI 49520797815 passed. Owner requested a real 3D board and tab
 
 ### 3D preview CI follow-up
 Run 49541226120 passed all headless tests and Web export but timed out entering the 3D scene in Chromium. Downloaded evidence (artifact 16879928172): before and after frames show the unchanged menu, not a 3D rendering error. Likely premature Control layout coordinates or compressed synthetic mouse input. Publish diagnostics only after two process frames and nonzero layout; refresh on button rect changes, use held mouse press, log actual canvas coordinates and browser errors. Keep the end-to-end menu/selection/movement test and successful-CI Pages gate intact. No gameplay changes; revalidation pending.
+
+
+## Editable 3D world and models
+CI 49552528898 passed actual Chromium 3D selection and movement; owner confirmed versioned Pages preview. Replaced procedural static art with a saved Node3D world and six reusable piece scenes using equivalent provisional geometry. Preserve authored base tile materials and camera size while adapting runtime highlights/fit. Dynamic obstacles and tokens remain procedural. Added scene identity/material isolation checks to the existing smoke test; new CI and local editor visual check pending. No changes to rules, stable release, or final layout.

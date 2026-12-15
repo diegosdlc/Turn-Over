@@ -41,3 +41,10 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Add separate editable scene and low-poly procedural presentation using existing manual lab controller.
 - [x] Preserve 2D reference and Web Compatibility; no notebook or AI.
 - [ ] Verify CI browser click/visual evidence and physical mobile performance; obtain owner visual approval before final art.
+
+
+### Editable art follow-up
+- [x] Author static tabletop, camera, environment, cells and reusable six piece scenes as editable .tscn resources; use them in the actual game.
+- [x] Add static-scene identity and material independence checks to existing headless smoke.
+- [ ] Verify new CI, editor camera preview and saved art edits; keep actual browser movement smoke and physical device checks.
+- [ ] Implement owner-approved 16:9 / 9:16 reference compositions with centered portrait and extendable background.

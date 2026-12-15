@@ -1,0 +1,208 @@
+[gd_scene load_steps=17 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1"]
+albedo_color = Color(0.4117647, 0.3215686, 0.2313725, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_2"]
+top_radius = 0.35
+bottom_radius = 0.35
+height = 0.012
+radial_segments = 12
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3"]
+albedo_color = Color(0.1921569, 0.2980392, 0.2156863, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4"]
+top_radius = 0.28
+bottom_radius = 0.3
+height = 0.1
+radial_segments = 12
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5"]
+albedo_color = Color(0.4470588, 0.5490196, 0.3607843, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_6"]
+top_radius = 0.21
+bottom_radius = 0.27
+height = 0.1
+radial_segments = 12
+rings = 0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7"]
+top_radius = 0.11
+bottom_radius = 0.2
+height = 0.45
+radial_segments = 12
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8"]
+albedo_color = Color(0.5521176, 0.6347059, 0.4822353, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_9"]
+top_radius = 0.23
+bottom_radius = 0.13
+height = 0.18
+radial_segments = 12
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_10"]
+albedo_color = Color(0.3665882, 0.4501961, 0.2958431, 1)
+roughness = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_11"]
+radius = 0.055
+height = 0.11
+radial_segments = 10
+rings = 5
+
+[sub_resource type="SphereMesh" id="SphereMesh_12"]
+radius = 0.075
+height = 0.15
+radial_segments = 10
+rings = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_13"]
+albedo_color = Color(0.8941176, 0.7529412, 0.4705882, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_14"]
+top_radius = 0.29
+bottom_radius = 0.29
+height = 0.045
+radial_segments = 12
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_15"]
+albedo_color = Color(0.9411765, 0.9019608, 0.6980392, 1)
+roughness = 1.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_16"]
+top_radius = 0.32
+bottom_radius = 0.32
+height = 0.04
+radial_segments = 12
+rings = 0
+
+[node name="Queen" type="Node3D"]
+
+[node name="Contact" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.013, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_1")
+mesh = SubResource("CylinderMesh_2")
+
+[node name="TeamBase" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.075, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_3")
+mesh = SubResource("CylinderMesh_4")
+metadata/tint_role = "rim"
+
+[node name="FactionBase" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.17, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_5")
+mesh = SubResource("CylinderMesh_6")
+metadata/tint_role = "body"
+
+[node name="Body" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.44, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_5")
+mesh = SubResource("CylinderMesh_7")
+metadata/tint_role = "body"
+
+[node name="Crown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.76, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_8")
+mesh = SubResource("CylinderMesh_9")
+metadata/tint_role = "pale"
+
+[node name="Jewel_0" type="MeshInstance3D" parent="."]
+position = Vector3(0.19, 0.9, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_10")
+mesh = SubResource("SphereMesh_11")
+metadata/tint_role = "dark"
+
+[node name="Jewel_1" type="MeshInstance3D" parent="."]
+position = Vector3(0.0587132, 0.9, 0.1807007)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_10")
+mesh = SubResource("SphereMesh_11")
+metadata/tint_role = "dark"
+
+[node name="Jewel_2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.1537132, 0.9, 0.1116792)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_10")
+mesh = SubResource("SphereMesh_11")
+metadata/tint_role = "dark"
+
+[node name="Jewel_3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.1537132, 0.9, -0.1116792)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_10")
+mesh = SubResource("SphereMesh_11")
+metadata/tint_role = "dark"
+
+[node name="Jewel_4" type="MeshInstance3D" parent="."]
+position = Vector3(0.0587132, 0.9, -0.1807007)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_10")
+mesh = SubResource("SphereMesh_11")
+metadata/tint_role = "dark"
+
+[node name="CenterJewel" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.9, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_8")
+mesh = SubResource("SphereMesh_12")
+metadata/tint_role = "pale"
+
+[node name="EvolutionRing" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.13, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_13")
+mesh = SubResource("CylinderMesh_14")
+visible = false
+
+[node name="MissionRing" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.09, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1, 1, 1)
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_15")
+mesh = SubResource("CylinderMesh_16")
+visible = false

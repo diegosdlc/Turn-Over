@@ -32,3 +32,7 @@ Minimum browser versions and test devices; measured loading/memory limits; coope
 ### Presentation experiment: 3D table
 
 Owner approved an optional low-poly 3D spike for a homemade tabletop look, with orthographic isometric-like camera and no notebook initially. Keep 2D reference and shared authoritative state/controller. Web Compatibility, no threads or costly real-time shadows. Render logical cells, units, obstacles, prisoner tokens and warnings; project mouse/touch to logical cells. Acceptance: headless integration, actual browser click and screenshot, then physical mobile profiling and visual approval. No production art or game-rule changes.
+
+
+### Editable scene architecture
+Use an authored Node3D tabletop scene for static environment, camera and meshes and six PackedScene piece models. The runtime viewport adapter instantiates the same files edited by the artist; state drives pieces, positions, faction/team palette, markers, and highlights. Preserve fixed logical cell coordinates and paths. Keep dynamic obstacles/tokens and lab UI procedural for now. Owner-approved responsive target is fixed 16:9 and 9:16 reference compositions with uniform fit and extended table; portrait centered on vertical axis, not device-specific layouts. Responsive implementation remains separate.
