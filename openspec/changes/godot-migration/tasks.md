@@ -95,3 +95,9 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Replace roster dropdown with tabletop tap and drag, lift/travel/settle, and return to reserve; preserve authoritative budget and wave rules.
 - [x] Add headless reserve selection, placement, withdrawal and touch-drag checks.
 - [ ] Verify CI, browser preview and real phone/tablet framing and gestures.
+
+### Coin-based wave confirmation
+- [x] Replace the confirm-wave button with ray-picked tabletop coin input; preserve all deployment guards and final combat transition.
+- [x] Highlight the brass rim when ready, keep faction colors unchanged, and prevent repeat confirmation during a flip.
+- [x] Extend headless smoke coverage for premature tap, touch confirmation, consecutive waves and combat isolation.
+- [ ] Verify CI, browser preview and real touch interaction.

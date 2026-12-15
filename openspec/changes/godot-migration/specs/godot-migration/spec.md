@@ -109,3 +109,9 @@ During deployment the 3D table SHALL show actual reusable figures in stable rese
 #### Scenario: Deployment ends
 - **WHEN** the last wave is confirmed
 - **THEN** unselected reserves disappear from presentation and normal combat picking resumes; the same renderer handles future automated deployment using state updates.
+
+#### Scenario: Confirm a deployment wave using the coin
+- **WHEN** the current side completes a valid deployment wave and taps the physical turn coin using mouse or touch
+- **THEN** the existing deployment controller confirms that wave (or starts combat on the final player wave), the coin flips when the active side changes, and its brass rim highlights when confirmation is possible. There is no separate confirm-wave button.
+- **WHEN** the wave is not valid, the coin is flipping, or combat is active
+- **THEN** tapping the coin cannot advance or skip a turn; an invalid deployment tap gives feedback.

@@ -4,6 +4,7 @@ signal cell_pressed(index: int)
 signal reserve_pressed(id: String)
 signal deployment_drop(id: String,index: int,reserve_team: String)
 signal reserve_zone_pressed(team: String)
+signal coin_pressed
 signal empty_table_pressed
 signal zoom_changed(factor: float)
 signal camera_changed
@@ -469,7 +470,7 @@ func project_reserve(id: String) -> Vector2:
 
 func begin_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
-	if is_animating():
+	if is_animating() or coin_at(local):
 		return
 	var id := deployment_piece_at(local)
 	if id.is_empty() or not deployment_info.get(id,{}).get("editable",false):
@@ -499,8 +500,29 @@ func finish_piece_drag(local: Vector2) -> void:
 	var index := pick(local)
 	deployment_drop.emit(id,index,reserve_zone_at(local) if index < 0 else "")
 
+func set_coin_confirmable(value: bool) -> void:
+	if is_instance_valid(turn_coin):
+		turn_coin.set_confirmable(value)
+
+func project_coin() -> Vector2:
+	return camera.unproject_position(turn_coin.disc.global_position)/Vector2(view.size)*size
+
+func coin_at(local: Vector2) -> bool:
+	if not initialized or not is_instance_valid(turn_coin) or not turn_coin.visible or size.x<=0 or size.y<=0:
+		return false
+	# Ray against the flat face with a small touch tolerance, in world units.
+	var uv: Vector2 = local/size*Vector2(view.size)
+	var center: Vector3 = turn_coin.disc.global_position
+	var hit = Plane(Vector3.UP,center.y).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+	return hit != null and Vector2(hit.x-center.x,hit.z-center.z).length() <= turn_coin.RADIUS+0.15
+
 func tap_cell(local: Vector2) -> void:
 	if not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
+		return
+	if coin_at(local):
+		# Never pass a combat turn manually, nor queue a confirmation during a flip.
+		if last_state != null and last_state.phase == "deployment" and turn_coin.motion == "rest":
+			coin_pressed.emit()
 		return
 	var id := deployment_piece_at(local)
 	if reserve_positions.has(id):

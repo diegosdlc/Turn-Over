@@ -30,7 +30,7 @@ var content = Content.new()
 var content_ok = false
 var mode: OptionButton
 var faction: OptionButton
-var finish_button: Button
+var deploy_hint: Label
 var reserve_button: Button
 var next_button: Button
 var deployment_controls: HBoxContainer
@@ -82,7 +82,7 @@ func _ready() -> void:
 	top.add_child(restart)
 	deployment_controls = HBoxContainer.new()
 	col.add_child(deployment_controls)
-	var deploy_hint := Label.new()
+	deploy_hint = Label.new()
 	deploy_hint.text = "Selecciona o arrastra una pieza"
 	deploy_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	deploy_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -91,10 +91,6 @@ func _ready() -> void:
 	reserve_button.text = "Retirar"
 	reserve_button.pressed.connect(return_reserve)
 	deployment_controls.add_child(reserve_button)
-	finish_button = Button.new()
-	finish_button.text = "Confirmar"
-	finish_button.pressed.connect(finish_wave)
-	deployment_controls.add_child(finish_button)
 	var zoom_bar := HBoxContainer.new()
 	zoom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(zoom_bar)
@@ -135,6 +131,7 @@ func _ready() -> void:
 	board_3d.reserve_pressed.connect(select_reserve_piece)
 	board_3d.deployment_drop.connect(drop_deployment_piece)
 	board_3d.reserve_zone_pressed.connect(press_reserve_zone)
+	board_3d.coin_pressed.connect(confirm_coin)
 	board_3d.empty_table_pressed.connect(func():
 		if not pending.is_empty():
 			cancel_attack()
@@ -397,6 +394,20 @@ func enemy_wave_ready() -> bool:
 			return false
 	return true
 
+func can_confirm_wave() -> bool:
+	if state == null or state.phase != "deployment" or state.finished:
+		return false
+	return enemy_wave_ready() if state.deploymentTurn == "enemy" else Deploy.can_finish(state)
+
+func confirm_coin() -> void:
+	if state == null or state.phase != "deployment":
+		return
+	if not can_confirm_wave():
+		message = "Completa el despliegue o deselecciona la pieza antes de confirmar."
+		refresh()
+		return
+	finish_wave()
+
 func finish_wave() -> void:
 	if state.phase != "deployment":
 		return
@@ -420,6 +431,8 @@ func finish_wave() -> void:
 func update_deployment_ui() -> void:
 	var deploying = state.phase == "deployment"
 	deployment_controls.visible = deploying
+	var ready := can_confirm_wave()
+	board_3d.set_coin_confirmable(ready)
 	next_button.visible = mode.selected == 1 and state.finished and state.turnResult != null and state.turnResult.winner == "player" and state.level.get("nextLevelId") != null
 	carry_label.text = ""
 	if mode.selected == 1 and not prior_band.is_empty():
@@ -433,8 +446,8 @@ func update_deployment_ui() -> void:
 		return
 	var chosen = state.unit_by_id(selected)
 	reserve_button.disabled = not deployment_editable(chosen) or chosen.inReserve
-	finish_button.text = "Iniciar combate" if state.deploymentRound == 3 and state.deploymentTurn == "player" else "Confirmar oleada"
-	finish_button.disabled = not (enemy_wave_ready() if state.deploymentTurn == "enemy" else Deploy.can_finish(state))
+	var action := "iniciar combate" if state.deploymentRound == 3 and state.deploymentTurn == "player" else "confirmar oleada"
+	deploy_hint.text = "Toca la moneda para "+action if ready else "Selecciona o arrastra una pieza · moneda pendiente"
 
 func choose(kind: String) -> void:
 	for a in pending:
@@ -520,4 +533,8 @@ func report_table_web() -> void:
 		var point: Vector2 = bounds.position+board_3d.project_reserve(id)
 		reserves[id] = {"point":[point.x,point.y],"editable":board_3d.deployment_info.get(id,{}).get("editable",false)}
 	data["reserves"] = reserves
+	var coin_point: Vector2 = bounds.position+board_3d.project_coin()
+	data["coin"] = {"point":[coin_point.x,coin_point.y],"confirmable":board_3d.turn_coin.confirmable,"motion":board_3d.turn_coin.motion}
+	data["deployment_turn"] = state.deploymentTurn
+	data["deployment_round"] = state.deploymentRound
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

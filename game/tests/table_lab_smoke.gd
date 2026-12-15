@@ -188,6 +188,17 @@ func _run() -> void:
 	if lab.state.phase != "deployment" or board.reserve_positions.is_empty() or board.zoom_factor != 0.70:
 		fail("Physical reserves and initial deployment framing")
 		return
+	var coin_point: Vector2 = board.project_coin()
+	if not Rect2(Vector2.ZERO,board.size).has_point(coin_point) or not board.coin_at(coin_point):
+		fail("Turn coin is visible and pickable during deployment")
+		return
+	if coin.confirmable:
+		fail("Incomplete opening enemy wave cannot confirm")
+		return
+	board.tap_cell(coin_point)
+	if lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != 1:
+		fail("Premature coin tap bypassed deployment rules")
+		return
 	var available_id := ""
 	for id in board.reserve_positions:
 		if board.deployment_info[id].editable:
@@ -262,7 +273,54 @@ func _run() -> void:
 				fail("Wrong team reserve selected")
 				return
 			break
-	print("PASS: 3D navigation, ordinary move, contextual attack, physical reserves, touch deployment and withdrawal")
+	# Finish all required pieces in the current enemy wave, then confirm by touch.
+	for id in lab.enemy_wave_ids():
+		var remaining = lab.state.unit_by_id(id)
+		if not remaining.inReserve:
+			continue
+		var placed := false
+		for y in 8:
+			for x in 8:
+				if Deploy.place(lab.state,remaining,x,y):
+					placed = true
+					break
+			if placed:
+				break
+		if not placed:
+			fail("Cannot complete opening enemy wave fixture")
+			return
+	lab.refresh()
+	await create_timer(0.50).timeout
+	if not coin.confirmable:
+		fail("Complete enemy wave does not enable coin")
+		return
+	coin_point = board.project_coin()
+	touch.pressed = true
+	board.handle_touch(touch,coin_point)
+	touch.pressed = false
+	board.handle_touch(touch,coin_point)
+	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 1 or coin.team != "player" or coin.motion != "flip":
+		fail("Coin touch confirms enemy wave and flips")
+		return
+	# A second tap during the flip cannot immediately skip the next wave.
+	board.tap_cell(board.project_coin())
+	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 1:
+		fail("Coin accepted second confirmation during flip")
+		return
+	await create_timer(0.62).timeout
+	board.tap_cell(board.project_coin())
+	if lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != 2 or coin.team != "enemy":
+		fail("Coin tap confirms player wave")
+		return
+	lab.mode.select(2)
+	lab.start_new()
+	await process_frame
+	var combat_turn: String = lab.state.currentTurn
+	board.tap_cell(board.project_coin())
+	if lab.state.currentTurn != combat_turn or lab.state.combatActionsCompleted != 0 or coin.confirmable:
+		fail("Coin must not skip combat turn")
+		return
+	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
 
 func fail(message: String) -> void:
