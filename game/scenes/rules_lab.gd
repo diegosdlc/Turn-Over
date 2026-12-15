@@ -4,7 +4,6 @@ const TableBoard = preload("res://render/table_board.gd")
 var board_3d: SubViewportContainer
 var zoom_out: Button
 var zoom_in: Button
-var zoom_label: Label
 var zoom_reset: Button
 var zoom_overview: Button
 const State = preload("res://core/combat_state.gd")
@@ -29,10 +28,7 @@ var message = ""
 var content = Content.new()
 var content_ok = false
 var faction: OptionButton
-var deploy_hint: Label
-var reserve_button: Button
 var next_button: Button
-var deployment_controls: HBoxContainer
 var carry_label: Label
 var carried: Array = []
 var prior_band: Array = []
@@ -49,10 +45,6 @@ func _ready() -> void:
 	var col = VBoxContainer.new()
 	col.add_theme_constant_override("separation",4)
 	margin.add_child(col)
-	var title = Label.new()
-	title.text = "TURN OVER · MESA 3D"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
 	content_ok = content.load_all()
 	var settings = HBoxContainer.new()
 	col.add_child(settings)
@@ -73,17 +65,6 @@ func _ready() -> void:
 	restart.text = "Reiniciar"
 	restart.pressed.connect(reset_lab)
 	top.add_child(restart)
-	deployment_controls = HBoxContainer.new()
-	col.add_child(deployment_controls)
-	deploy_hint = Label.new()
-	deploy_hint.text = "Selecciona o arrastra una pieza"
-	deploy_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	deploy_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	deployment_controls.add_child(deploy_hint)
-	reserve_button = Button.new()
-	reserve_button.text = "Retirar"
-	reserve_button.pressed.connect(return_reserve)
-	deployment_controls.add_child(reserve_button)
 	var zoom_bar := HBoxContainer.new()
 	zoom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(zoom_bar)
@@ -92,10 +73,6 @@ func _ready() -> void:
 	zoom_out.tooltip_text = "Alejar cámara"
 	zoom_out.custom_minimum_size = Vector2(40, 36)
 	zoom_bar.add_child(zoom_out)
-	zoom_label = Label.new()
-	zoom_label.custom_minimum_size.x = 52
-	zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	zoom_bar.add_child(zoom_label)
 	zoom_in = Button.new()
 	zoom_in.text = "+"
 	zoom_in.tooltip_text = "Acercar cámara"
@@ -227,7 +204,6 @@ func position_attack_menu() -> void:
 	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y)
 
 func update_zoom_ui(factor: float) -> void:
-	zoom_label.text = "%d%%" % roundi(factor * 100.0)
 	zoom_out.disabled = factor <= TableBoard.MIN_ZOOM + 0.001
 	zoom_in.disabled = factor >= TableBoard.MAX_ZOOM - 0.001
 	call_deferred("report_table_after_layout")
@@ -256,7 +232,7 @@ func reset_lab() -> void:
 	state = State.new(definition)
 	selected = null
 	pending = []
-	message = "Despliega ambos bandos: selecciona una pieza de la mesa y una casilla, o arrástrala."
+	message = ""
 	refresh()
 
 func reset_synthetic() -> void:
@@ -269,7 +245,7 @@ func reset_synthetic() -> void:
 	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":10},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true}]},123)
 	selected = null
 	pending = []
-	message = "Juega ambos bandos. Selecciona una pieza y una casilla."
+	message = ""
 	EngineRules.resolve(state)
 	refresh()
 
@@ -285,7 +261,7 @@ func press_cell(i: int) -> void:
 	if state.phase == "deployment":
 		var chosen = state.unit_by_id(selected)
 		if deployment_editable(chosen) and Deploy.place(state,chosen,x,y):
-			message = "Pieza colocada. Puedes recolocarla hasta confirmar."
+			message = ""
 			selected = null
 			state.selectedId = null
 		elif deployment_editable(unit):
@@ -343,7 +319,7 @@ func select_reserve_piece(id: String) -> void:
 		return
 	selected = null if selected == id else id
 	state.selectedId = selected
-	message = "Selecciona una casilla válida." if selected != null else "Selecciona una pieza."
+	message = ""
 	refresh()
 
 func press_reserve_zone(team: String) -> void:
@@ -362,11 +338,11 @@ func drop_deployment_piece(id: String,index: int,reserve_team: String) -> void:
 	if index >= 0 and index < state.size()*state.size() and Deploy.place(state,u,index%8,floori(float(index)/8.0)):
 		selected = null
 		state.selectedId = null
-		message = "Pieza colocada. Puedes recolocarla hasta confirmar."
+		message = ""
 	elif reserve_team == u.team and not u.inReserve and Deploy.reserve(state,u,true):
 		selected = null
 		state.selectedId = null
-		message = "Pieza retirada; puntos devueltos."
+		message = ""
 	else:
 		message = "Destino no válido. La pieza vuelve a su posición."
 	refresh()
@@ -375,7 +351,7 @@ func return_reserve() -> void:
 	if deployment_editable(state.unit_by_id(selected)) and Deploy.reserve(state,state.unit_by_id(selected),true):
 		selected = null
 		state.selectedId = null
-		message = "Pieza retirada; puntos devueltos."
+		message = ""
 		refresh()
 
 func enemy_wave_ready() -> bool:
@@ -416,14 +392,11 @@ func finish_wave() -> void:
 		EngineRules.resolve(state)
 	selected = null
 	state.selectedId = null
-	message = "Combate: selecciona una pieza y su destino." if state.phase == "play" else "Nueva oleada."
+	message = ""
 	refresh()
 
 func update_deployment_ui() -> void:
-	var deploying = state.phase == "deployment"
-	deployment_controls.visible = deploying
-	var ready := can_confirm_wave()
-	board_3d.set_coin_confirmable(ready)
+	board_3d.set_coin_confirmable(can_confirm_wave())
 	next_button.visible = LEVEL_IDS.has(state.level.get("id")) and state.finished and state.turnResult != null and state.turnResult.winner == "player" and state.level.get("nextLevelId") != null
 	carry_label.text = ""
 	if not prior_band.is_empty():
@@ -433,12 +406,6 @@ func update_deployment_ui() -> void:
 		carry_label.text = "Banda heredada: "+", ".join(names)
 	if state.finished and LEVEL_IDS.has(state.level.get("id")) and state.turnResult.winner == "player" and state.level.get("nextLevelId") == null:
 		carry_label.text = "Campaña completada."
-	if not deploying:
-		return
-	var chosen = state.unit_by_id(selected)
-	reserve_button.disabled = not deployment_editable(chosen) or chosen.inReserve
-	var action := "iniciar combate" if state.deploymentRound == 3 and state.deploymentTurn == "player" else "confirmar oleada"
-	deploy_hint.text = "Toca la moneda para "+action if ready else "Selecciona o arrastra una pieza · moneda pendiente"
 
 func choose(kind: String) -> void:
 	for a in pending:
@@ -477,15 +444,17 @@ func refresh() -> void:
 	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
 	if state.finished:
 		turn = "FIN: "+str(state.turnResult.winner)+" · "+state.turnResult.reason
-	status.text = "%s | acción %d | rondas %d\n%s" % [turn,state.combatActionsCompleted,state.roundsElapsed,message]
+	status.text = "%s | acción %d | rondas %d" % [turn,state.combatActionsCompleted,state.roundsElapsed]
 	if state.rules().get("victory") == "survive" and state.phase == "play":
 		status.text += " · quedan %d rondas" % max(0,state.rules().get("surviveRounds",20)-state.roundsElapsed)
 	if state.phase == "deployment":
 		var team = state.deploymentTurn
-		status.text = "Oleada %d/3 · %s · %.2f/%.2f pts esta oleada · jugador %.2f/%.2f pts total\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
+		status.text = "Oleada %d/3 · %s · %.2f/%.2f pts esta oleada · jugador %.2f/%.2f pts total" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state)]
 	var selected_piece = state.unit_by_id(selected)
 	if state.phase == "deployment" and selected_piece != null:
 		status.text += " · %s: %.2f pts" % [selected_piece.name,Deploy.cost(state,selected_piece)]
+	if not message.is_empty():
+		status.text += "\n"+message
 	update_deployment_ui()
 	call_deferred("report_table_after_layout")
 

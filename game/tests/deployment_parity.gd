@@ -86,7 +86,7 @@ func _run() -> void:
 		quit(1)
 		return
 	var board = lab.board_3d
-	if not lab.deployment_controls.visible or board.reserve_positions.is_empty() or not lab.status.text.contains("Oleada") or not lab.status.text.contains("pts"):
+	if board.reserve_positions.is_empty() or not lab.status.text.contains("Oleada") or not lab.status.text.contains("pts"):
 		push_error("Manual deployment UI did not finish populating physical reserves and budget")
 		quit(1)
 		return

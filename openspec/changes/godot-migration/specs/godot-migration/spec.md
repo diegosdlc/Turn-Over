@@ -103,7 +103,7 @@ During deployment the 3D table SHALL show actual reusable figures in stable rese
 - **THEN** the authoritative deployment rules place it and the same figure animates onto the board; invalid destinations leave state unchanged.
 
 #### Scenario: Withdraw or reposition
-- **WHEN** an uncommitted eligible piece is moved to another legal cell or returned to its own reserve strip (or via Retirar)
+- **WHEN** an uncommitted eligible piece is moved to another legal cell or returned to its own reserve strip
 - **THEN** the authoritative rules update its position or refund its cost, the figure returns to its stable slot, and committed pieces cannot be moved. Pinching or panning the table shall not deploy a piece.
 
 #### Scenario: Deployment ends
@@ -118,3 +118,6 @@ During deployment the 3D table SHALL show actual reusable figures in stable rese
 
 ### Requirement: Campaign-only navigation
 The standard 3D entrypoint SHALL open the real continuous campaign at Destruction. The visible mission selector offers Destruction, Escort, Capture and Survival, and direct selection starts a new band at that mission. A player victory continues to the next campaign mission with the inherited band. No game-mode selector is shown. Synthetic combat remains an explicit QA fixture, not a visible gameplay option.
+
+#### Scenario: Minimal tabletop interface
+- **THEN** the interface omits the title, persistent piece-selection instructions, withdrawal button and numeric zoom indicator. Withdrawal remains possible through the physical reserve strip, and zoom controls and gestures remain available. Retain the budget/round status and contextual error feedback.

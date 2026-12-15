@@ -106,3 +106,5 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Remove mode selection; open the real campaign by default, retain mission and faction selection and inherited-band continuation.
 - [x] Update headless and browser tests to validate campaign startup; preserve synthetic combat via explicit QA fixture.
 - [ ] Verify CI, browser preview and real devices.
+
+- [x] Remove redundant title, deployment hint, withdrawal button and numeric zoom indicator; retain physical gestures and compact status.
