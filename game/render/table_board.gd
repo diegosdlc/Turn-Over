@@ -38,6 +38,7 @@ var mouse_origin := Vector2.ZERO
 var mouse_previous := Vector2.ZERO
 var mouse_dragged := false
 var touches: Dictionary = {}
+var input_overlay: Control
 var touch_origin := Vector2.ZERO
 var touch_dragged := false
 var touch_multi := false
@@ -355,6 +356,11 @@ func _input(event: InputEvent) -> void:
 	if not initialized or not is_visible_in_tree():
 		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		# Initial touch over an overlay belongs to the GUI, not the table.
+		if event is InputEventScreenTouch and event.pressed and touches.is_empty() and is_instance_valid(input_overlay) and input_overlay.is_visible_in_tree():
+			var overlay_local: Vector2 = input_overlay.get_global_transform_with_canvas().affine_inverse()*event.position
+			if Rect2(Vector2.ZERO,input_overlay.size).has_point(overlay_local):
+				return
 		var local: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
 		if handle_touch(event,local):
 			get_viewport().set_input_as_handled()

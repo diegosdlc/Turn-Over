@@ -73,3 +73,9 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Implement bounded mouse/touch pan, midpoint pinch zoom and gesture-safe picking.
 - [x] Add headless checks and Chromium mouse/multitouch smoke.
 - [ ] Verify CI, physical tablet/phone and browser framing.
+
+### Contextual attack controls
+- [x] Replace persistent attack controls with a target-anchored overlay and cancellation.
+- [x] Route touch input to the overlay before table gestures; update projection on camera changes.
+- [x] Add headless capture/destroy/cancel checks and browser mouse/touch confirmation.
+- [ ] Verify CI, Pages and physical touch interaction.

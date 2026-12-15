@@ -65,3 +65,7 @@ Art contract: keep the root and Camera3D, Pieces, Obstacles, Tokens and Board/Ce
 ## Table navigation
 
 The editable Table node now scales X/Z by 2, making a 29.6 × 25 surface; markers under TableProps are spaced farther apart. The logical board stays 8×8 at its original scale. Drag with one finger or mouse to pan; tap/click without dragging selects. Pinch around the gesture midpoint or use the wheel/buttons to zoom (30–125%). Tablero and Mesa restore the center and normal/overview zoom. Pan is constrained to the tabletop. Existing earlier dimensions/zoom ranges are superseded. Desktop Chromium synthetic multi-touch and headless checks are part of CI; physical-device verification remains required.
+
+## Contextual attack menu
+
+Selecting a legal enemy-occupied destination opens an overlay next to the projected target with Capturar, Destruir and Cancelar. No action occurs until confirmation; cancellation keeps the attacking piece selected. The overlay follows pan/zoom and does not change board layout. Ordinary moves and deployment do not show it. Both choices use authoritative combat rules, including shields. Touch starts on the overlay are reserved for GUI controls.

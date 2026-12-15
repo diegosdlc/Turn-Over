@@ -107,7 +107,40 @@ func _run() -> void:
 	if board.piece_nodes["p-knight"].position.distance_to(board.cell_position(7,4))>0.01:
 		fail("3D movement visual position")
 		return
-	print("PASS: 3D table, 64 tiles, 12 figures, orthographic picking and shared engine movement")
+	if lab.attack_menu.visible:
+		fail("Attack menu visible during ordinary movement")
+		return
+	board.cell_pressed.emit(17)
+	board.cell_pressed.emit(41)
+	if not lab.attack_menu.visible or lab.pending.size()!=2 or lab.state.combatActionsCompleted!=1:
+		fail("Attack must wait for confirmation")
+		return
+	var before: Vector2 = lab.attack_menu.global_position
+	board.pan_between(middle,middle+Vector2(20,0))
+	if lab.attack_menu.global_position.is_equal_approx(before):
+		fail("Attack menu follows the target when the camera moves")
+		return
+	lab.zoom_reset.pressed.emit()
+	lab.cancel_attack_button.pressed.emit()
+	if lab.attack_menu.visible or not lab.pending.is_empty() or lab.selected!="e-rook" or lab.state.combatActionsCompleted!=1:
+		fail("Cancel attack without consuming turn")
+		return
+	board.cell_pressed.emit(41)
+	lab.capture_button.pressed.emit()
+	if lab.attack_menu.visible or not lab.pending.is_empty() or not lab.state.unit_by_id("p-rook").captured or lab.state.combatActionsCompleted!=2:
+		fail("Contextual capture")
+		return
+	lab.reset_lab()
+	board.cell_pressed.emit(54)
+	board.cell_pressed.emit(39)
+	board.cell_pressed.emit(17)
+	board.cell_pressed.emit(41)
+	lab.destroy_button.pressed.emit()
+	if lab.attack_menu.visible or not lab.state.unit_by_id("p-rook").destroyed or lab.state.combatActionsCompleted!=2:
+		fail("Contextual destroy")
+		return
+	await create_timer(0.30).timeout
+	print("PASS: 3D navigation, ordinary move, contextual attack, cancel, capture and destroy")
 	quit(0)
 
 func fail(message: String) -> void:

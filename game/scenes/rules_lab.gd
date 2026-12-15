@@ -24,6 +24,8 @@ var status: Label
 var mission: OptionButton
 var capture_button: Button
 var destroy_button: Button
+var attack_menu: PanelContainer
+var cancel_attack_button: Button
 var message = ""
 var content = Content.new()
 var content_ok = false
@@ -130,26 +132,14 @@ func _ready() -> void:
 	zoom_reset.pressed.connect(func(): board_3d.reset_view(1.0))
 	zoom_overview.pressed.connect(func(): board_3d.reset_view(TableBoard.MIN_ZOOM))
 	board_3d.zoom_changed.connect(update_zoom_ui)
-	board_3d.camera_changed.connect(func(): call_deferred("report_table_after_layout"))
+	board_3d.camera_changed.connect(on_camera_changed)
 	update_zoom_ui(1.0)
 	board_3d.cell_pressed.connect(press_cell)
-	board_3d.resized.connect(func(): call_deferred("report_table_after_layout"))
+	board_3d.resized.connect(on_camera_changed)
 	status = Label.new()
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(status)
-	var controls = HBoxContainer.new()
-	col.add_child(controls)
-	capture_button = Button.new()
-	capture_button.text = "Capturar"
-	capture_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	capture_button.pressed.connect(choose.bind("capture"))
-	controls.add_child(capture_button)
-	destroy_button = Button.new()
-	destroy_button.text = "Destruir"
-	destroy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	destroy_button.pressed.connect(choose.bind("destroy"))
-	controls.add_child(destroy_button)
 	next_button = Button.new()
 	next_button.text = "Siguiente nivel"
 	next_button.pressed.connect(next_level)
@@ -158,8 +148,80 @@ func _ready() -> void:
 	carry_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(carry_label)
+	create_attack_menu()
 	mode.select(2)
 	start_new()
+
+func create_attack_menu() -> void:
+	# Sibling overlay: opening it never resizes the board.
+	attack_menu = PanelContainer.new()
+	attack_menu.name = "AttackMenu"
+	attack_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	attack_menu.z_index = 10
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#30271ff5")
+	style.border_color = Color("#bca77d")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	attack_menu.add_theme_stylebox_override("panel",style)
+	add_child(attack_menu)
+	var options := VBoxContainer.new()
+	options.add_theme_constant_override("separation",4)
+	attack_menu.add_child(options)
+	capture_button = Button.new()
+	capture_button.text = "Capturar"
+	capture_button.custom_minimum_size = Vector2(116,44)
+	capture_button.pressed.connect(choose.bind("capture"))
+	options.add_child(capture_button)
+	destroy_button = Button.new()
+	destroy_button.text = "Destruir"
+	destroy_button.custom_minimum_size = Vector2(116,44)
+	destroy_button.pressed.connect(choose.bind("destroy"))
+	options.add_child(destroy_button)
+	cancel_attack_button = Button.new()
+	cancel_attack_button.text = "Cancelar"
+	cancel_attack_button.custom_minimum_size = Vector2(116,44)
+	cancel_attack_button.pressed.connect(cancel_attack)
+	options.add_child(cancel_attack_button)
+	attack_menu.hide()
+	board_3d.input_overlay = attack_menu
+
+func cancel_attack() -> void:
+	pending.clear()
+	message = "Ataque cancelado. Selecciona un destino."
+	refresh()
+
+func on_camera_changed() -> void:
+	position_attack_menu()
+	call_deferred("report_table_after_layout")
+
+func position_attack_menu() -> void:
+	if attack_menu == null:
+		return
+	if pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
+		attack_menu.hide()
+		return
+	var action: Dictionary = pending[0]
+	var index: int = int(action.y)*8+int(action.x)
+	var local: Vector2 = board_3d.project_cell(index,0.40)
+	var bounds: Rect2 = board_3d.get_global_rect()
+	if not Rect2(Vector2.ZERO,board_3d.size).has_point(local):
+		attack_menu.hide()
+		return
+	attack_menu.show()
+	attack_menu.size = attack_menu.get_combined_minimum_size()
+	var anchor: Vector2 = bounds.position+local
+	var extent: Vector2 = attack_menu.size
+	var desired: Vector2 = anchor+Vector2(18,-extent.y*0.5)
+	if desired.x+extent.x > bounds.end.x-4:
+		desired.x = anchor.x-18-extent.x
+	var low: Vector2 = bounds.position+Vector2(4,4)
+	var high: Vector2 = (bounds.end-extent-Vector2(4,4)).max(low)
+	attack_menu.global_position = desired.clamp(low,high)
 
 func update_zoom_ui(factor: float) -> void:
 	zoom_label.text = "%d%%" % roundi(factor * 100.0)
@@ -296,8 +358,6 @@ func finish_wave() -> void:
 func update_deployment_ui() -> void:
 	var deploying = state.phase == "deployment"
 	deployment_controls.visible = deploying
-	capture_button.visible = not deploying
-	destroy_button.visible = not deploying
 	next_button.visible = mode.selected == 1 and state.finished and state.turnResult != null and state.turnResult.winner == "player" and state.level.get("nextLevelId") != null
 	carry_label.text = ""
 	if mode.selected == 1 and not prior_band.is_empty():
@@ -342,6 +402,7 @@ func choose(kind: String) -> void:
 func execute(action: Dictionary) -> void:
 	var result = EngineRules.play(state,action)
 	if result == null:
+		cancel_attack()
 		return
 	selected = null
 	pending = []
@@ -365,8 +426,7 @@ func refresh() -> void:
 			if a.unitId == selected:
 				available[Vector2i(a.x,a.y)] = true
 	board_3d.sync(state,selected,available)
-	capture_button.disabled = pending.is_empty()
-	destroy_button.disabled = pending.is_empty()
+	position_attack_menu()
 	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
 	if state.finished:
 		turn = "FIN: "+str(state.turnResult.winner)+" · "+state.turnResult.reason
@@ -403,5 +463,10 @@ func report_table_web() -> void:
 	var reset := zoom_reset.get_global_rect().get_center()
 	var bounds := board_3d.get_global_rect()
 	var pan: Vector2 = board_3d.pan_offset
-	var data = {"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
+	var attack_points := {}
+	if attack_menu.visible:
+		for button in [capture_button,destroy_button,cancel_attack_button]:
+			var center: Vector2 = button.get_global_rect().get_center()
+			attack_points[button.text] = [center.x,center.y]
+	var data = {"attack_menu":attack_menu.visible,"attack_points":attack_points,"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

@@ -76,3 +76,10 @@ The final production release SHALL NOT be certified until regression, differenti
 #### Scenario: Release candidate approved
 - **WHEN** all migration gates have evidence and the owner approves release
 - **THEN** CI can publish the Godot build at the existing URL and verify it, with a tested legacy rollback and data recovery procedure.
+
+### Requirement: Contextual attack selection
+When the player selects a legal enemy-occupied destination with multiple attack options, the game SHALL display an anchored contextual menu instead of static capture/destroy buttons.
+
+#### Scenario: Confirm or cancel attack
+- **WHEN** a legal attack destination is selected
+- **THEN** Capturar and Destruir are offered next to the target without executing an action until confirmation; Cancelar dismisses the menu without spending a turn and preserves the attacking piece selection. The menu follows the camera and does not appear for ordinary movement.
