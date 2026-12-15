@@ -10,6 +10,10 @@ The official game name is **Turn Over**. Historical working names **Bandas del T
 
 Owner requested the 3D view as the sole navigation. Main scene is `table_lab.tscn`; removed both 2D prototype scenes and their return navigation. Existing free scenario remains the default, with real presets and continuous manual campaign in the same view. Pages publishes tested Godot exports for main and same-repo PRs; JS remains the parity oracle. CI and physical device validation are pending; AI, final UI and save migration are not complete.
 
+### Table and camera zoom
+
+Expanded only the tabletop by 1.5× on X/Z (22.2 × 18.75 world units); board and piece geometry stay unchanged. Added editable `TableProps` markers outside the board and centered orthographic zoom (40–125%, wheel and touch-friendly buttons, Tablero 100%, Mesa 40%). Camera size adapts to viewport aspect before applying zoom. No prop art or pan yet. Headless/browser checks extended; verify CI and real touch devices.
+
 ## Legacy main baseline (reference)
 
 `main` is the source of truth. Current gameplay already includes the tabletop level UI, faction selection, deployment, tutorial obstacles, reusable mechanics labs, facing-aware pieces, campaign progression and the first complete set of piece evolutions.

@@ -1,6 +1,11 @@
 extends SubViewportContainer
 ## Presentation only: one logical cell = one world-space square; no gameplay rules here.
 signal cell_pressed(index: int)
+signal zoom_changed(factor: float)
+
+const MIN_ZOOM := 0.40
+const MAX_ZOOM := 1.25
+const ZOOM_STEP := 0.15
 
 const SURFACE = 0.18
 const CELL = 1.0
@@ -22,6 +27,7 @@ var tile_materials: Array[StandardMaterial3D] = []
 var tile_base_colors: Array[Color] = []
 var pieces: Node3D
 var authored_camera_size: float = 10.3
+var zoom_factor: float = 1.0
 var piece_nodes: Dictionary = {}
 var signatures: Dictionary = {}
 var tweens: Dictionary = {}
@@ -73,7 +79,18 @@ func fit_camera() -> void:
 	if camera == null or view == null or view.size.y <= 0:
 		return
 	var aspect = float(view.size.x)/float(view.size.y)
-	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))
+	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))/zoom_factor
+
+func set_zoom_factor(factor: float) -> void:
+	var next := clampf(factor, MIN_ZOOM, MAX_ZOOM)
+	if is_equal_approx(next, zoom_factor):
+		return
+	zoom_factor = next
+	fit_camera()
+	zoom_changed.emit(zoom_factor)
+
+func adjust_zoom(direction: float) -> void:
+	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
 
 func material(color: Color) -> StandardMaterial3D:
 	var key = color.to_html()
@@ -276,6 +293,11 @@ func project_cell(index: int,height: float=0.0) -> Vector2:
 	return camera.unproject_position(p)/Vector2(view.size)*size
 
 func on_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			adjust_zoom(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			accept_event()
+			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if is_animating():
 			accept_event()

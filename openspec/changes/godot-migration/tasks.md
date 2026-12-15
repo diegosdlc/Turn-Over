@@ -55,3 +55,9 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Use successful Godot exports for Pages root and same-repository PR previews; keep JS only as parity reference.
 - [x] Update headless and browser smoke contracts to require direct 3D startup.
 - [ ] Verify CI, root Pages and PR preview, physical devices; final release gates remain open.
+
+### Expanded tabletop and zoom
+- [x] Enlarge physical table without scaling board/pieces; add editable prop markers.
+- [x] Add bounded centered zoom, mouse wheel, touch-friendly controls, reset and overview.
+- [x] Extend headless and browser tests for zoom and picking.
+- [ ] Verify CI, desktop/tablet/mobile framing and real touch interaction.

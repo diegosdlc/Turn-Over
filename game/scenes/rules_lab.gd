@@ -2,6 +2,11 @@ extends Control
 ## Temporary manual two-sided rules laboratory, not production campaign UI.
 const TableBoard = preload("res://render/table_board.gd")
 var board_3d: SubViewportContainer
+var zoom_out: Button
+var zoom_in: Button
+var zoom_label: Label
+var zoom_reset: Button
+var zoom_overview: Button
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const EngineRules = preload("res://core/turn_engine.gd")
@@ -91,8 +96,39 @@ func _ready() -> void:
 	finish_button.text = "Confirmar"
 	finish_button.pressed.connect(finish_wave)
 	deployment_controls.add_child(finish_button)
+	var zoom_bar := HBoxContainer.new()
+	zoom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(zoom_bar)
+	zoom_out = Button.new()
+	zoom_out.text = "−"
+	zoom_out.tooltip_text = "Alejar cámara"
+	zoom_out.custom_minimum_size = Vector2(40, 36)
+	zoom_bar.add_child(zoom_out)
+	zoom_label = Label.new()
+	zoom_label.custom_minimum_size.x = 52
+	zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zoom_bar.add_child(zoom_label)
+	zoom_in = Button.new()
+	zoom_in.text = "+"
+	zoom_in.tooltip_text = "Acercar cámara"
+	zoom_in.custom_minimum_size = Vector2(40, 36)
+	zoom_bar.add_child(zoom_in)
+	zoom_reset = Button.new()
+	zoom_reset.text = "Tablero"
+	zoom_reset.custom_minimum_size.y = 36
+	zoom_bar.add_child(zoom_reset)
+	zoom_overview = Button.new()
+	zoom_overview.text = "Mesa"
+	zoom_overview.custom_minimum_size.y = 36
+	zoom_bar.add_child(zoom_overview)
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
+	zoom_out.pressed.connect(func(): board_3d.adjust_zoom(-1.0))
+	zoom_in.pressed.connect(func(): board_3d.adjust_zoom(1.0))
+	zoom_reset.pressed.connect(func(): board_3d.set_zoom_factor(1.0))
+	zoom_overview.pressed.connect(func(): board_3d.set_zoom_factor(TableBoard.MIN_ZOOM))
+	board_3d.zoom_changed.connect(update_zoom_ui)
+	update_zoom_ui(1.0)
 	board_3d.cell_pressed.connect(press_cell)
 	board_3d.resized.connect(func(): call_deferred("report_table_after_layout"))
 	status = Label.new()
@@ -121,6 +157,12 @@ func _ready() -> void:
 	col.add_child(carry_label)
 	mode.select(2)
 	start_new()
+
+func update_zoom_ui(factor: float) -> void:
+	zoom_label.text = "%d%%" % roundi(factor * 100.0)
+	zoom_out.disabled = factor <= TableBoard.MIN_ZOOM + 0.001
+	zoom_in.disabled = factor >= TableBoard.MAX_ZOOM - 0.001
+	call_deferred("report_table_after_layout")
 
 func start_new() -> void:
 	carried = []
@@ -354,5 +396,7 @@ func report_table_web() -> void:
 		var p = board_3d.get_global_rect().position+board_3d.project_cell(i,height)
 		points.append([p.x,p.y])
 	var viewport_size = get_viewport().get_visible_rect().size
-	var data = {"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
+	var overview := zoom_overview.get_global_rect().get_center()
+	var reset := zoom_reset.get_global_rect().get_center()
+	var data = {"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

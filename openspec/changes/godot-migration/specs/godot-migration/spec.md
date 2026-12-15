@@ -15,6 +15,13 @@ The migrated game SHALL remain playable from its existing GitHub Pages URL using
 - **WHEN** CI builds a migration branch or pull request
 - **THEN** it publishes a separate preview under the Pages subpath and preserves the last validated main deployment. The owner requested Godot-only development distribution at the existing Pages URL; this is not final release certification.
 
+### Requirement: Zoomable tabletop presentation
+The 3D table SHALL provide space outside the unchanged logical 8×8 board for independently authored props, with bounded orthographic zoom, mouse wheel and touch-accessible controls.
+
+#### Scenario: Camera zoom
+- **WHEN** the player changes zoom or resizes the viewport
+- **THEN** the camera remains centered, picking uses the current projection, and game state is unaffected; the player can restore the board framing or open the wider table view.
+
 ### Requirement: Logical parity
 The Godot engine SHALL preserve the baseline's legal actions, rules, objectives, deployment, campaign transitions, RNG semantics and documented exceptions without changing balance.
 

@@ -23,6 +23,28 @@ func _run() -> void:
 		if not node.scene_file_path.begins_with("res://render/pieces/") or node.get_parent() != board.pieces:
 			fail("authored reusable piece scene contract")
 			return
+	var table: Node3D = board.world.get_node("Table")
+	var props: Node3D = board.world.get_node("TableProps")
+	if not table.scale.is_equal_approx(Vector3(1.5,1.0,1.5)) or props.get_child_count()!=4:
+		fail("Expanded editable table and prop markers")
+		return
+	var normal_size: float = board.camera.size
+	board.set_zoom_factor(0.7)
+	if not is_equal_approx(board.camera.size,normal_size/0.7) or board.pick(board.project_cell(54,0.40)) != 54:
+		fail("Zoom projection and picking")
+		return
+	board.set_zoom_factor(0.01)
+	if not is_equal_approx(board.zoom_factor,0.4) or not lab.zoom_out.disabled:
+		fail("Minimum zoom clamp")
+		return
+	board.set_zoom_factor(10.0)
+	if not is_equal_approx(board.zoom_factor,1.25) or not lab.zoom_in.disabled:
+		fail("Maximum zoom clamp")
+		return
+	lab.zoom_reset.pressed.emit()
+	if not is_equal_approx(board.camera.size,normal_size):
+		fail("Board zoom reset")
+		return
 	# Existing synthetic player knight at (6,6), legal destination (7,4).
 	var source = 54
 	var destination = 39

@@ -183,6 +183,7 @@ current = true
 size = 10.3
 
 [node name="Table" type="Node3D" parent="."]
+scale = Vector3(1.5, 1, 1.5)
 
 [node name="Base" type="MeshInstance3D" parent="Table"]
 position = Vector3(0, -0.53, 0)
@@ -1181,6 +1182,20 @@ scale = Vector3(1, 1, 1)
 cast_shadow = 0
 material_override = SubResource("StandardMaterial3D_42")
 mesh = SubResource("BoxMesh_41")
+
+[node name="TableProps" type="Node3D" parent="."]
+
+[node name="Left" type="Marker3D" parent="TableProps"]
+position = Vector3(-7.5, -0.275, 0)
+
+[node name="Right" type="Marker3D" parent="TableProps"]
+position = Vector3(7.5, -0.275, 0)
+
+[node name="Far" type="Marker3D" parent="TableProps"]
+position = Vector3(0, -0.275, -7)
+
+[node name="Near" type="Marker3D" parent="TableProps"]
+position = Vector3(0, -0.275, 7)
 
 [node name="Pieces" type="Node3D" parent="."]
 
