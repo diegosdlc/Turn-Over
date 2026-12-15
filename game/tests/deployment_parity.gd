@@ -2,7 +2,7 @@ extends SceneTree
 const State = preload("res://core/combat_state.gd")
 const Content = preload("res://content/campaign_content.gd")
 const Deploy = preload("res://core/deployment.gd")
-const Lab = preload("res://scenes/rules_lab.tscn")
+const Lab = preload("res://scenes/table_lab.tscn")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -76,7 +76,11 @@ func _run() -> void:
 	var lab = Lab.instantiate()
 	root.add_child(lab)
 	await process_frame
-	if lab.state == null or lab.state.phase != "deployment" or lab.cells.size() != 64:
+	# The 3D entrypoint opens the free combat scenario. Switch to real presets.
+	lab.mode.select(0)
+	lab.start_new()
+	await process_frame
+	if lab.state == null or lab.state.phase != "deployment" or lab.board_3d == null or not lab.board_3d.initialized or lab.board_3d.tile_materials.size() != 64:
 		push_error("Manual campaign lab failed to initialize")
 		quit(1)
 		return
