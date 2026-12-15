@@ -69,8 +69,21 @@ jobs:
           node-version: '22'
       - name: Install Chromium smoke tooling
         run: |
-          npm install --no-save --package-lock=false playwright@1.56.1
-          npx playwright install --with-deps chromium
+          set -euo pipefail
+          retry() {
+            for attempt in 1 2 3; do
+              if "$@"; then return 0; fi
+              echo "::warning::Attempt $attempt failed: $*"
+              if (( attempt < 3 )); then sleep $((attempt * 5)); fi
+            done
+            return 1
+          }
+          retry npm install --no-save --package-lock=false playwright@1.56.1
+          # Hosted Ubuntu 24.04 includes Chromium runtime libraries. Avoid
+          # --with-deps, which updates unrelated third-party apt repositories.
+          retry npx playwright install chromium
+          # Fail early with actionable diagnostics if the runner image changes.
+          node --input-type=module -e 'import { chromium } from "playwright"; const b = await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}); await b.close();'
       - name: Test exported browser build under a subpath
         run: |
           python3 -m http.server 8765 --directory "$RUNNER_TEMP/site" > "$RUNNER_TEMP/http.log" 2>&1 &

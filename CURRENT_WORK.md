@@ -26,6 +26,10 @@ Tabletop enlarged to 29.6 × 25 world units (2× original); 8×8 game grid and p
 
 Legal enemy-target attacks show two separate floating buttons: green Capturar on the left and red Destruir on the right. No Cancelar button; tapping the table dismisses the choices without consuming a turn or losing the selected attacker. Buttons follow camera projection; only their actual hit areas intercept touch. Headless and browser tests updated; CI/device verification pending.
 
+### Browser CI infrastructure and completion policy
+
+Run 49593743714 (split attack buttons) passed strict Godot import, all headless checks and web export, then failed at Playwright dependency installation because Microsoft's unrelated Ubuntu apt repository returned HTTP 403. Removed the unnecessary apt update from Chromium setup on hosted Ubuntu 24.04; retry pinned npm/browser downloads and require an actual Chromium launch before running the existing browser smoke. No test gates removed. Owner requires end-to-end CI and verified Pages publication before declaring a change complete; recorded in PROJECT_CONTEXT.md. New run must be checked.
+
 ## Legacy main baseline (reference)
 
 `main` is the source of truth. Current gameplay already includes the tabletop level UI, faction selection, deployment, tutorial obstacles, reusable mechanics labs, facing-aware pieces, campaign progression and the first complete set of piece evolutions.

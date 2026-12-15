@@ -152,7 +152,12 @@ At the end of a project change:
 4. update `PROJECT_CONTEXT.md` for durable decisions;
 5. update the affected system contract(s);
 6. commit and push;
-7. report branch/commit/PR and validation.
+7. inspect the exact pushed commit's Godot CI and Pages workflow through their terminal results; a queued or running workflow is not validation;
+8. if either fails, inspect the failing job logs, fix the root cause or rerun a transient infrastructure failure, then repeat validation without weakening the gates;
+9. verify public Pages build-info.json and the public asset verification step match the exact commit; for requested PRs verify their preview instead;
+10. report completion only after both build and deployment are successful. If an external blocker or execution/session limit prevents completion, explicitly report the unresolved blocker and the last verified state; never call a pending deployment complete. The owner should not have to discover failed builds.
+
+For hosted browser smoke, use the Ubuntu 24.04 runner's preinstalled runtime libraries and pinned Playwright Chromium without unrelated apt updates; retry transient npm/browser downloads and require a successful browser launch and full smoke test.
 
 ## Four-level production campaign
 

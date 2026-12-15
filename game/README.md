@@ -69,3 +69,5 @@ The editable Table node now scales X/Z by 2, making a 29.6 × 25 surface; marker
 ## Contextual attack menu
 
 Selecting a legal enemy-occupied destination shows independent floating buttons: green Capturar on the left and red Destruir on the right. No Cancelar button; tap the table to dismiss the choices without spending a turn or changing the selected attacker. The buttons follow pan/zoom and do not change board layout; at an edge they shift to remain reachable. Ordinary moves and deployment do not show them. Both choices use authoritative combat rules, including shields. Only the two actual button rectangles intercept touch.
+
+Hosted Ubuntu 24.04 already supplies the browser runtime libraries. CI installs pinned Chromium without `--with-deps` to avoid unrelated apt repositories, retries transient downloads, and checks Chromium launches before the full browser smoke. Completion requires successful CI and verified public deployment of the exact commit, not just a push.
