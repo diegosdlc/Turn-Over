@@ -8,10 +8,10 @@ The game SHALL expose an editable physical 3D notebook with rules, options and m
 #### Scenario: Open and close
 - **WHEN** a player clicks or taps the book or its shortcut
 - **THEN** the camera focuses on the book and board input cannot change the encounter
-- **AND** closing restores the previous pan and zoom.
+- **AND** tapping the table outside the book closes it and restores the previous pan and zoom without a game action.
 
 #### Scenario: Navigate
-- **WHEN** a reader chooses a bookmark or valid previous/next page
+- **WHEN** a reader chooses a bookmark or taps the left/right physical page
 - **THEN** the chosen section/page is displayed and page changes animate.
 
 #### Scenario: Current objective
