@@ -201,3 +201,8 @@ Parity CI 49314884031: legacy tests passed; the JS fixture generator needed the 
 ## M2 — Production campaign and manual deployment
 
 Added native campaign CSV loading and gameplay validation, faction-specific initial/preset/carry rosters, actual formations/obstacles/objectives, manual enemy/player waves, cost quotas, locks, refunds, expanded knight deployment, and next-level carryover. Retained the original synthetic lab as a separate option. AI intentionally excluded; enemy wave partition is deterministic and manual placement required. Legacy saves/replay migration, full i18n/tutorial presentation and final UI remain later phases. Differential deployment tests and browser build pending CI. No change to stable game.
+
+
+## 2026-12-15 — Godot 4.8 stable upgrade
+
+Owner requested compatibility check and upgrade. Godot 4.8 stable (released 2026-12-10) replaces 4.5.1 on migration/godot; pin editor, templates, project feature and active design/OpenSpec contracts together. Preserve Compatibility, single-thread Web, gameplay and original CSVs. Previous validated 4.5.1 baseline: 448e1831da626d85058b5530d5004df79ec66806, CI 49317558217 (success). New version must pass existing headless combat/deployment differential tests, lab initialization, Web export and Chromium smoke before preview publication. Real device and editor-on-Windows validation remain open. No changes to main, Wyrmalist or the JS engine.

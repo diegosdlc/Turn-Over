@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-version="${GODOT_VERSION:-4.5.1}"
+version="${GODOT_VERSION:-4.8}"
 target="${1:-editor}"
 tag="$version-stable"
 base="https://github.com/godotengine/godot-builds/releases/download/$tag"

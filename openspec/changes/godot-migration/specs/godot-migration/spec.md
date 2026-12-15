@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Official browser distribution
-The migrated game SHALL remain playable from its existing GitHub Pages URL using Godot 4.5.1 Compatibility and single-thread Web export without requiring custom cross-origin isolation headers.
+The migrated game SHALL remain playable from its existing GitHub Pages URL using Godot 4.8 Compatibility and single-thread Web export without requiring custom cross-origin isolation headers.
 
 #### Scenario: Release loads on supported browsers
 - **WHEN** a player opens the release URL on a browser in the approved test matrix

@@ -199,3 +199,8 @@ Adoptar [Game Design Toolkit @ 53c38e8](https://github.com/diegosdlc/game-design
 El navegador sigue siendo plataforma de distribución oficial. [Plan Godot](design-docs/GodotMigrationPlan.md) y [cambio OpenSpec](openspec/changes/godot-migration/proposal.md) proponen una migración paralela, sin sustituir el runtime de main hasta obtener evidencia de paridad y aprobación. Para la implementación de la migración usar rama independiente según ese plan; el flujo habitual no cambia para esta actualización documental.
 
 Aclaración de baseline: balance/ contiene seis CSV (cinco de producción y un preset); los valores históricos de supervivencia en este documento no son normativos. levels.csv actualmente indica 24 puntos del jugador y 20 rondas; la desigualdad con el rival es intencional. Consultar CSV y tests antes de cambiar reglas.
+
+
+## Godot migration branch — active engine version
+
+For the owner-requested migration PR #35, work on migration/godot rather than main. Godot 4.8 stable is the target pinned in the project feature, CI installer and matching export templates; retain GDScript, GL Compatibility and single-thread Web. The 4.5.1 baseline is preserved at 448e1831da626d85058b5530d5004df79ec66806. Require differential rule/deployment tests and Web smoke before publishing any updated build. Legacy main remains the production reference until approved release. See design-docs/GodotMigrationPlan.md and game/README.md.

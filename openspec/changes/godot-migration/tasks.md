@@ -1,6 +1,6 @@
 ## 1. Baseline and viability
 - [ ] 1.1 Record JS SHA/build, npm test, fixtures/replays, known QA issues and save schemas; capture screenshots and performance baseline.
-- [x] 1.2 Pin Godot 4.5.1/templates and create separate implementation branch with game/project.godot.
+- [x] 1.2 Pin Godot 4.8/templates and create separate implementation branch with game/project.godot.
 - [ ] 1.3 Export web spike with input, CSV, audio and storage; publish preview under Pages subpath, test real devices, set performance budgets and record gate decision.
 
 ## 2. Engine and content

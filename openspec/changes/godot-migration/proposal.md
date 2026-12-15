@@ -4,7 +4,7 @@ Align Turn Over with Wyrmalist's Godot architecture while preserving the browser
 
 ## What Changes
 
-- Propose Godot 4.5.1 + GDScript + Compatibility with single-thread Web export.
+- Propose Godot 4.8 + GDScript + Compatibility with single-thread Web export.
 - Port engine, AI, content, presentation, persistence and QA incrementally in an independent branch.
 - Maintain existing Pages release and legacy recovery until validated.
 - Preserve CSV sources, level URLs, saves, replay tooling and four campaign objectives.

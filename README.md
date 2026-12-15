@@ -134,4 +134,4 @@ La producción sigue siendo JavaScript. Los contratos de docs/ y los comandos de
 
 ## Godot migration branch
 
-On migration/godot only: see [game/README.md](game/README.md) for staging, opening Godot 4.5.1, running the technical probe and exporting Web. [M0 evidence](docs/GODOT_MIGRATION_BASELINE.md). The root JS game remains the reference; this is not a replacement release.
+On migration/godot only: see [game/README.md](game/README.md) for staging, opening Godot 4.8, running the technical probe and exporting Web. [M0 evidence](docs/GODOT_MIGRATION_BASELINE.md). The root JS game remains the reference; this is not a replacement release.

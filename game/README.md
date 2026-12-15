@@ -1,6 +1,6 @@
 # Godot migration spike (M1)
 
-Godot 4.5.1 stable, Compatibility renderer, single-thread Web. This is a technical probe, not yet Turn Over's playable rules engine.
+Godot 4.8 stable, Compatibility renderer, single-thread Web. This is a technical probe, not yet Turn Over's playable rules engine.
 
 From repository root, stage real data and audio, then import:
 
@@ -12,7 +12,7 @@ godot --headless --path game --script res://tests/smoke_test.gd
 
 Open game/project.godot in the editor and run the main scene. The spike reads the four real campaign levels, shows a selectable 8x8 grid, stores selection in an isolated test-only user:// file, and plays existing music on button press. It does not read or overwrite legacy saves. On tablet, stage files before opening the editor (e.g. Termux Python). The current music is reused only for this probe; rights audit remains pending.
 
-Web export with matching 4.5.1 templates:
+Web export with matching 4.8 templates:
 
 ```sh
 mkdir -p build/godot-web
@@ -40,3 +40,7 @@ The generator uses the unchanged JS core as the oracle. Full deployment, campaig
 ## M2 — Complete manual campaign lab
 
 The rules lab now opens actual CSV encounters. Select **Niveles reales (presets)** for independent level tests with the original preset roster, **Campaña continua** for the carried starting band and progression from level 1, or **Escenario libre anterior** for the original synthetic combat board. Faction selection changes the special piece. Place both sides manually, enemy first, three waves; the enemy roster partition is deterministic (not AI) and the UI requires its scheduled pieces to be placed before confirmation. Player waves may be empty except the final lineup must contain at least one regular piece. Use Retirar to refund uncommitted pieces. Enemy manual refund is a lab-only convenience. The next level is available after a player victory in continuous mode. Reset restarts the current encounter with its initial carried roster. No persistent campaign saves are written. The current lab is Spanish and does not replicate final art, tutorial UX, or legacy save/replay migration.
+
+## Engine upgrade
+
+Godot 4.8 stable is pinned for the editor and export templates. Existing checkouts can pull the migration branch, stage canonical data again and open game/project.godot with 4.8. Use matching 4.8 export templates; do not reuse 4.5.1 templates. Generated game/.godot is disposable. Previous validated 4.5.1 baseline: 448e1831da626d85058b5530d5004df79ec66806 (CI 49317558217). Compatibility renderer and single-thread Web export unchanged. See [official upgrade guides](https://docs.godotengine.org/en/stable/tutorials/migrating/index.html). Device validation remains required.

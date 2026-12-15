@@ -9,7 +9,7 @@ Current JS game has shared authoritative rules and transition, deterministic nod
 
 ## Decisions
 
-1. Pin Godot 4.5.1 and matching templates, Compatibility renderer, Web threads disabled. Alternative: retain JS if web gate fails.
+1. Pin Godot 4.8 and matching templates, Compatibility renderer, Web threads disabled. Alternative: retain JS if web gate fails.
 2. Keep pure logical GDScript independent of scenes and share it with AI; compare with JS fixtures before porting UI.
 3. Prototype resumable search with frame budgets; use alternative only with measured performance and unchanged gameplay contract.
 4. Keep CSV source singular, preserve IDs; stage/include data in exports and validate on real Pages.
