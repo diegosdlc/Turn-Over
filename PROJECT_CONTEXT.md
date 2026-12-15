@@ -209,3 +209,5 @@ For the owner-requested migration PR #35, work on migration/godot rather than ma
 ## Optional 3D presentation direction
 
 Owner requested a 3D table/board and figures with the existing isometric-like fixed composition and a homemade (casero) feel. Omit notebook from first spike. Preserve Web Compatibility and browser target. Rendering must remain a view of authoritative state; both 2D and 3D labs share controller and core engine, no gameplay changes. Use provisional low-poly meshes, cheap lighting, no real-time shadows; measure on actual mobile browsers before committing to production 3D art. `game/scenes/table_lab.tscn` is the optional test scene, not a release replacement.
+
+Web preview publication requires successful end-to-end browser CI. Layout-dependent diagnostic coordinates must be read after Control container layout has settled; browser smoke drives real mouse input and does not inject gameplay commands. Keep failed-run screenshots for diagnosis.

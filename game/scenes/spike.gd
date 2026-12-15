@@ -75,7 +75,8 @@ func _ready() -> void:
 	audio.volume_db = -15.0
 	add_child(audio)
 	_refresh()
-	call_deferred("_report_web")
+	call_deferred("_report_after_layout")
+	table_button.item_rect_changed.connect(func(): call_deferred("_report_after_layout"))
 
 func select_cell(index: int) -> void:
 	if index < 0 or index >= cells.size():
@@ -106,12 +107,25 @@ func _toggle_music() -> void:
 		music_button.text = "Detener música"
 	_report_web()
 
+func _report_after_layout() -> void:
+	if not OS.has_feature("web"):
+		return
+	# Containers queue their layout; a deferred call alone can precede the
+	# final sort after entering the tree or after the Web canvas resizes.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree():
+		_report_web()
+
 func _report_web() -> void:
 	if OS.has_feature("web"):
 		var state := {"ready": true, "levels": levels.size(), "selected": selected_cell, "write_ok": storage_ok, "audio_loaded": audio.stream != null, "audio_playing": audio.playing}
 		var r := table_button.get_global_rect()
+		if r.size.x <= 0 or r.size.y <= 0:
+			return
 		var v := get_viewport().get_visible_rect().size
 		state["table_button"] = [r.get_center().x,r.get_center().y]
 		state["width"] = v.x
 		state["height"] = v.y
+		state["table_button_rect"] = [r.position.x,r.position.y,r.size.x,r.size.y]
 		JavaScriptBridge.eval("window.turnOverMigrationSpike = " + JSON.stringify(state), true)

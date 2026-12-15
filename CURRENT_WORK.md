@@ -211,3 +211,7 @@ Owner requested compatibility check and upgrade. Godot 4.8 stable (released 2026
 ## 2026-12-15 — Optional 3D table spike
 
 Godot 4.8 upgrade CI 49520797815 passed. Owner requested a real 3D board and table at the previous isometric-like angle, homemade feel, no notebook for now. Added optional table_lab.tscn sharing rules_lab.gd and a presentation-only table_board.gd (low-poly primitive figures, wooden planks, layered card board, orthographic camera, ray-to-cell picking, short movement tween). Default to existing synthetic scenario for rapid combat, retain real CSV modes and the 2D reference lab. No gameplay/AI or production art changes. Browser smoke now exercises actual canvas clicks and records 3D screenshot; device performance and final look remain open. Preview gated by CI.
+
+
+### 3D preview CI follow-up
+Run 49541226120 passed all headless tests and Web export but timed out entering the 3D scene in Chromium. Downloaded evidence (artifact 16879928172): before and after frames show the unchanged menu, not a 3D rendering error. Likely premature Control layout coordinates or compressed synthetic mouse input. Publish diagnostics only after two process frames and nonzero layout; refresh on button rect changes, use held mouse press, log actual canvas coordinates and browser errors. Keep the end-to-end menu/selection/movement test and successful-CI Pages gate intact. No gameplay changes; revalidation pending.

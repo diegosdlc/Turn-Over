@@ -102,7 +102,7 @@ func _ready() -> void:
 		board_3d = TableBoard.new()
 		col.add_child(board_3d)
 		board_3d.cell_pressed.connect(press_cell)
-		board_3d.resized.connect(func(): call_deferred("report_table_web"))
+		board_3d.resized.connect(func(): call_deferred("report_table_after_layout"))
 	else:
 		var center = CenterContainer.new()
 		center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -391,12 +391,20 @@ func refresh() -> void:
 		status.text = "Oleada %d/3 · %s · %g/%g pts esta oleada · jugador %g/%g pts total\\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
 	update_deployment_ui()
 	if use_3d:
-		call_deferred("report_table_web")
+		call_deferred("report_table_after_layout")
 
 # Read-only browser diagnostics used by smoke tests; input still goes through
 # the actual canvas, selection and shared engine, never an injected action.
+func report_table_after_layout() -> void:
+	if not OS.has_feature("web"):
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree():
+		report_table_web()
+
 func report_table_web() -> void:
-	if not OS.has_feature("web") or not use_3d or board_3d == null or not board_3d.initialized or state == null:
+	if not OS.has_feature("web") or not use_3d or board_3d == null or not board_3d.initialized or state == null or board_3d.size.x <= 0 or board_3d.size.y <= 0:
 		return
 	var points = []
 	for i in 64:

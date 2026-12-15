@@ -48,3 +48,5 @@ Godot 4.8 stable is pinned for the editor and export templates. Existing checkou
 ## 3D presentation spike (optional)
 
 Select **Probar mesa 3D** from the main probe, or open `game/scenes/table_lab.tscn` and press F6. It starts with the existing synthetic combat encounter so movement can be tested immediately; switch to real levels or continuous campaign for deployment. The same rules lab controller and authoritative rules are used. Camera is orthographic with a fixed isometric-like angle; wooden table, layered card board and all six pieces are real low-poly meshes. Legal tiles, selected units, warning cells, walls and frozen tokens are visual state. Pieces tween between cells and mouse/touch picks resolve to logical coordinates. No notebook, production art, AI, dynamic shadows or new assets. Keep the 2D lab as a reference. WebGL Compatibility remains mandatory; real device performance and visual signoff pending.
+
+3D browser smoke uses the real menu button and canvas interaction after layout settles. If the test fails, inspect the browser-evidence screenshots and click diagnostics. The publisher keeps the previous successful build until all checks pass.
