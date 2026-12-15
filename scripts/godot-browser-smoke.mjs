@@ -47,12 +47,23 @@ try {
   await mkdir('testing-artifacts',{recursive:true});
   await page.screenshot({path:"testing-artifacts/godot-start-3d.png"});
   let lab = await page.evaluate(()=>window.turnOverTableLab);
-  await clickLogical(lab.zoom_overview,lab);
+  // Zoom is gesture-only. Reach the overview through the real mouse wheel.
+  assert.equal(lab.zoom_overview, undefined);
+  assert.equal(lab.zoom_reset, undefined);
+  const initialRect = await page.locator('canvas').boundingBox();
+  await page.mouse.move(initialRect.x+initialRect.width/2,initialRect.y+initialRect.height/2);
+  for (let i=0;i<5;i++) {
+    await page.mouse.wheel(0,120);
+    await page.waitForTimeout(100);
+  }
   await page.waitForFunction(()=>Math.abs(window.turnOverTableLab?.zoom-0.3)<0.001);
   await page.screenshot({path:"testing-artifacts/godot-table-overview.png"});
-  lab = await page.evaluate(()=>window.turnOverTableLab);
-  await clickLogical(lab.zoom_reset,lab);
-  await page.waitForFunction(()=>Math.abs(window.turnOverTableLab?.zoom-1)<0.001);
+  // Reload the fixture between independent camera tests; no hidden UI reset.
+  async function reloadFixture() {
+    await page.reload();
+    await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='godot-rules-lab' && window.turnOverTableLab.pieces===12 && Math.abs(window.turnOverTableLab.zoom-1)<0.001 && Math.hypot(...window.turnOverTableLab.pan)<0.001,null,{timeout:90000});
+  }
+  await reloadFixture();
   lab = await page.evaluate(()=>window.turnOverTableLab);
   const rect = await page.locator('canvas').boundingBox();
   const toScreen = (p, state) => ({x:rect.x+p[0]*rect.width/state.width,y:rect.y+p[1]*rect.height/state.height});
@@ -65,8 +76,7 @@ try {
   lab = await page.evaluate(()=>window.turnOverTableLab);
   assert.equal(lab.selected,null);
   assert.equal(lab.actions,0);
-  await clickLogical(lab.zoom_reset,lab);
-  await page.waitForFunction(()=>Math.hypot(...window.turnOverTableLab.pan)<0.001);
+  await reloadFixture();
   // Chromium CDP sends actual multi-touch events through the Web engine.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
@@ -79,8 +89,7 @@ try {
   assert.equal(lab.selected,null);
   assert.equal(lab.actions,0);
   await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
-  await clickLogical(lab.zoom_reset,lab);
-  await page.waitForFunction(()=>Math.abs(window.turnOverTableLab.zoom-1)<0.001 && Math.hypot(...window.turnOverTableLab.pan)<0.001);
+  await reloadFixture();
   lab = await page.evaluate(()=>window.turnOverTableLab);
   await page.mouse.move(rect.x+lab.points[54][0]*rect.width/lab.width,rect.y+lab.points[54][1]*rect.height/lab.height);
   await page.mouse.wheel(0,120);

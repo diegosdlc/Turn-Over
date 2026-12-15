@@ -2,10 +2,6 @@ extends Control
 ## Temporary manual two-sided rules laboratory, not production campaign UI.
 const TableBoard = preload("res://render/table_board.gd")
 var board_3d: SubViewportContainer
-var zoom_out: Button
-var zoom_in: Button
-var zoom_reset: Button
-var zoom_overview: Button
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const EngineRules = preload("res://core/turn_engine.gd")
@@ -65,38 +61,9 @@ func _ready() -> void:
 	restart.text = "Reiniciar"
 	restart.pressed.connect(reset_lab)
 	top.add_child(restart)
-	var zoom_bar := HBoxContainer.new()
-	zoom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(zoom_bar)
-	zoom_out = Button.new()
-	zoom_out.text = "−"
-	zoom_out.tooltip_text = "Alejar cámara"
-	zoom_out.custom_minimum_size = Vector2(40, 36)
-	zoom_bar.add_child(zoom_out)
-	zoom_in = Button.new()
-	zoom_in.text = "+"
-	zoom_in.tooltip_text = "Acercar cámara"
-	zoom_in.custom_minimum_size = Vector2(40, 36)
-	zoom_bar.add_child(zoom_in)
-	zoom_reset = Button.new()
-	zoom_reset.text = "Tablero"
-	zoom_reset.tooltip_text = "Centrar cámara y restaurar zoom"
-	zoom_reset.custom_minimum_size.y = 36
-	zoom_bar.add_child(zoom_reset)
-	zoom_overview = Button.new()
-	zoom_overview.text = "Mesa"
-	zoom_overview.tooltip_text = "Vista general de la mesa"
-	zoom_overview.custom_minimum_size.y = 36
-	zoom_bar.add_child(zoom_overview)
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
-	zoom_out.pressed.connect(func(): board_3d.adjust_zoom(-1.0))
-	zoom_in.pressed.connect(func(): board_3d.adjust_zoom(1.0))
-	zoom_reset.pressed.connect(func(): board_3d.reset_view(1.0))
-	zoom_overview.pressed.connect(func(): board_3d.reset_view(TableBoard.MIN_ZOOM))
-	board_3d.zoom_changed.connect(update_zoom_ui)
 	board_3d.camera_changed.connect(on_camera_changed)
-	update_zoom_ui(1.0)
 	board_3d.cell_pressed.connect(press_cell)
 	board_3d.reserve_pressed.connect(select_reserve_piece)
 	board_3d.deployment_drop.connect(drop_deployment_piece)
@@ -202,11 +169,6 @@ func position_attack_menu() -> void:
 	destroy_button.size = extent
 	capture_button.global_position = Vector2(left_x,row_y)
 	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y)
-
-func update_zoom_ui(factor: float) -> void:
-	zoom_out.disabled = factor <= TableBoard.MIN_ZOOM + 0.001
-	zoom_in.disabled = factor >= TableBoard.MAX_ZOOM - 0.001
-	call_deferred("report_table_after_layout")
 
 func start_new() -> void:
 	carried = []
@@ -478,8 +440,6 @@ func report_table_web() -> void:
 		var p = board_3d.get_global_rect().position+board_3d.project_cell(i,height)
 		points.append([p.x,p.y])
 	var viewport_size = get_viewport().get_visible_rect().size
-	var overview := zoom_overview.get_global_rect().get_center()
-	var reset := zoom_reset.get_global_rect().get_center()
 	var bounds := board_3d.get_global_rect()
 	var pan: Vector2 = board_3d.pan_offset
 	var attack_points := {}
@@ -487,7 +447,7 @@ func report_table_web() -> void:
 		for button in [capture_button,destroy_button]:
 			var center: Vector2 = button.get_global_rect().get_center()
 			attack_points[button.text] = [center.x,center.y]
-	var data = {"attack_menu":attack_menu.visible,"attack_points":attack_points,"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
+	var data = {"attack_menu":attack_menu.visible,"attack_points":attack_points,"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
 	var reserves := {}
 	for id in board_3d.reserve_positions:
 		var point: Vector2 = bounds.position+board_3d.project_reserve(id)

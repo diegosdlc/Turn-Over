@@ -108,3 +108,5 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [ ] Verify CI, browser preview and real devices.
 
 - [x] Remove redundant title, deployment hint, withdrawal button and numeric zoom indicator; retain physical gestures and compact status.
+
+- [x] Remove all four camera/zoom buttons; retain wheel, pinch and pan, and exercise gesture-only camera controls in browser smoke tests.

@@ -51,14 +51,14 @@ func _run() -> void:
 		fail("Zoom projection and picking")
 		return
 	board.set_zoom_factor(0.01)
-	if not is_equal_approx(board.zoom_factor,0.3) or not lab.zoom_out.disabled:
+	if not is_equal_approx(board.zoom_factor,0.3):
 		fail("Minimum zoom clamp")
 		return
 	board.set_zoom_factor(10.0)
-	if not is_equal_approx(board.zoom_factor,1.25) or not lab.zoom_in.disabled:
+	if not is_equal_approx(board.zoom_factor,1.25):
 		fail("Maximum zoom clamp")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	if not is_equal_approx(board.camera.size,normal_size):
 		fail("Board zoom reset")
 		return
@@ -75,7 +75,7 @@ func _run() -> void:
 	if not board.pan_offset.is_equal_approx(Vector2(13.8,11.5)):
 		fail("Pan bounds")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	if not board.pan_offset.is_zero_approx() or not board.camera.position.is_equal_approx(initial_camera):
 		fail("Center camera reset")
 		return
@@ -101,7 +101,7 @@ func _run() -> void:
 	if lab.selected != null or lab.state.combatActionsCompleted != 0 or not board.touches.is_empty():
 		fail("Pinch generated a game action")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	# Existing synthetic player knight at (6,6), legal destination (7,4).
 	var source = 54
 	var destination = 39
@@ -156,7 +156,7 @@ func _run() -> void:
 	if lab.capture_button.global_position.is_equal_approx(before):
 		fail("Attack menu follows the target when the camera moves")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	board.cell_pressed.emit(17)
 	if lab.attack_menu.visible or not lab.pending.is_empty() or lab.selected!="e-rook" or lab.state.combatActionsCompleted!=1:
 		fail("Cancel attack without consuming turn")

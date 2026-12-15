@@ -16,11 +16,11 @@ The migrated game SHALL remain playable from its existing GitHub Pages URL using
 - **THEN** it publishes a separate preview under the Pages subpath and preserves the last validated main deployment. The owner requested Godot-only development distribution at the existing Pages URL; this is not final release certification.
 
 ### Requirement: Zoomable tabletop presentation
-The 3D table SHALL provide space outside the unchanged logical 8×8 board for independently authored props, with bounded orthographic zoom, mouse wheel and touch-accessible controls.
+The 3D table SHALL provide space outside the unchanged logical 8×8 board for independently authored props, with bounded orthographic zoom, mouse wheel and two-finger pinch gestures, without on-screen zoom buttons.
 
 #### Scenario: Camera zoom
 - **WHEN** the player changes zoom or resizes the viewport
-- **THEN** the camera retains its bounded pan position, picking uses the current projection, and game state is unaffected; the player can restore the centered board framing or open the centered wider table view.
+- **THEN** the camera retains its bounded pan position, picking uses the current projection, and game state is unaffected; the initial centered framing is restored when starting an encounter.
 
 #### Scenario: Touch and mouse navigation
 - **WHEN** a player drags the tabletop with a finger or mouse or pinches with two fingers
@@ -120,4 +120,4 @@ During deployment the 3D table SHALL show actual reusable figures in stable rese
 The standard 3D entrypoint SHALL open the real continuous campaign at Destruction. The visible mission selector offers Destruction, Escort, Capture and Survival, and direct selection starts a new band at that mission. A player victory continues to the next campaign mission with the inherited band. No game-mode selector is shown. Synthetic combat remains an explicit QA fixture, not a visible gameplay option.
 
 #### Scenario: Minimal tabletop interface
-- **THEN** the interface omits the title, persistent piece-selection instructions, withdrawal button and numeric zoom indicator. Withdrawal remains possible through the physical reserve strip, and zoom controls and gestures remain available. Retain the budget/round status and contextual error feedback.
+- **THEN** the interface omits the title, persistent piece-selection instructions, withdrawal button, all zoom buttons and numeric zoom indicator. Withdrawal remains possible through the physical reserve strip, and zoom remains available exclusively through mouse wheel and touch pinch gestures. Retain the budget/round status and contextual error feedback.
