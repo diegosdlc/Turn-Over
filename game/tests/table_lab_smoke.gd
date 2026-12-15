@@ -36,7 +36,46 @@ func _run() -> void:
 		fail("New game camera transition")
 		return
 	var path: String = menu.save_path
+	# Change the deployment before returning; verify the exact state survives.
+	var placed := false
+	for id in menu_board.reserve_positions:
+		if not menu_board.deployment_info[id].editable:
+			continue
+		var unit = menu.state.unit_by_id(id)
+		for y in 8:
+			for x in 8:
+				if Deploy.place(menu.state,unit,x,y):
+					placed = true
+					break
+			if placed:
+				break
+		if placed:
+			break
+	if not placed:
+		fail("Return menu deployment fixture")
+		return
+	menu.refresh()
+	await create_timer(0.5).timeout
 	var expected: Dictionary = menu.state.snapshot()
+	var committed: Array = menu.state.deploymentCommittedIds.duplicate()
+	menu_board.set_zoom_factor(0.3)
+	menu_board.tap_cell(menu_board.project_return_coin())
+	await create_timer(1.2).timeout
+	if not menu_board.start_menu or menu_board.book_transition or menu.state != null or not menu_board.book.menu_loadable or menu_board.book.return_available:
+		fail("Return coin on closed cover")
+		return
+	menu_board.tap_cell(menu_board.project_menu("load"))
+	await create_timer(1.2).timeout
+	if menu.state == null or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.book.return_available:
+		fail("Resume exact deployment after returning")
+		return
+	menu_board.toggle_book()
+	await create_timer(0.65).timeout
+	menu_board.tap_cell(menu_board.project_return_coin())
+	await create_timer(1.2).timeout
+	if not menu_board.start_menu or menu_board.book_transition or menu_board.book_focused or menu_board.book.opened or menu.state != null:
+		fail("Return coin on open notebook")
+		return
 	menu.queue_free()
 	await process_frame
 	var resumed = Lab.instantiate()

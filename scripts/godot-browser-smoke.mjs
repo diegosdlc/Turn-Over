@@ -34,6 +34,24 @@ try {
   assert.equal(campaign.coin.confirmable,false);
   await mkdir('testing-artifacts',{recursive:true});
   await page.screenshot({path:'testing-artifacts/godot-campaign-start.png'});
+  // Zoom out through the real canvas, then select the physical return coin.
+  const campaignCanvas = await page.locator('canvas').boundingBox();
+  await page.mouse.move(campaignCanvas.x+campaignCanvas.width/2,campaignCanvas.y+campaignCanvas.height/2);
+  for (let i=0;i<4;i++) {
+    await page.mouse.wheel(0,120);
+    await page.waitForTimeout(100);
+  }
+  await page.waitForFunction(()=>window.turnOverTableLab?.zoom<=0.301);
+  const overview = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(overview.return_coin,overview);
+  await page.waitForFunction(()=>window.turnOverTableLab?.start_menu===true && window.turnOverTableLab.load_enabled===true,null,{timeout:10000});
+  const returned = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(returned.menu_points.load,returned);
+  await page.waitForFunction(()=>window.turnOverTableLab?.level_id==='tutorial-01' && window.turnOverTableLab.phase==='deployment',null,{timeout:10000});
+  const resumedCampaign = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(resumedCampaign.deployment_round,campaign.deployment_round);
+  assert.equal(resumedCampaign.deployment_turn,campaign.deployment_turn);
+  assert.deepEqual(Object.keys(resumedCampaign.reserves).sort(),Object.keys(campaign.reserves).sort());
   const fixture = new URL(gameUrl);
   fixture.searchParams.set('qa','synthetic');
   await page.goto(fixture.toString());

@@ -10,6 +10,7 @@ signal zoom_changed(factor: float)
 signal camera_changed
 signal book_focus_changed(active: bool)
 signal start_menu_pressed(action: String)
+signal return_menu_pressed
 
 const MIN_ZOOM := 0.30
 const MAX_ZOOM := 1.25
@@ -591,6 +592,9 @@ func tap_cell(local: Vector2) -> void:
 			elif not action.is_empty():
 				start_menu_pressed.emit(action)
 			return
+		if not start_menu and book.return_hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv)):
+			return_menu_pressed.emit()
+			return
 		var point = book.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 		if book_focused:
 			if point == null:
@@ -770,3 +774,34 @@ func leave_start_menu(deployment: bool) -> void:
 
 func project_menu(id: String) -> Vector2:
 	return camera.unproject_position(book.menu_point(id))/Vector2(view.size)*size
+
+
+func project_return_coin() -> Vector2:
+	return camera.unproject_position(book.return_point())/Vector2(view.size)*size
+
+func return_to_start_menu(loadable: bool) -> void:
+	if start_menu or book_transition:
+		return
+	clear_piece_drag()
+	start_menu = true
+	book_transition = true
+	book.set_return_available(false)
+	var was_open := book_focused
+	if was_open:
+		book_focused = false
+		book.set_open(false)
+		book_focus_changed.emit(false)
+	else:
+		book.set_start_menu(true,loadable)
+	await get_tree().process_frame
+	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var center: Vector3 = book.to_global(Vector3(1.65,0,0))
+	book_camera_tween.tween_property(camera,"position",center+Vector3.UP*15.0,0.95)
+	book_camera_tween.tween_property(camera,"rotation_degrees",Vector3(-90,0,0),0.95)
+	book_camera_tween.tween_property(camera,"size",cover_size(),0.95)
+	if was_open:
+		book_camera_tween.tween_callback(func(): book.set_start_menu(true,loadable)).set_delay(0.48)
+	await book_camera_tween.finished
+	book_transition = false
+	fit_camera()
+	camera_changed.emit()

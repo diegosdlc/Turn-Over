@@ -272,3 +272,4 @@
 "book.start.options","Post-it de opciones en la portada de inicio.","OPCIONES","OPTIONS","Inicio 3D"
 "book.start.mission","Post-it bloqueado en la portada de inicio.","MISIÓN","MISSION","Inicio 3D"
 "book.start.save_error","Aviso de error de autoguardado.","No se pudo guardar la partida","Could not save game","Inicio 3D"
+"book.return.coin","Moneda de retorno al menú principal del libro 3D.","Menú\nprincipal","Main\nmenu","Libro 3D"
