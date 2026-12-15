@@ -51,8 +51,9 @@ jobs:
             local branch="$1" sha="$2" dest="$3" run="$4" build attempt version
             if [[ -z "$run" ]]; then
               run=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/godot-migration.yml/runs" \
-                -f branch="$branch" -f head_sha="$sha" -f status=success -F per_page=50 \
-                --jq '[.workflow_runs[] | select(.head_repository.full_name == .repository.full_name and .event != "pull_request")] | first | .id // empty') || return 1
+                -f branch="$branch" -f head_sha="$sha" -f event=push -f status=success -F per_page=50 \
+                | jq -r --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" --arg branch "$branch" \
+                  '[.workflow_runs[] | select(.head_repository.full_name == $repo and .head_sha == $sha and .head_branch == $branch and .event == "push" and .conclusion == "success")] | first | .id // empty') || return 1
             fi
             [[ "$run" =~ ^[0-9]+$ ]] || return 1
             build="$dest/builds/$run"
@@ -109,7 +110,18 @@ jobs:
             pr_info=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}")
             branch=$(jq -r '.head.ref' <<< "$pr_info")
             sha=$(jq -r '.head.sha' <<< "$pr_info")
-            if ! publish_build "$branch" "$sha" "$dest" ""; then
+            preview_run=""
+            # The workflow_run event already identifies the exact successful push
+            # artifact. Do not lose it by relying on a filtered run-list lookup.
+            if [[ "$EVENT_NAME" == "workflow_run" && "$RUN_BRANCH" == "$branch" && "$RUN_SHA" == "$sha" && "$RUN_CONCLUSION" == "success" ]]; then
+              preview_run="$RUN_ID"
+            fi
+            if ! publish_build "$branch" "$sha" "$dest" "$preview_run"; then
+              if [[ -n "$preview_run" ]]; then
+                echo "::error::Successful CI run $preview_run did not produce a valid preview for PR $pr ($sha). Previous site preserved."
+                exit 1
+              fi
+              echo "::notice::PR $pr ($sha) has no verified artifact yet."
               printf '%s\n' '<!doctype html><html lang="es"><meta charset="utf-8"><title>Turn Over</title><h1>Preview Godot pendiente</h1><p>El commit actual no tiene una compilación validada. Consulta GitHub Actions.</p></html>' > "$dest/index.html"
             fi
           done
@@ -195,3 +207,35 @@ jobs:
           cp "_site/builds/$version/SHA256SUMS" "$dir/SHA256SUMS"
           (cd "$dir" && sha256sum --strict -c SHA256SUMS)
           echo "Published and verified: ${base}builds/$version/index.html" >> "$GITHUB_STEP_SUMMARY"
+
+          # A successful Pages deployment is not proof that a PR was published.
+          # Verify every assembled preview's public commit identity and assets.
+          shopt -s nullglob
+          for info in _site/preview/pr-*/build-info.json; do
+            preview_dir="$(dirname "$info")"
+            relative="${preview_dir#_site/}/"
+            expected_preview="$(cat "$info")"
+            preview_version="$(jq -r '.run_id+"-"+.attempt' "$info")"
+            preview_ready=false
+            for i in {1..18}; do
+              if curl -fsS -H 'Cache-Control: no-cache' "${base}${relative}build-info.json?t=$stamp-$i" -o "$remote" &&
+                jq -e --argjson expected "$expected_preview" '. == $expected' "$remote" >/dev/null &&
+                curl -fsS -H 'Cache-Control: no-cache' "${base}${relative}?t=$stamp-$i" | grep -Fq "builds/$preview_version/index.html"; then
+                preview_ready=true
+                break
+              fi
+              sleep 5
+            done
+            if [[ "$preview_ready" != true ]]; then
+              echo "::error::Public preview $relative does not match expected SHA $(jq -r .sha "$info")."
+              exit 1
+            fi
+            preview_verify_dir="$(mktemp -d)"
+            for file in index.html index.js index.wasm index.pck; do
+              curl --retry 3 -fsS -H 'Cache-Control: no-cache' "${base}${relative}builds/$preview_version/$file?t=$stamp" -o "$preview_verify_dir/$file"
+            done
+            cp "$preview_dir/builds/$preview_version/SHA256SUMS" "$preview_verify_dir/SHA256SUMS"
+            (cd "$preview_verify_dir" && sha256sum --strict -c SHA256SUMS)
+            rm -rf "$preview_verify_dir"
+            echo "Published and verified preview: ${base}${relative} ($(jq -r .sha "$info"))" >> "$GITHUB_STEP_SUMMARY"
+          done
