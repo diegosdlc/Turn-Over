@@ -540,7 +540,7 @@ func coin_at(local: Vector2) -> bool:
 
 func reading_size() -> float:
 	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
-	return maxf(4.65,7.0/maxf(0.1,aspect))
+	return maxf(5.5,8.0/maxf(0.1,aspect))
 
 func toggle_book() -> void:
 	if not initialized or book_transition:
@@ -578,8 +578,10 @@ func tap_cell(local: Vector2) -> void:
 		var uv := local/size*Vector2(view.size)
 		var point = book.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 		if book_focused:
-			if point != null and book.activate(point):
+			if point == null:
 				toggle_book()
+			else:
+				book.activate(point)
 			return
 		if point != null:
 			toggle_book()
