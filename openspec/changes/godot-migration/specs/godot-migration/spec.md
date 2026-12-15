@@ -16,11 +16,11 @@ The migrated game SHALL remain playable from its existing GitHub Pages URL using
 - **THEN** it publishes a separate preview under the Pages subpath and preserves the last validated main deployment. The owner requested Godot-only development distribution at the existing Pages URL; this is not final release certification.
 
 ### Requirement: Zoomable tabletop presentation
-The 3D table SHALL provide space outside the unchanged logical 8×8 board for independently authored props, with bounded orthographic zoom, mouse wheel and touch-accessible controls.
+The 3D table SHALL provide space outside the unchanged logical 8×8 board for independently authored props, with bounded orthographic zoom, mouse wheel and two-finger pinch gestures, without on-screen zoom buttons.
 
 #### Scenario: Camera zoom
 - **WHEN** the player changes zoom or resizes the viewport
-- **THEN** the camera retains its bounded pan position, picking uses the current projection, and game state is unaffected; the player can restore the centered board framing or open the centered wider table view.
+- **THEN** the camera retains its bounded pan position, picking uses the current projection, and game state is unaffected; the initial centered framing is restored when starting an encounter.
 
 #### Scenario: Touch and mouse navigation
 - **WHEN** a player drags the tabletop with a finger or mouse or pinches with two fingers
@@ -94,3 +94,30 @@ The 3D table SHALL display a non-interactive two-sided coin next to the board. T
 #### Scenario: Future AI thinking feedback
 - **WHEN** the future AI controller explicitly signals that an enemy combat search is running
 - **THEN** the coin spins on its rim until the search ends, is cancelled or the turn changes, and settles to the authoritative face. Manual enemy turns do not spin. This effect SHALL use lightweight Godot geometry and animation compatible with single-thread Web export.
+
+### Requirement: Physical tabletop deployment
+During deployment the 3D table SHALL show actual reusable figures in stable reserve slots outside the logical board, using each unit's faction palette and cost. Unaffordable pieces and pieces belonging to another team or wave are muted and cannot be deployed.
+
+#### Scenario: Select or drag a reserve
+- **WHEN** a player taps an eligible reserve and a legal cell, or drags it onto a legal cell
+- **THEN** the authoritative deployment rules place it and the same figure animates onto the board; invalid destinations leave state unchanged.
+
+#### Scenario: Withdraw or reposition
+- **WHEN** an uncommitted eligible piece is moved to another legal cell or returned to its own reserve strip
+- **THEN** the authoritative rules update its position or refund its cost, the figure returns to its stable slot, and committed pieces cannot be moved. Pinching or panning the table shall not deploy a piece.
+
+#### Scenario: Deployment ends
+- **WHEN** the last wave is confirmed
+- **THEN** unselected reserves disappear from presentation and normal combat picking resumes; the same renderer handles future automated deployment using state updates.
+
+#### Scenario: Confirm a deployment wave using the coin
+- **WHEN** the current side completes a valid deployment wave and taps the physical turn coin using mouse or touch
+- **THEN** the existing deployment controller confirms that wave (or starts combat on the final player wave), the coin flips when the active side changes, and its brass rim highlights when confirmation is possible. There is no separate confirm-wave button.
+- **WHEN** the wave is not valid, the coin is flipping, or combat is active
+- **THEN** tapping the coin cannot advance or skip a turn; an invalid deployment tap gives feedback.
+
+### Requirement: Campaign-only navigation
+The standard 3D entrypoint SHALL open the real continuous campaign at Destruction. The visible mission selector offers Destruction, Escort, Capture and Survival, and direct selection starts a new band at that mission. A player victory continues to the next campaign mission with the inherited band. No game-mode selector is shown. Synthetic combat remains an explicit QA fixture, not a visible gameplay option.
+
+#### Scenario: Minimal tabletop interface
+- **THEN** the interface omits the title, persistent piece-selection instructions, withdrawal button, all zoom buttons and numeric zoom indicator. Withdrawal remains possible through the physical reserve strip, and zoom remains available exclusively through mouse wheel and touch pinch gestures. Retain the budget/round status and contextual error feedback.

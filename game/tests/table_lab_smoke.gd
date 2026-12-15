@@ -1,5 +1,6 @@
 extends SceneTree
 const Lab = preload("res://scenes/table_lab.tscn")
+const Deploy = preload("res://core/deployment.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -7,6 +8,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var lab = Lab.instantiate()
 	root.add_child(lab)
+	lab.reset_synthetic()
 	await process_frame
 	await process_frame
 	var board = lab.board_3d
@@ -49,14 +51,14 @@ func _run() -> void:
 		fail("Zoom projection and picking")
 		return
 	board.set_zoom_factor(0.01)
-	if not is_equal_approx(board.zoom_factor,0.3) or not lab.zoom_out.disabled:
+	if not is_equal_approx(board.zoom_factor,0.3):
 		fail("Minimum zoom clamp")
 		return
 	board.set_zoom_factor(10.0)
-	if not is_equal_approx(board.zoom_factor,1.25) or not lab.zoom_in.disabled:
+	if not is_equal_approx(board.zoom_factor,1.25):
 		fail("Maximum zoom clamp")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	if not is_equal_approx(board.camera.size,normal_size):
 		fail("Board zoom reset")
 		return
@@ -73,7 +75,7 @@ func _run() -> void:
 	if not board.pan_offset.is_equal_approx(Vector2(13.8,11.5)):
 		fail("Pan bounds")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	if not board.pan_offset.is_zero_approx() or not board.camera.position.is_equal_approx(initial_camera):
 		fail("Center camera reset")
 		return
@@ -99,7 +101,7 @@ func _run() -> void:
 	if lab.selected != null or lab.state.combatActionsCompleted != 0 or not board.touches.is_empty():
 		fail("Pinch generated a game action")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	# Existing synthetic player knight at (6,6), legal destination (7,4).
 	var source = 54
 	var destination = 39
@@ -154,7 +156,7 @@ func _run() -> void:
 	if lab.capture_button.global_position.is_equal_approx(before):
 		fail("Attack menu follows the target when the camera moves")
 		return
-	lab.zoom_reset.pressed.emit()
+	board.reset_view(1.0)
 	board.cell_pressed.emit(17)
 	if lab.attack_menu.visible or not lab.pending.is_empty() or lab.selected!="e-rook" or lab.state.combatActionsCompleted!=1:
 		fail("Cancel attack without consuming turn")
@@ -164,7 +166,7 @@ func _run() -> void:
 	if lab.attack_menu.visible or not lab.pending.is_empty() or not lab.state.unit_by_id("p-rook").captured or lab.state.combatActionsCompleted!=2:
 		fail("Contextual capture")
 		return
-	lab.reset_lab()
+	lab.reset_synthetic()
 	if coin.team != "player" or coin.motion != "rest" or coin.thinking:
 		fail("Coin resets with encounter")
 		return
@@ -177,7 +179,147 @@ func _run() -> void:
 		fail("Contextual destroy")
 		return
 	await create_timer(0.30).timeout
-	print("PASS: 3D navigation, ordinary move, contextual attack, cancel, capture and destroy")
+	if not lab.content_ok:
+		fail("CSV content for physical deployment")
+		return
+	lab.start_new()
+	await process_frame
+	await process_frame
+	if lab.state.phase != "deployment" or board.reserve_positions.is_empty() or board.zoom_factor != 0.70:
+		fail("Physical reserves and initial deployment framing")
+		return
+	var coin_point: Vector2 = board.project_coin()
+	if not Rect2(Vector2.ZERO,board.size).has_point(coin_point) or not board.coin_at(coin_point):
+		fail("Turn coin is visible and pickable during deployment")
+		return
+	if coin.confirmable:
+		fail("Incomplete opening enemy wave cannot confirm")
+		return
+	board.tap_cell(coin_point)
+	if lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != 1:
+		fail("Premature coin tap bypassed deployment rules")
+		return
+	var available_id := ""
+	for id in board.reserve_positions:
+		if board.deployment_info[id].editable:
+			available_id = str(id)
+			break
+	if available_id.is_empty():
+		fail("Editable enemy wave reserve")
+		return
+	var u = lab.state.unit_by_id(available_id)
+	var origin: Vector3 = board.reserve_positions[available_id]
+	var point: Vector2 = board.project_reserve(available_id)
+	if board.deployment_piece_at(point) != available_id or not Rect2(Vector2.ZERO,board.size).has_point(point):
+		fail("Reserve is visible and pickable")
+		return
+	board.tap_cell(point)
+	if lab.selected != available_id or lab.state.selectedId != available_id or not u.inReserve:
+		fail("Reserve tap selects without spending")
+		return
+	var cell := -1
+	for y in 8:
+		for x in 8:
+			if Deploy.can_place(lab.state,u,x,y):
+				cell = y*8+x
+				break
+		if cell >= 0:
+			break
+	if cell < 0:
+		fail("Legal reserve placement")
+		return
+	board.cell_pressed.emit(cell)
+	if u.inReserve or board.reserve_positions.has(available_id) or lab.selected != null:
+		fail("Tap deployment uses authoritative state")
+		return
+	await create_timer(0.50).timeout
+	if board.piece_nodes[available_id].position.distance_to(board.cell_position(u.x,u.y))>0.01:
+		fail("Reserve to board animation settles")
+		return
+	# Return with a real touch drag, then deploy again through the same gesture path.
+	var from: Vector2 = board.project_cell(cell,0.40)
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.pressed = true
+	board.handle_touch(touch,from)
+	var motion := InputEventScreenDrag.new()
+	motion.index = 0
+	var return_point: Vector2 = board.camera.unproject_position(origin)/Vector2(board.view.size)*board.size
+	board.handle_touch(motion,return_point)
+	touch.pressed = false
+	board.handle_touch(touch,return_point)
+	if not u.inReserve or not board.reserve_positions.has(available_id):
+		fail("Drag back to reserve restores state")
+		return
+	await create_timer(0.50).timeout
+	if board.piece_nodes[available_id].position.distance_to(origin)>0.01:
+		fail("Stable reserve slot after withdrawal")
+		return
+	var dest: Vector2 = board.project_cell(cell)
+	touch.pressed = true
+	board.handle_touch(touch,point)
+	board.handle_touch(motion,dest)
+	touch.pressed = false
+	board.handle_touch(touch,dest)
+	if u.inReserve or board.reserve_positions.has(available_id):
+		fail("Touch drag from reserve to board")
+		return
+	await create_timer(0.50).timeout
+	# Other team's reserve cannot be selected or placed in this wave.
+	for id in board.reserve_positions:
+		if lab.state.unit_by_id(id).team != lab.state.deploymentTurn:
+			board.reserve_pressed.emit(id)
+			if lab.selected == id:
+				fail("Wrong team reserve selected")
+				return
+			break
+	# Finish all required pieces in the current enemy wave, then confirm by touch.
+	for id in lab.enemy_wave_ids():
+		var remaining = lab.state.unit_by_id(id)
+		if not remaining.inReserve:
+			continue
+		var placed := false
+		for y in 8:
+			for x in 8:
+				if Deploy.place(lab.state,remaining,x,y):
+					placed = true
+					break
+			if placed:
+				break
+		if not placed:
+			fail("Cannot complete opening enemy wave fixture")
+			return
+	lab.refresh()
+	await create_timer(0.50).timeout
+	if not coin.confirmable:
+		fail("Complete enemy wave does not enable coin")
+		return
+	coin_point = board.project_coin()
+	touch.pressed = true
+	board.handle_touch(touch,coin_point)
+	touch.pressed = false
+	board.handle_touch(touch,coin_point)
+	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 1 or coin.team != "player" or coin.motion != "flip":
+		fail("Coin touch confirms enemy wave and flips")
+		return
+	# A second tap during the flip cannot immediately skip the next wave.
+	board.tap_cell(board.project_coin())
+	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 1:
+		fail("Coin accepted second confirmation during flip")
+		return
+	await create_timer(0.62).timeout
+	board.tap_cell(board.project_coin())
+	if lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != 2 or coin.team != "enemy":
+		fail("Coin tap confirms player wave")
+		return
+	lab.reset_synthetic()
+	await process_frame
+	var combat_turn: String = lab.state.currentTurn
+	board.tap_cell(board.project_coin())
+	if lab.state.currentTurn != combat_turn or lab.state.combatActionsCompleted != 0 or coin.confirmable:
+		fail("Coin must not skip combat turn")
+		return
+	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
 
 func fail(message: String) -> void:

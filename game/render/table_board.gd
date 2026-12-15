@@ -1,6 +1,10 @@
 extends SubViewportContainer
 ## Presentation only: one logical cell = one world-space square; no gameplay rules here.
 signal cell_pressed(index: int)
+signal reserve_pressed(id: String)
+signal deployment_drop(id: String,index: int,reserve_team: String)
+signal reserve_zone_pressed(team: String)
+signal coin_pressed
 signal empty_table_pressed
 signal zoom_changed(factor: float)
 signal camera_changed
@@ -57,6 +61,13 @@ var initialized = false
 var last_state = null
 var last_selected = null
 var last_available: Dictionary = {}
+var deployment_info: Dictionary = {}
+var reserve_positions: Dictionary = {}
+var drag_piece_id: String = ""
+var drag_piece_origin := Vector3.ZERO
+const RESERVE_SURFACE := -0.275
+const RESERVE_START := 5.2
+const RESERVE_COLUMNS := 8
 
 func _ready() -> void:
 	stretch = true
@@ -91,7 +102,7 @@ func _ready() -> void:
 	initialized = true
 	fit_camera()
 	if last_state != null:
-		sync(last_state,last_selected,last_available)
+		sync(last_state,last_selected,last_available,deployment_info)
 
 func fit_camera() -> void:
 	if camera == null or view == null or view.size.y <= 0:
@@ -196,12 +207,15 @@ func cell_position(x: int,y: int) -> Vector3:
 func base_color(x: int,y: int) -> Color:
 	return tile_base_colors[y*8+x]
 
-func make_piece(u: Dictionary) -> Node3D:
+func make_piece(u: Dictionary, dimmed: bool = false) -> Node3D:
 	var root: Node3D = PIECE_SCENES[u.pieceType].instantiate()
 	pieces.add_child(root)
 	var rim: Color = TEAM.get(u.team,Color("#4f4a40"))
 	var color: Color = FACTION.get(u.get("faction", "green" if u.team=="player" else "red"),rim.lightened(0.25))
 	var palette = {"rim":rim,"body":color,"pale":color.lightened(0.19),"dark":color.darkened(0.18)}
+	if dimmed:
+		for role in palette:
+			palette[role] = palette[role].lerp(Color("#514d45"),0.62)
 	apply_piece_palette(root,palette)
 	root.get_node("EvolutionRing").visible = u.get("evolutionStage") == "evolved"
 	root.get_node("MissionRing").visible = u.get("missionKing",false)
@@ -239,13 +253,20 @@ func set_ai_thinking(value: bool) -> void:
 	var can_spin: bool = last_state != null and last_state.phase == "play" and not last_state.finished and last_state.currentTurn == "enemy"
 	turn_coin.set_thinking(value and can_spin)
 
-func sync(s,selected: Variant,available: Dictionary) -> void:
+func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> void:
 	var reset: bool = s != last_state
 	last_state = s
 	last_selected = selected
 	last_available = available.duplicate()
+	deployment_info = info.duplicate(true)
 	if not initialized:
 		return
+	if reset:
+		clear_piece_drag()
+		for id in piece_nodes.keys():
+			remove_piece(id)
+		reserve_positions.clear()
+		reset_view(0.70 if s.phase == "deployment" else 1.0)
 	turn_coin.set_colors(coin_color(s,"player"),coin_color(s,"enemy"))
 	var side: String = s.deploymentTurn if s.phase == "deployment" else s.currentTurn
 	turn_coin.set_turn(side,not s.finished,reset)
@@ -290,32 +311,78 @@ func sync(s,selected: Variant,available: Dictionary) -> void:
 			stack[coord] = n+1
 			var p = cell_position(coord.x,coord.y)+Vector3(-0.30,0.055+0.065*n,0.30)
 			cylinder(tokens,0.14,0.14,0.06,p,TEAM[entry[3]].lightened(0.38),8)
+	var previous_reserves := reserve_positions.duplicate()
+	reserve_positions.clear()
+	var slots := {}
+	var counts := {"player":0,"enemy":0}
+	if s.phase == "deployment":
+		# Stable slots for the full band, including pieces already on the grid.
+		for u in s.units:
+			if u.get("missionKing",false):
+				continue
+			var slot: int = counts[u.team]
+			counts[u.team] = slot+1
+			var direction: float = 1.0 if u.team == "player" else -1.0
+			slots[u.id] = Vector3(float(slot%RESERVE_COLUMNS)-3.5,RESERVE_SURFACE,direction*(RESERVE_START+floori(float(slot)/RESERVE_COLUMNS)*1.05))
 	var present = {}
 	pick_cells.clear()
 	for u in s.units:
-		if not s.active(u) or u.x == null or u.y == null:
+		var in_reserve: bool = s.phase == "deployment" and u.get("inReserve",false) and slots.has(u.id) and not u.get("captured",false) and not u.get("destroyed",false)
+		if not in_reserve and (not s.active(u) or u.x == null or u.y == null):
 			continue
 		present[u.id] = true
-		var dest = cell_position(u.x,u.y)
-		var signature = str([u.pieceType,u.team,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false)])
+		var dest: Vector3
+		if in_reserve:
+			dest = slots[u.id]
+			reserve_positions[u.id] = dest
+		else:
+			dest = cell_position(u.x,u.y)
+		var entry: Dictionary = deployment_info.get(u.id,{})
+		var dimmed: bool = in_reserve and not entry.get("editable",false)
+		var signature = str([u.pieceType,u.team,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false),dimmed])
 		var node: Node3D = piece_nodes.get(u.id)
 		if node == null or signatures.get(u.id) != signature:
 			var start = dest
 			if node != null:
 				start = node.position
 				remove_piece(u.id)
-			node = make_piece(u)
+			node = make_piece(u,dimmed)
 			node.position = start
 			piece_nodes[u.id] = node
 			signatures[u.id] = signature
 		node.rotation.y = PI if u.get("facing","north") == "south" else 0.0
+		node.scale = Vector3.ONE*(1.12 if in_reserve and u.id == selected else 1.0)
+		var cost_label: Label3D = node.get_node_or_null("ReserveCost")
+		if in_reserve:
+			if cost_label == null:
+				cost_label = Label3D.new()
+				cost_label.name = "ReserveCost"
+				cost_label.position = Vector3(0,1.08,0)
+				cost_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				cost_label.font_size = 30
+				cost_label.outline_size = 8
+				cost_label.pixel_size = 0.006
+				node.add_child(cost_label)
+			cost_label.text = "%.2f pts" % float(entry.get("cost",0.0))
+			cost_label.modulate = Color("#f0d26c") if u.id == selected else (Color("#b9b1a2") if dimmed else Color.WHITE)
+			cost_label.show()
+		elif cost_label != null:
+			cost_label.hide()
 		if node.position.distance_to(dest)>0.001:
 			if tweens.has(u.id) and tweens[u.id].is_valid():
 				tweens[u.id].kill()
 			var tween = create_tween()
-			tween.tween_property(node,"position",dest,0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			if in_reserve != previous_reserves.has(u.id) and s.phase == "deployment":
+				# Lift above the board edge, travel, then settle on the new surface.
+				var lift: float = maxf(node.position.y,dest.y)+0.55
+				tween.tween_property(node,"position",Vector3(node.position.x,lift,node.position.z),0.10).set_trans(Tween.TRANS_SINE)
+				tween.tween_property(node,"position",Vector3(dest.x,lift,dest.z),0.20).set_trans(Tween.TRANS_SINE)
+				tween.tween_property(node,"position",dest,0.10).set_trans(Tween.TRANS_SINE)
+			else:
+				tween.tween_property(node,"position",dest,0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 			tweens[u.id] = tween
-		pick_cells[Vector2i(u.x,u.y)] = dest
+		if not in_reserve:
+			pick_cells[Vector2i(u.x,u.y)] = dest
 	for id in piece_nodes.keys():
 		if not present.has(id):
 			remove_piece(id)
@@ -369,14 +436,107 @@ func project_cell(index: int,height: float=0.0) -> Vector2:
 	var p = cell_position(index%8,floori(float(index)/8.0))+Vector3.UP*height
 	return camera.unproject_position(p)/Vector2(view.size)*size
 
+func deployment_piece_at(local: Vector2) -> String:
+	if last_state == null or last_state.phase != "deployment" or not initialized or size.x<=0 or size.y<=0:
+		return ""
+	var uv: Vector2 = local/size*Vector2(view.size)
+	var origin: Vector3 = camera.project_ray_origin(uv)
+	var direction: Vector3 = camera.project_ray_normal(uv)
+	var nearest := INF
+	var result := ""
+	for id in piece_nodes:
+		var node: Node3D = piece_nodes[id]
+		var p := node.position
+		var hit = AABB(p+Vector3(-0.31,0,-0.31),Vector3(0.62,1.08,0.62)).intersects_ray(origin,direction)
+		if hit != null:
+			var distance := origin.distance_squared_to(hit)
+			if distance < nearest:
+				nearest = distance
+				result = str(id)
+	return result
+
+func reserve_zone_at(local: Vector2) -> String:
+	if last_state == null or last_state.phase != "deployment" or size.x<=0 or size.y<=0:
+		return ""
+	var uv: Vector2 = local/size*Vector2(view.size)
+	var p = Plane(Vector3.UP,RESERVE_SURFACE).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+	if p == null or absf(p.x)>4.3 or absf(p.z)<4.65 or absf(p.z)>11.5:
+		return ""
+	return "player" if p.z>0 else "enemy"
+
+func project_reserve(id: String) -> Vector2:
+	var p: Vector3 = reserve_positions[id]
+	return camera.unproject_position(p+Vector3.UP*0.40)/Vector2(view.size)*size
+
+func begin_piece_drag(local: Vector2) -> void:
+	clear_piece_drag()
+	if is_animating() or coin_at(local):
+		return
+	var id := deployment_piece_at(local)
+	if id.is_empty() or not deployment_info.get(id,{}).get("editable",false):
+		return
+	drag_piece_id = id
+	drag_piece_origin = piece_nodes[id].position
+
+func preview_piece_drag(local: Vector2) -> void:
+	if drag_piece_id.is_empty() or not piece_nodes.has(drag_piece_id):
+		return
+	var p = ground_at(local)
+	if p != null:
+		var node: Node3D = piece_nodes[drag_piece_id]
+		node.position = Vector3(p.x,SURFACE+0.65,p.z)
+
+func clear_piece_drag() -> void:
+	if not drag_piece_id.is_empty() and piece_nodes.has(drag_piece_id):
+		var node: Node3D = piece_nodes[drag_piece_id]
+		node.position = drag_piece_origin
+	drag_piece_id = ""
+
+func finish_piece_drag(local: Vector2) -> void:
+	var id := drag_piece_id
+	clear_piece_drag()
+	if id.is_empty() or not Rect2(Vector2.ZERO,size).has_point(local):
+		return
+	var index := pick(local)
+	deployment_drop.emit(id,index,reserve_zone_at(local) if index < 0 else "")
+
+func set_coin_confirmable(value: bool) -> void:
+	if is_instance_valid(turn_coin):
+		turn_coin.set_confirmable(value)
+
+func project_coin() -> Vector2:
+	return camera.unproject_position(turn_coin.disc.global_position)/Vector2(view.size)*size
+
+func coin_at(local: Vector2) -> bool:
+	if not initialized or not is_instance_valid(turn_coin) or not turn_coin.visible or size.x<=0 or size.y<=0:
+		return false
+	# Ray against the flat face with a small touch tolerance, in world units.
+	var uv: Vector2 = local/size*Vector2(view.size)
+	var center: Vector3 = turn_coin.disc.global_position
+	var hit = Plane(Vector3.UP,center.y).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+	return hit != null and Vector2(hit.x-center.x,hit.z-center.z).length() <= turn_coin.RADIUS+0.15
+
 func tap_cell(local: Vector2) -> void:
 	if not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
+		return
+	if coin_at(local):
+		# Never pass a combat turn manually, nor queue a confirmation during a flip.
+		if last_state != null and last_state.phase == "deployment" and turn_coin.motion == "rest":
+			coin_pressed.emit()
+		return
+	var id := deployment_piece_at(local)
+	if reserve_positions.has(id):
+		reserve_pressed.emit(id)
 		return
 	var index = pick(local)
 	if index >= 0:
 		cell_pressed.emit(index)
 	else:
-		empty_table_pressed.emit()
+		var team := reserve_zone_at(local)
+		if not team.is_empty():
+			reserve_zone_pressed.emit(team)
+		else:
+			empty_table_pressed.emit()
 
 # Read raw touch before Control's mouse emulation. Track gestures even when a
 # finger leaves the board; UI buttons outside the board retain mouse emulation.
@@ -404,8 +564,10 @@ func handle_touch(event: InputEvent,local: Vector2) -> bool:
 				touch_origin = local
 				touch_dragged = false
 				touch_multi = false
+				begin_piece_drag(local)
 			touches[event.index] = local
 			if touches.size() > 1:
+				clear_piece_drag()
 				touch_multi = true
 				touch_dragged = true
 			return true
@@ -413,8 +575,13 @@ func handle_touch(event: InputEvent,local: Vector2) -> bool:
 			return false
 		var should_tap: bool = touches.size()==1 and not touch_dragged and not touch_multi and not event.canceled
 		touches.erase(event.index)
-		if should_tap and local.distance_to(touch_origin) < DRAG_THRESHOLD:
-			tap_cell(local)
+		if touches.is_empty():
+			if not event.canceled and not touch_multi and touch_dragged and not drag_piece_id.is_empty():
+				finish_piece_drag(local)
+			else:
+				clear_piece_drag()
+				if should_tap and local.distance_to(touch_origin) < DRAG_THRESHOLD:
+					tap_cell(local)
 		return true
 	if event is InputEventScreenDrag and touches.has(event.index):
 		var previous: Vector2 = touches[event.index]
@@ -423,7 +590,10 @@ func handle_touch(event: InputEvent,local: Vector2) -> bool:
 				touch_dragged = true
 				previous = touch_origin
 			if touch_dragged:
-				pan_between(previous,local)
+				if not drag_piece_id.is_empty():
+					preview_piece_drag(local)
+				else:
+					pan_between(previous,local)
 			touches[event.index] = local
 		else:
 			var ids := touches.keys()
@@ -438,6 +608,7 @@ func handle_touch(event: InputEvent,local: Vector2) -> bool:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		touches.clear()
+		clear_piece_drag()
 		mouse_button = 0
 
 func on_gui_input(event: InputEvent) -> void:
@@ -456,9 +627,15 @@ func on_gui_input(event: InputEvent) -> void:
 					mouse_origin = event.position
 					mouse_previous = event.position
 					mouse_dragged = mouse_button != MOUSE_BUTTON_LEFT
+					if mouse_button == MOUSE_BUTTON_LEFT:
+						begin_piece_drag(event.position)
 			elif mouse_button == event.button_index:
-				if not mouse_dragged and event.position.distance_to(mouse_origin) < DRAG_THRESHOLD:
-					tap_cell(event.position)
+				if mouse_dragged and not drag_piece_id.is_empty():
+					finish_piece_drag(event.position)
+				else:
+					clear_piece_drag()
+					if not mouse_dragged and event.position.distance_to(mouse_origin) < DRAG_THRESHOLD:
+						tap_cell(event.position)
 				mouse_button = 0
 			accept_event()
 			return
@@ -467,6 +644,9 @@ func on_gui_input(event: InputEvent) -> void:
 			mouse_dragged = true
 			mouse_previous = mouse_origin
 		if mouse_dragged:
-			pan_between(mouse_previous,event.position)
+			if not drag_piece_id.is_empty():
+				preview_piece_drag(event.position)
+			else:
+				pan_between(mouse_previous,event.position)
 			mouse_previous = event.position
 		accept_event()

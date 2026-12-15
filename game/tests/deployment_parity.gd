@@ -76,17 +76,62 @@ func _run() -> void:
 	var lab = Lab.instantiate()
 	root.add_child(lab)
 	await process_frame
-	# The 3D entrypoint opens the free combat scenario. Switch to real presets.
-	lab.mode.select(0)
-	lab.start_new()
-	await process_frame
+	# Production opens the actual first campaign encounter, not a synthetic mode.
 	if lab.state == null or lab.state.phase != "deployment" or lab.board_3d == null or not lab.board_3d.initialized or lab.board_3d.tile_materials.size() != 64:
 		push_error("Manual campaign lab failed to initialize")
 		quit(1)
 		return
-	if lab.updating or lab.roster_menu.item_count <= 1 or not lab.status.text.contains("Oleada") or not lab.roster_menu.get_item_text(1).contains("pts"):
-		push_error("Manual deployment UI did not finish populating the roster and budget")
+	if lab.state.level.id != "tutorial-01":
+		push_error("Default campaign must start at the destruction mission")
 		quit(1)
 		return
-	print("PASS: %d real encounter/faction fixtures, %d deployment commands, manual lab initialized" % [fixtures.size(),count])
+	var board = lab.board_3d
+	if board.reserve_positions.is_empty() or not lab.status.text.contains("Oleada") or not lab.status.text.contains("pts"):
+		push_error("Manual deployment UI did not finish populating physical reserves and budget")
+		quit(1)
+		return
+	var editable_count := 0
+	for u in lab.state.units:
+		if not u.inReserve:
+			continue
+		if not board.reserve_positions.has(u.id) or not board.piece_nodes.has(u.id):
+			push_error("Missing physical reserve: "+u.id)
+			quit(1)
+			return
+		var label: Label3D = board.piece_nodes[u.id].get_node_or_null("ReserveCost")
+		if label == null or not label.visible or label.text != "%.2f pts" % Deploy.cost(lab.state,u):
+			push_error("Missing or incorrect reserve cost: "+u.id)
+			quit(1)
+			return
+		if board.deployment_info[u.id].editable:
+			editable_count += 1
+			if u.team != lab.state.deploymentTurn or not Deploy.affordable(lab.state,u):
+				push_error("Invalid editable reserve: "+u.id)
+				quit(1)
+				return
+	if editable_count == 0:
+		push_error("No eligible reserve pieces available in the opening wave")
+		quit(1)
+		return
+	# Direct mission selection starts a fresh band at that mission; victory carries it forward.
+	lab.mission.select(1)
+	lab.start_new()
+	if lab.state.level.id != "tutorial-02" or lab.state.phase != "deployment" or not lab.carried.is_empty():
+		push_error("Direct mission selection does not start the selected campaign encounter")
+		quit(1)
+		return
+	var expected_band: Array = preload("res://core/campaign.gd").next_band(lab.state.units,lab.state.level.id)
+	lab.state.finished = true
+	lab.state.turnResult = {"winner":"player","reason":"test"}
+	lab.refresh()
+	if not lab.next_button.visible:
+		push_error("Campaign continuation is not available after victory")
+		quit(1)
+		return
+	lab.next_level()
+	if lab.state.level.id != "tutorial-03" or not equal(lab.carried,expected_band) or lab.state.phase != "deployment":
+		push_error("Campaign continuation did not carry the band into the next mission")
+		quit(1)
+		return
+	print("PASS: %d real encounter/faction fixtures, %d deployment commands, campaign default and continuation" % [fixtures.size(),count])
 	quit(0)

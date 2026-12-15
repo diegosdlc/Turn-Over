@@ -10,6 +10,8 @@ const SETTLE_TIME := 0.38
 @onready var enemy_face: MeshInstance3D = $Disc/EnemyFace
 var team := ""
 var active := false
+var confirmable := false
+@onready var rim: MeshInstance3D = $Disc/Rim
 var thinking := false
 var motion := "rest"
 var animation: Tween
@@ -21,10 +23,19 @@ var settle_start := Quaternion.IDENTITY
 var settle_target := Quaternion.IDENTITY
 
 func _ready() -> void:
+	rim.material_override = rim.material_override.duplicate()
 	player_face.material_override = player_face.material_override.duplicate()
 	enemy_face.material_override = enemy_face.material_override.duplicate()
 	set_process(false)
 	visible = false
+
+func set_confirmable(value: bool) -> void:
+	confirmable = value
+	# Neutral brass highlight; faction face colors never change.
+	var m: StandardMaterial3D = rim.material_override
+	m.emission_enabled = value
+	m.emission = Color("#d6a652")
+	m.emission_energy_multiplier = 0.65
 
 func set_colors(player: Color, enemy: Color) -> void:
 	player_face.material_override.albedo_color = player

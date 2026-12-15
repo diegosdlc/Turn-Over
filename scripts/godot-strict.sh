@@ -6,8 +6,15 @@ shift
 mkdir -p testing-artifacts/godot-logs
 log="testing-artifacts/godot-logs/$label.log"
 set +e
-"$@" 2>&1 | tee "$log"
-codes=("${PIPESTATUS[@]}")
+# A runtime script error can leave SceneTree alive without ever calling quit().
+# Bound headless tests so CI cannot hang until its global job timeout.
+if [[ "$label" =~ ^(smoke|combat|deployment|table|selftest-timeout)$ ]]; then
+  timeout --kill-after=5s "${GODOT_TEST_TIMEOUT:-120s}" "$@" 2>&1 | tee "$log"
+  codes=("${PIPESTATUS[@]}")
+else
+  "$@" 2>&1 | tee "$log"
+  codes=("${PIPESTATUS[@]}")
+fi
 set -e
 if (( codes[0] != 0 || codes[1] != 0 )); then
   echo "::error title=Godot $label::Command or log capture failed (exit ${codes[*]})"
