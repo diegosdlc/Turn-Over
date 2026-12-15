@@ -3,13 +3,14 @@ name: Godot migration CI
 on:
   push:
     branches: ['**']
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: godot-migration-${{ github.ref }}
+  group: godot-migration-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -41,18 +42,25 @@ jobs:
           node --import ./scripts/node-file-fetch.mjs scripts/generate-deployment-parity.mjs
       - name: Install pinned Godot and templates
         run: bash scripts/install-godot.sh web
-      - name: Import and test
+      - name: Test strict error detection
         run: |
-          godot --headless --path game --editor --import
-          godot --headless --path game --script res://tests/smoke_test.gd
-          godot --headless --path game --script res://tests/combat_parity.gd
-          godot --headless --path game --script res://tests/deployment_parity.gd
-          godot --headless --path game --script res://tests/table_lab_smoke.gd
+          bash scripts/godot-strict.sh selftest-clean bash -c 'echo PASS'
+          if bash scripts/godot-strict.sh selftest-error bash -c 'echo "SCRIPT ERROR: synthetic regression"' > /tmp/godot-detector-test.log 2>&1; then
+            echo "::error::Godot error detector accepted a failing log"
+            exit 1
+          fi
+      - name: Import and test (strict engine logs)
+        run: |
+          bash scripts/godot-strict.sh import godot --headless --path game --editor --import
+          bash scripts/godot-strict.sh smoke godot --headless --path game --script res://tests/smoke_test.gd
+          bash scripts/godot-strict.sh combat godot --headless --path game --script res://tests/combat_parity.gd
+          bash scripts/godot-strict.sh deployment godot --headless --path game --script res://tests/deployment_parity.gd
+          bash scripts/godot-strict.sh table godot --headless --path game --script res://tests/table_lab_smoke.gd
       - name: Export web single-threaded
         run: |
           mkdir -p "$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"
           dest="$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"
-          godot --headless --path game --export-release Web "$dest/index.html"
+          bash scripts/godot-strict.sh export godot --headless --path game --export-release Web "$dest/index.html"
           for file in index.html index.js index.wasm index.pck; do
             test -s "$dest/$file"
           done
@@ -73,7 +81,14 @@ jobs:
             sleep 1
           done
           node scripts/godot-browser-smoke.mjs
+      - name: Record verified build identity and asset hashes
+        run: |
+          dest="$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"
+          jq -n --arg sha "$GITHUB_SHA" --arg run_id "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            '{sha:$sha,run_id:$run_id,attempt:$attempt}' > "$dest/build-info.json"
+          (cd "$dest" && sha256sum index.html index.js index.wasm index.pck > SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: turn-over-godot-web
           path: ${{ runner.temp }}/site/Turn-Over/preview/migration-godot/
@@ -82,5 +97,7 @@ jobs:
         if: always()
         with:
           name: godot-browser-evidence
-          path: testing-artifacts/*.png
+          path: |
+            testing-artifacts/*.png
+            testing-artifacts/godot-logs/*.log
           if-no-files-found: ignore

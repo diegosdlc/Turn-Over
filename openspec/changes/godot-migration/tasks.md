@@ -61,3 +61,9 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Add bounded centered zoom, mouse wheel, touch-friendly controls, reset and overview.
 - [x] Extend headless and browser tests for zoom and picking.
 - [ ] Verify CI, desktop/tablet/mobile framing and real touch interaction.
+
+### Strict build and deployment verification
+- [x] Fail on Godot engine errors even with exit 0; regression test the detector and preserve logs.
+- [x] Correct deployment UI formatting; assert rendered deployment state; reject browser console/network errors.
+- [x] Require exact commit identity and asset hashes in Pages; verify public root and files after deployment.
+- [ ] Verify first strict CI and Pages run, then physical-device checks.

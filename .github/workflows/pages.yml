@@ -1,8 +1,6 @@
 name: Deploy GitHub Pages
 
 on:
-  push:
-    branches: [main]
   pull_request_target:
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
@@ -23,7 +21,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event != 'pull_request')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -39,49 +37,85 @@ jobs:
         id: assemble
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
-
           rm -rf _site
           mkdir -p _site
 
           publish_build() {
-            local branch="$1" dest="$2" run build
-            # Only successful builds from this repository and the Godot CI workflow.
-            run=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/godot-migration.yml/runs" \
-              -f branch="$branch" -f status=success -F per_page=50 \
-              --jq '[.workflow_runs[] | select(.head_repository.full_name == .repository.full_name)] | first | .id // empty')
-            [[ -n "$run" ]] || return 1
+            local branch="$1" sha="$2" dest="$3" run="$4" build attempt version
+            if [[ -z "$run" ]]; then
+              run=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/godot-migration.yml/runs" \
+                -f branch="$branch" -f head_sha="$sha" -f status=success -F per_page=50 \
+                --jq '[.workflow_runs[] | select(.head_repository.full_name == .repository.full_name and .event != "pull_request")] | first | .id // empty') || return 1
+            fi
+            [[ "$run" =~ ^[0-9]+$ ]] || return 1
             build="$dest/builds/$run"
             mkdir -p "$build"
-            if ! gh run download "$run" --repo "$GITHUB_REPOSITORY" --name turn-over-godot-web --dir "$build" || \
-              ! test -s "$build/index.html" || ! test -s "$build/index.js" || ! test -s "$build/index.wasm" || ! test -s "$build/index.pck"; then
+            if ! gh run download "$run" --repo "$GITHUB_REPOSITORY" --name turn-over-godot-web --dir "$build" ||
+               ! jq -e --arg sha "$sha" --arg run "$run" '.sha == $sha and .run_id == $run and (.attempt | test("^[0-9]+$"))' "$build/build-info.json" >/dev/null ||
+               ! (cd "$build" && sha256sum --strict -c SHA256SUMS) ||
+               ! test -s "$build/index.html" || ! test -s "$build/index.js" || ! test -s "$build/index.wasm" || ! test -s "$build/index.pck"; then
               rm -rf "$build"
               return 1
             fi
+            attempt=$(jq -r '.attempt' "$build/build-info.json")
+            version="$run-$attempt"
+            mv "$build" "$dest/builds/$version" || return 1
+            build="$dest/builds/$version"
+            cp "$build/build-info.json" "$dest/build-info.json"
             printf '%s\n' "$run" > "$dest/build-run.txt"
             printf '%s\n' "$run" > "$build/build-run.txt"
-            printf '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=builds/%s/index.html"><title>Turn Over</title><p><a href="builds/%s/index.html">Abrir Turn Over</a></p></html>\n' "$run" "$run" > "$dest/index.html"
+            printf '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Turn Over</title><p><a id="open" href="builds/%s/index.html">Abrir Turn Over</a></p><script>const link=document.getElementById("open");fetch("build-info.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(b=>{if(!/^\d+$/.test(b.run_id)||!/^\d+$/.test(b.attempt))throw Error("version");location.replace("builds/"+b.run_id+"-"+b.attempt+"/index.html")}).catch(()=>location.replace(link.href));</script></html>\n' "$version" > "$dest/index.html"
+            echo "Validated $branch $sha (run $run, attempt $attempt)"
           }
 
-          # Never replace the deployed root until a validated main export exists.
-          if ! publish_build main _site; then
-            echo "No validated Godot main artifact; leaving existing Pages deployment untouched."
+          main_sha=$(git rev-parse HEAD)
+          main_run=""
+          if [[ "$EVENT_NAME" == "workflow_run" && "$RUN_BRANCH" == "main" ]]; then
+            if [[ "$RUN_SHA" != "$main_sha" ]]; then
+              echo "::notice::Superseded main build; a newer commit is already on main."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$RUN_CONCLUSION" != "success" ]]; then
+              echo "::error::Godot CI failed for current main $main_sha. Previous site preserved."
+              echo "Godot CI failed for current main: $main_sha" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            main_run="$RUN_ID"
+          fi
+          if ! publish_build main "$main_sha" _site "$main_run"; then
+            if [[ -n "$main_run" || "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "::error::Missing or invalid exact main artifact for $main_sha; previous site preserved."
+              exit 1
+            fi
+            echo "::warning::Current main has no verified artifact yet; no deployment attempted."
             echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "No verified artifact for current main $main_sha; site unchanged." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+
           mapfile -t prs < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
             --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | .number')
           for pr in "${prs[@]}"; do
             dest="_site/preview/pr-${pr}"
             mkdir -p "$dest"
-            branch=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}" --jq '.head.ref')
-            if ! publish_build "$branch" "$dest"; then
-              printf '%s\n' '<!doctype html><html lang="es"><meta charset="utf-8"><title>Turn Over</title><h1>Preview Godot pendiente</h1><p>Consulta GitHub Actions.</p></html>' > "$dest/index.html"
+            pr_info=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}")
+            branch=$(jq -r '.head.ref' <<< "$pr_info")
+            sha=$(jq -r '.head.sha' <<< "$pr_info")
+            if ! publish_build "$branch" "$sha" "$dest" ""; then
+              printf '%s\n' '<!doctype html><html lang="es"><meta charset="utf-8"><title>Turn Over</title><h1>Preview Godot pendiente</h1><p>El commit actual no tiene una compilación validada. Consulta GitHub Actions.</p></html>' > "$dest/index.html"
             fi
           done
           touch _site/.nojekyll
           echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "Main: $main_sha" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Configure Pages
         if: steps.assemble.outputs.publish == 'true'
@@ -125,3 +159,39 @@ jobs:
         if: steps.assemble.outputs.publish == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify the public deployment
+        if: steps.assemble.outputs.publish == 'true'
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="${SITE_URL%/}/"
+          expected=$(cat _site/build-info.json)
+          run=$(jq -r .run_id <<< "$expected")
+          attempt=$(jq -r .attempt <<< "$expected")
+          version="$run-$attempt"
+          stamp="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          remote="$RUNNER_TEMP/public-build-info.json"
+          ready=false
+          for i in {1..18}; do
+            if curl -fsS -H 'Cache-Control: no-cache' "${base}build-info.json?t=${stamp}-$i" -o "$remote" &&
+              jq -e --argjson expected "$expected" '. == $expected' "$remote" >/dev/null &&
+              curl -fsS -H 'Cache-Control: no-cache' "${base}?t=${stamp}-$i" | grep -Fq "builds/$version/index.html"; then
+              ready=true
+              break
+            fi
+            sleep 5
+          done
+          if [[ "$ready" != true ]]; then
+            echo "::error::Public Pages does not serve the expected build $version."
+            exit 1
+          fi
+          dir="$RUNNER_TEMP/public-godot"
+          mkdir -p "$dir"
+          for file in index.html index.js index.wasm index.pck; do
+            curl --retry 3 -fsS -H 'Cache-Control: no-cache' "${base}builds/$version/$file?t=$stamp" -o "$dir/$file"
+          done
+          cp "_site/builds/$version/SHA256SUMS" "$dir/SHA256SUMS"
+          (cd "$dir" && sha256sum --strict -c SHA256SUMS)
+          echo "Published and verified: ${base}builds/$version/index.html" >> "$GITHUB_STEP_SUMMARY"

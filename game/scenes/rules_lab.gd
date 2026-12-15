@@ -315,7 +315,7 @@ func update_deployment_ui() -> void:
 	for u in Deploy.roster(state,state.deploymentTurn):
 		if u.get("missionKing",false) or Deploy.committed(state,u) or (state.deploymentTurn == "enemy" and not enemy_ids.has(u.id)):
 			continue
-		var text = u.name + ("+" if u.evolutionStage == "evolved" else "") + " · %g pts" % Deploy.cost(state,u)
+		var text = u.name + ("+" if u.evolutionStage == "evolved" else "") + " · %.2f pts" % Deploy.cost(state,u)
 		text += " (reserva)" if u.inReserve else " (colocada)"
 		if not Deploy.affordable(state,u):
 			text += " · sin puntos"
@@ -367,12 +367,12 @@ func refresh() -> void:
 	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
 	if state.finished:
 		turn = "FIN: "+str(state.turnResult.winner)+" · "+state.turnResult.reason
-	status.text = "%s | acción %d | rondas %d\\n%s" % [turn,state.combatActionsCompleted,state.roundsElapsed,message]
+	status.text = "%s | acción %d | rondas %d\n%s" % [turn,state.combatActionsCompleted,state.roundsElapsed,message]
 	if state.rules().get("victory") == "survive" and state.phase == "play":
 		status.text += " · quedan %d rondas" % max(0,state.rules().get("surviveRounds",20)-state.roundsElapsed)
 	if state.phase == "deployment":
 		var team = state.deploymentTurn
-		status.text = "Oleada %d/3 · %s · %g/%g pts esta oleada · jugador %g/%g pts total\\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
+		status.text = "Oleada %d/3 · %s · %.2f/%.2f pts esta oleada · jugador %.2f/%.2f pts total\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
 	update_deployment_ui()
 	call_deferred("report_table_after_layout")
 

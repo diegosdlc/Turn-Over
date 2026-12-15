@@ -14,6 +14,10 @@ Owner requested the 3D view as the sole navigation. Main scene is `table_lab.tsc
 
 Expanded only the tabletop by 1.5× on X/Z (22.2 × 18.75 world units); board and piece geometry stay unchanged. Added editable `TableProps` markers outside the board and centered orthographic zoom (40–125%, wheel and touch-friendly buttons, Tablero 100%, Mesa 40%). Camera size adapts to viewport aspect before applying zoom. No prop art or pan yet. Headless/browser checks extended; verify CI and real touch devices.
 
+### CI and Pages reliability
+
+The zoom build (70b672d, run 49585519118) exported and was published, but Godot logged unsupported `%g` formatting errors during deployment while returning success. Fixed UI formats and added strict engine-log checks for import, headless tests and export, plus browser console/network error assertions and PR CI. Pages publishes only an exact verified SHA, with build identity and asset hashes, explicit failure for a failed current-main build, cache-aware entrypoint and post-deploy public identity/hash checks. Current pipeline validation pending; use root `build-info.json` and the Actions summary to identify the public build.
+
 ## Legacy main baseline (reference)
 
 `main` is the source of truth. Current gameplay already includes the tabletop level UI, faction selection, deployment, tutorial obstacles, reusable mechanics labs, facing-aware pieces, campaign progression and the first complete set of piece evolutions.

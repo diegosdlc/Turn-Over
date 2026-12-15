@@ -84,5 +84,9 @@ func _run() -> void:
 		push_error("Manual campaign lab failed to initialize")
 		quit(1)
 		return
+	if lab.updating or lab.roster_menu.item_count <= 1 or not lab.status.text.contains("Oleada") or not lab.roster_menu.get_item_text(1).contains("pts"):
+		push_error("Manual deployment UI did not finish populating the roster and budget")
+		quit(1)
+		return
 	print("PASS: %d real encounter/faction fixtures, %d deployment commands, manual lab initialized" % [fixtures.size(),count])
 	quit(0)
