@@ -37,7 +37,7 @@ func _run() -> void:
 		return
 	var path: String = menu.save_path
 	# Change the deployment before returning; verify the exact state survives.
-	var placed := false
+	var return_fixture_placed := false
 	for id in menu_board.reserve_positions:
 		if not menu_board.deployment_info[id].editable:
 			continue
@@ -45,13 +45,13 @@ func _run() -> void:
 		for y in 8:
 			for x in 8:
 				if Deploy.place(menu.state,unit,x,y):
-					placed = true
+					return_fixture_placed = true
 					break
-			if placed:
+			if return_fixture_placed:
 				break
-		if placed:
+		if return_fixture_placed:
 			break
-	if not placed:
+	if not return_fixture_placed:
 		fail("Return menu deployment fixture")
 		return
 	menu.refresh()
