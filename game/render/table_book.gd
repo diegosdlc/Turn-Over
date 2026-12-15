@@ -13,6 +13,13 @@ const RULE_PAGES := [
 	["notebook.rules.traps.title","book.traps.body"],
 	["notebook.rules.promotion.title","book.promotion.body"]
 ]
+var start_menu := false
+var menu_loadable := false
+var menu_coins: Node3D
+var menu_tabs: Node3D
+var menu_labels: Dictionary = {}
+var title_original_position := Vector3.ZERO
+var title_original_scale := Vector3.ONE
 var opened := false
 var busy := false
 var section := "rules"
@@ -32,6 +39,9 @@ var motion: Tween
 
 func _ready() -> void:
 	apply_cover_art()
+	var title: Node3D = $Cover/Title
+	title_original_position = title.position
+	title_original_scale = title.scale
 	read_texts()
 	surface = SubViewport.new()
 	surface.size = Vector2i(W,H)
@@ -105,6 +115,9 @@ func set_state(value) -> void:
 
 func set_open(value: bool) -> void:
 	opened = value
+	if start_menu:
+		menu_coins.visible = not opened
+		menu_tabs.visible = not opened
 	if motion != null and motion.is_valid():
 		motion.kill()
 	busy = true
@@ -130,7 +143,7 @@ func page_count() -> int:
 	return RULE_PAGES.size() if section == "rules" else (2 if section == "options" else 1)
 
 func select_section(value: String) -> void:
-	if value not in SECTIONS or busy:
+	if value not in SECTIONS or busy or (start_menu and value != "options"):
 		return
 	section = value
 	page = 0
@@ -194,7 +207,10 @@ func redraw() -> void:
 		var color: Color = [Color("#dca78d"),Color("#c8c79c"),Color("#ddbc74")][i]
 		if key == section:
 			color = color.lightened(0.18)
-		action(key,tr_book("book.tab."+key),Rect2(1040,70+i*145,238,122),color,true,27)
+		var enabled := not start_menu or key == "options"
+		if not enabled:
+			color = Color("#a49b88")
+		action(key,tr_book("book.tab."+key),Rect2(1040,70+i*145,238,122),color,enabled,27)
 	label_at("TURN OVER",Vector2(40,40),Vector2(440,75),44,true)
 	label_at(tr_book("book.tab."+section),Vector2(40,145),Vector2(440,90),35,true)
 	rect_at(Vector2(62,245),Vector2(395,3),INK.lightened(0.3))
@@ -249,6 +265,7 @@ func activate(point: Vector2) -> void:
 			select_section(id)
 		elif id == "language":
 			language = "en" if language == "es" else "es"
+			update_menu_labels()
 			redraw()
 		elif id == "music":
 			if music.playing:
@@ -261,3 +278,108 @@ func activate(point: Vector2) -> void:
 		change_page(-1)
 	elif point.x < 1040:
 		change_page(1)
+
+
+func menu_label(parent: Node3D, at: Vector3, value: String, ink: Color, pixel: float, font: int) -> Label3D:
+	var label := Label3D.new()
+	label.position = at
+	label.rotation_degrees = Vector3(-90,0,0)
+	label.text = value
+	label.modulate = ink
+	label.pixel_size = pixel
+	label.font_size = font
+	label.outline_size = 0
+	parent.add_child(label)
+	return label
+
+func menu_disc(parent: Node3D, at: Vector3, radius: float, height: float, color: Color) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 48
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.65
+	mesh.material = material
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = at
+	parent.add_child(node)
+
+func set_start_menu(active: bool, loadable: bool = false) -> void:
+	start_menu = active
+	menu_loadable = loadable
+	var title: Node3D = $Cover/Title
+	if not active:
+		title.position = title_original_position
+		title.scale = title_original_scale
+		if is_instance_valid(menu_coins):
+			menu_coins.hide()
+			menu_coins.queue_free()
+		if is_instance_valid(menu_tabs):
+			menu_tabs.hide()
+			menu_tabs.queue_free()
+		menu_labels.clear()
+		section = "rules"
+		page = 0
+		return
+	title.position = title_original_position + Vector3(0,0,-0.83)
+	title.scale = title_original_scale * 0.53
+	section = "options"
+	page = 0
+	menu_coins = Node3D.new()
+	menu_coins.name = "StartCoins"
+	add_child(menu_coins)
+	for i in 2:
+		var id: String = ["new","load"][i]
+		var at := Vector3(0.73+1.23*i,0.385,1.12)
+		var enabled := i == 0 or loadable
+		var rim := Color("#b88a43") if enabled else Color("#81786b")
+		var face := Color("#dfb76a") if enabled else Color("#a59b88")
+		menu_disc(menu_coins,at,0.56,0.13,rim)
+		menu_disc(menu_coins,at+Vector3.UP*0.075,0.47,0.035,face)
+		menu_labels[id] = menu_label(menu_coins,at+Vector3.UP*0.103,"",INK,0.009,27)
+	menu_tabs = Node3D.new()
+	menu_tabs.name = "StartBookmarks"
+	add_child(menu_tabs)
+	for i in 3:
+		var id: String = SECTIONS[i]
+		var at := Vector3(3.12,0.20,-1.35+0.70*i)
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.16,0.035,0.48)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color("#c8c79c") if id == "options" else Color("#a49b88")
+		mesh.material = material
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.position = at
+		menu_tabs.add_child(node)
+		menu_labels[id] = menu_label(menu_tabs,at+Vector3.UP*0.028,"",INK,0.0045,24)
+	update_menu_labels()
+
+func update_menu_labels() -> void:
+	if not start_menu:
+		return
+	menu_labels["new"].text = tr_book("book.start.new").replace(" ","\n")
+	menu_labels["load"].text = tr_book("book.start.load").replace(" ","\n")
+	for id in SECTIONS:
+		menu_labels[id].text = tr_book("book.start."+id)
+
+func menu_point(id: String) -> Vector3:
+	if id == "new" or id == "load":
+		return to_global(Vector3(0.73 if id == "new" else 1.96,0.49,1.12))
+	return to_global(Vector3(3.12,0.23,-1.35+0.70*SECTIONS.find(id)))
+
+func menu_hit(origin: Vector3, direction: Vector3) -> String:
+	var local_origin := to_local(origin)
+	var local_direction := global_transform.basis.inverse()*direction
+	var hit = Plane(Vector3.UP,0.48).intersects_ray(local_origin,local_direction)
+	if hit != null:
+		for i in 2:
+			if Vector2(hit.x-(0.73+1.23*i),hit.z-1.12).length() <= 0.56:
+				return "new" if i == 0 else ("load" if menu_loadable else "")
+	hit = Plane(Vector3.UP,0.23).intersects_ray(local_origin,local_direction)
+	if hit != null and Rect2(2.72,-0.89,0.98,0.48).has_point(Vector2(hit.x,hit.z)):
+		return "options"
+	return ""

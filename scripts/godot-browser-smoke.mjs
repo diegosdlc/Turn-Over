@@ -18,6 +18,16 @@ page.on('response', response => {
 try {
   const gameUrl = process.env.GODOT_SMOKE_URL || 'http://127.0.0.1:8765/Turn-Over/preview/migration-godot/index.html';
   await page.goto(gameUrl);
+  await page.waitForFunction(()=>window.turnOverTableLab?.start_menu===true,null,{timeout:90000});
+  const menu = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(menu.load_enabled,false);
+  await mkdir('testing-artifacts',{recursive:true});
+  await page.screenshot({path:'testing-artifacts/godot-main-menu.png'});
+  await clickLogical(menu.menu_points.rules,menu);
+  await clickLogical(menu.menu_points.mission,menu);
+  await clickLogical(menu.menu_points.load,menu);
+  assert.equal(await page.evaluate(()=>window.turnOverTableLab.start_menu),true);
+  await clickLogical(menu.menu_points.new,menu);
   await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='tutorial-01' && window.turnOverTableLab.phase==='deployment',null,{timeout:90000});
   const campaign = await page.evaluate(()=>window.turnOverTableLab);
   assert.ok(Object.keys(campaign.reserves).length>0);
@@ -31,7 +41,7 @@ try {
   assert.equal(await page.evaluate(()=>window.crossOriginIsolated),false);
   assert.equal(await page.evaluate(()=>typeof window.turnOverMigrationSpike), "undefined");
   assert.deepEqual(errors, []);
-  console.log("PASS: exported Godot Web opens directly in 3D, no cross-origin isolation");
+  console.log("PASS: exported Godot Web opens physical menu and transitions to 3D, no cross-origin isolation");
   async function clickLogical(point, dimensions) {
     const rect = await page.locator('canvas').boundingBox();
     assert.ok(rect && dimensions.width > 0 && dimensions.height > 0);
