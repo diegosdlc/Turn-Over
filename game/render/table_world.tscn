@@ -1,4 +1,6 @@
-[gd_scene load_steps=44 format=3]
+[gd_scene load_steps=45 format=3]
+
+[ext_resource type="PackedScene" path="res://render/turn_coin.tscn" id="1_turn_coin"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -1202,3 +1204,6 @@ position = Vector3(0, -0.275, 9.5)
 [node name="Obstacles" type="Node3D" parent="."]
 
 [node name="Tokens" type="Node3D" parent="."]
+
+[node name="TurnCoin" parent="." instance=ExtResource("1_turn_coin")]
+position = Vector3(4.95, -0.275, 0.8)

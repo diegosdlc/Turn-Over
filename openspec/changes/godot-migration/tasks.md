@@ -84,3 +84,8 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Green capture on left, red destroy on right, no cancellation button; dismiss via board tap.
 - [x] Limit touch hit areas to buttons and update headless/browser checks.
 - [ ] Verify first CI and physical tablet interaction.
+
+### Physical turn indicator
+- [x] Add an editable 3D coin with dynamic encounter faction colors and distinct face marks, animated authoritative turn transitions, reset and end behavior.
+- [x] Expose visual AI thinking start/stop hook; add headless checks for face, color, spin and cancellation.
+- [ ] Connect the hook to the future AI lifecycle (including cancellation) and verify CI, browser preview and real-device appearance.

@@ -48,6 +48,7 @@ var signatures: Dictionary = {}
 var tweens: Dictionary = {}
 var obstacles: Node3D
 var tokens: Node3D
+var turn_coin: Node3D
 var obstacle_signature = ""
 var token_signature = ""
 var pick_cells: Dictionary = {}
@@ -76,6 +77,7 @@ func _ready() -> void:
 	pieces = world.get_node("Pieces")
 	obstacles = world.get_node("Obstacles")
 	tokens = world.get_node("Tokens")
+	turn_coin = world.get_node("TurnCoin")
 	# Preserve the artist-authored base material and isolate runtime highlights.
 	for i in 64:
 		var tile: MeshInstance3D = world.get_node("Board/Cells/Cell_%02d" % i)
@@ -220,12 +222,35 @@ func clear_nodes(parent: Node3D) -> void:
 		parent.remove_child(child)
 		child.queue_free()
 
+# Resolve team identity from encounter data, not from fixed player/enemy colors.
+func coin_color(s,side: String) -> Color:
+	var faction_id: String = str(s.level.get("teams",{}).get(side,""))
+	if not FACTION.has(faction_id):
+		for u in s.units:
+			if u.team == side and FACTION.has(u.get("faction","")):
+				faction_id = u.faction
+				break
+	return FACTION.get(faction_id,FACTION["green"] if side == "player" else FACTION["red"])
+
+# Future AI controller calls this on search start/end, including cancellation.
+func set_ai_thinking(value: bool) -> void:
+	if turn_coin == null:
+		return
+	var can_spin: bool = last_state != null and last_state.phase == "play" and not last_state.finished and last_state.currentTurn == "enemy"
+	turn_coin.set_thinking(value and can_spin)
+
 func sync(s,selected: Variant,available: Dictionary) -> void:
+	var reset: bool = s != last_state
 	last_state = s
 	last_selected = selected
 	last_available = available.duplicate()
 	if not initialized:
 		return
+	turn_coin.set_colors(coin_color(s,"player"),coin_color(s,"enemy"))
+	var side: String = s.deploymentTurn if s.phase == "deployment" else s.currentTurn
+	turn_coin.set_turn(side,not s.finished,reset)
+	if s.phase != "play":
+		turn_coin.set_thinking(false)
 	for y in 8:
 		for x in 8:
 			var color = base_color(x,y)

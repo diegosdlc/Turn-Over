@@ -28,6 +28,21 @@ func _run() -> void:
 	if not table.scale.is_equal_approx(Vector3(2.0,1.0,2.0)) or props.get_child_count()!=4:
 		fail("Expanded editable table and prop markers")
 		return
+	var coin = board.turn_coin
+	if coin == null or not coin.visible or coin.team != "player" or coin.motion != "rest":
+		fail("Initial turn coin")
+		return
+	lab.state.level["teams"] = {"player":"yellow","enemy":"green"}
+	lab.refresh()
+	if not coin.player_face.material_override.albedo_color.is_equal_approx(board.FACTION["yellow"]) or not coin.enemy_face.material_override.albedo_color.is_equal_approx(board.FACTION["green"]):
+		fail("Dynamic faction coin colors")
+		return
+	lab.state.level.erase("teams")
+	lab.refresh()
+	board.set_ai_thinking(true)
+	if coin.thinking:
+		fail("AI spin incorrectly allowed on player turn")
+		return
 	var normal_size: float = board.camera.size
 	board.set_zoom_factor(0.7)
 	if not is_equal_approx(board.camera.size,normal_size/0.7) or board.pick(board.project_cell(54,0.40)) != 54:
@@ -103,7 +118,23 @@ func _run() -> void:
 	if lab.state.combatActionsCompleted!=1 or knight.x!=7 or knight.y!=4 or lab.state.currentTurn!="enemy":
 		fail("3D movement through authoritative engine")
 		return
-	await create_timer(0.30).timeout
+	if coin.team != "enemy" or coin.motion != "flip":
+		fail("Animated turn change")
+		return
+	await create_timer(0.62).timeout
+	if coin.motion != "rest" or not is_equal_approx(coin.flip_angle,PI) or coin.thinking:
+		fail("Manual rival turn settles without spinning")
+		return
+	board.set_ai_thinking(true)
+	await create_timer(0.10).timeout
+	if not coin.thinking or coin.motion != "spin":
+		fail("AI thinking animation")
+		return
+	board.set_ai_thinking(false)
+	await create_timer(0.48).timeout
+	if coin.thinking or coin.motion != "rest" or not is_equal_approx(coin.flip_angle,PI):
+		fail("AI cancellation settles to authoritative face")
+		return
 	if board.piece_nodes["p-knight"].position.distance_to(board.cell_position(7,4))>0.01:
 		fail("3D movement visual position")
 		return
@@ -134,6 +165,9 @@ func _run() -> void:
 		fail("Contextual capture")
 		return
 	lab.reset_lab()
+	if coin.team != "player" or coin.motion != "rest" or coin.thinking:
+		fail("Coin resets with encounter")
+		return
 	board.cell_pressed.emit(54)
 	board.cell_pressed.emit(39)
 	board.cell_pressed.emit(17)
