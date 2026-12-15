@@ -8,6 +8,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var lab = Lab.instantiate()
 	root.add_child(lab)
+	lab.reset_synthetic()
 	await process_frame
 	await process_frame
 	var board = lab.board_3d
@@ -165,7 +166,7 @@ func _run() -> void:
 	if lab.attack_menu.visible or not lab.pending.is_empty() or not lab.state.unit_by_id("p-rook").captured or lab.state.combatActionsCompleted!=2:
 		fail("Contextual capture")
 		return
-	lab.reset_lab()
+	lab.reset_synthetic()
 	if coin.team != "player" or coin.motion != "rest" or coin.thinking:
 		fail("Coin resets with encounter")
 		return
@@ -181,7 +182,6 @@ func _run() -> void:
 	if not lab.content_ok:
 		fail("CSV content for physical deployment")
 		return
-	lab.mode.select(0)
 	lab.start_new()
 	await process_frame
 	await process_frame
@@ -312,8 +312,7 @@ func _run() -> void:
 	if lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != 2 or coin.team != "enemy":
 		fail("Coin tap confirms player wave")
 		return
-	lab.mode.select(2)
-	lab.start_new()
+	lab.reset_synthetic()
 	await process_frame
 	var combat_turn: String = lab.state.currentTurn
 	board.tap_cell(board.project_coin())

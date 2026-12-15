@@ -115,3 +115,6 @@ During deployment the 3D table SHALL show actual reusable figures in stable rese
 - **THEN** the existing deployment controller confirms that wave (or starts combat on the final player wave), the coin flips when the active side changes, and its brass rim highlights when confirmation is possible. There is no separate confirm-wave button.
 - **WHEN** the wave is not valid, the coin is flipping, or combat is active
 - **THEN** tapping the coin cannot advance or skip a turn; an invalid deployment tap gives feedback.
+
+### Requirement: Campaign-only navigation
+The standard 3D entrypoint SHALL open the real continuous campaign at Destruction. The visible mission selector offers Destruction, Escort, Capture and Survival, and direct selection starts a new band at that mission. A player victory continues to the next campaign mission with the inherited band. No game-mode selector is shown. Synthetic combat remains an explicit QA fixture, not a visible gameplay option.

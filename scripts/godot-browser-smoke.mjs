@@ -16,8 +16,18 @@ page.on('response', response => {
   if (response.status() >= 400 && /\.(?:wasm|pck|js|html)(?:\?|$)/i.test(response.url())) errors.push(response.status()+' '+response.url());
 });
 try {
-  await page.goto(process.env.GODOT_SMOKE_URL || 'http://127.0.0.1:8765/Turn-Over/preview/migration-godot/index.html');
-  await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.pieces===12,null,{timeout:90000});
+  const gameUrl = process.env.GODOT_SMOKE_URL || 'http://127.0.0.1:8765/Turn-Over/preview/migration-godot/index.html';
+  await page.goto(gameUrl);
+  await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='tutorial-01' && window.turnOverTableLab.phase==='deployment',null,{timeout:90000});
+  const campaign = await page.evaluate(()=>window.turnOverTableLab);
+  assert.ok(Object.keys(campaign.reserves).length>0);
+  assert.equal(campaign.coin.confirmable,false);
+  await mkdir('testing-artifacts',{recursive:true});
+  await page.screenshot({path:'testing-artifacts/godot-campaign-start.png'});
+  const fixture = new URL(gameUrl);
+  fixture.searchParams.set('qa','synthetic');
+  await page.goto(fixture.toString());
+  await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='godot-rules-lab' && window.turnOverTableLab.pieces===12,null,{timeout:90000});
   assert.equal(await page.evaluate(()=>window.crossOriginIsolated),false);
   assert.equal(await page.evaluate(()=>typeof window.turnOverMigrationSpike), "undefined");
   assert.deepEqual(errors, []);

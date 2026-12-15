@@ -28,7 +28,6 @@ var attack_menu: Control
 var message = ""
 var content = Content.new()
 var content_ok = false
-var mode: OptionButton
 var faction: OptionButton
 var deploy_hint: Label
 var reserve_button: Button
@@ -57,16 +56,10 @@ func _ready() -> void:
 	content_ok = content.load_all()
 	var settings = HBoxContainer.new()
 	col.add_child(settings)
-	mode = OptionButton.new()
-	for name in ["Niveles reales (presets)","Campaña continua","Escenario libre"]:
-		mode.add_item(name)
-	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	settings.add_child(mode)
 	faction = OptionButton.new()
 	for name in ["Verde","Roja","Amarilla"]:
 		faction.add_item(name)
 	settings.add_child(faction)
-	mode.item_selected.connect(func(_i): start_new())
 	faction.item_selected.connect(func(_i): start_new())
 	var top = HBoxContainer.new()
 	col.add_child(top)
@@ -150,8 +143,11 @@ func _ready() -> void:
 	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(carry_label)
 	create_attack_menu()
-	mode.select(2)
-	start_new()
+	# Synthetic combat remains an explicit QA fixture, not a game mode.
+	if OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"):
+		reset_synthetic()
+	else:
+		start_new()
 
 func create_attack_menu() -> void:
 	# Two independent floating buttons. The gap stays transparent to input.
@@ -239,12 +235,10 @@ func update_zoom_ui(factor: float) -> void:
 func start_new() -> void:
 	carried = []
 	prior_band = []
-	if mode.selected == 1:
-		mission.select(0)
 	reset_lab()
 
 func next_level() -> void:
-	if not state.finished or state.turnResult.winner != "player" or mode.selected != 1:
+	if not state.finished or state.turnResult.winner != "player" or not LEVEL_IDS.has(state.level.get("id")):
 		return
 	var next = state.level.get("nextLevelId")
 	if next == null:
@@ -255,13 +249,10 @@ func next_level() -> void:
 	reset_lab()
 
 func reset_lab() -> void:
-	if mode.selected == 2:
-		reset_synthetic()
-		return
 	if not content_ok:
 		status.text = "Error de CSV: "+content.error
 		return
-	var definition = content.build(LEVEL_IDS[mission.selected],FACTIONS[faction.selected],carried,mode.selected == 0)
+	var definition = content.build(LEVEL_IDS[mission.selected],FACTIONS[faction.selected],carried,false)
 	state = State.new(definition)
 	selected = null
 	pending = []
@@ -433,14 +424,14 @@ func update_deployment_ui() -> void:
 	deployment_controls.visible = deploying
 	var ready := can_confirm_wave()
 	board_3d.set_coin_confirmable(ready)
-	next_button.visible = mode.selected == 1 and state.finished and state.turnResult != null and state.turnResult.winner == "player" and state.level.get("nextLevelId") != null
+	next_button.visible = LEVEL_IDS.has(state.level.get("id")) and state.finished and state.turnResult != null and state.turnResult.winner == "player" and state.level.get("nextLevelId") != null
 	carry_label.text = ""
-	if mode.selected == 1 and not prior_band.is_empty():
+	if not prior_band.is_empty():
 		var names = []
 		for u in prior_band:
 			names.append(u.pieceType+("+" if u.evolutionStage == "evolved" else ""))
 		carry_label.text = "Banda heredada: "+", ".join(names)
-	if state.finished and mode.selected == 1 and state.turnResult.winner == "player" and state.level.get("nextLevelId") == null:
+	if state.finished and LEVEL_IDS.has(state.level.get("id")) and state.turnResult.winner == "player" and state.level.get("nextLevelId") == null:
 		carry_label.text = "Campaña completada."
 	if not deploying:
 		return
@@ -535,6 +526,7 @@ func report_table_web() -> void:
 	data["reserves"] = reserves
 	var coin_point: Vector2 = bounds.position+board_3d.project_coin()
 	data["coin"] = {"point":[coin_point.x,coin_point.y],"confirmable":board_3d.turn_coin.confirmable,"motion":board_3d.turn_coin.motion}
+	data["level_id"] = state.level.get("id","")
 	data["deployment_turn"] = state.deploymentTurn
 	data["deployment_round"] = state.deploymentRound
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)
