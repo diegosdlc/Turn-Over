@@ -49,6 +49,11 @@ jobs:
             echo "::error::Godot error detector accepted a failing log"
             exit 1
           fi
+          if GODOT_TEST_TIMEOUT=2s bash scripts/godot-strict.sh selftest-timeout bash -c 'echo "SCRIPT ERROR: synthetic hang"; sleep 30' > /tmp/godot-timeout-test.log 2>&1; then
+            echo "::error::Godot error detector accepted a hanging test"
+            exit 1
+          fi
+          grep -q 'exit 124' /tmp/godot-timeout-test.log
       - name: Import and test (strict engine logs)
         run: |
           bash scripts/godot-strict.sh import godot --headless --path game --editor --import
