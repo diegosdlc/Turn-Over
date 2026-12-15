@@ -14,7 +14,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var menu_board = menu.board_3d
-	if not menu_board.start_menu or menu.state != null or menu_board.book.menu_loadable:
+	if not menu_board.start_menu or menu.state != null or menu_board.book.menu_loadable or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 		fail("Initial physical menu without save")
 		return
 	menu_board.tap_cell(menu_board.project_menu("rules"))
@@ -58,19 +58,26 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	var expected: Dictionary = menu.state.snapshot()
 	var committed: Array = menu.state.deploymentCommittedIds.duplicate()
+	var return_anchor_position: Vector3 = menu_board.return_anchor.global_position
+	if menu_board.return_anchor.get_parent() == menu_board.book or menu_board.book.to_local(return_anchor_position).z <= 2.72:
+		fail("Return coin is independent of the notebook and outside its pages")
+		return
 	menu_board.set_zoom_factor(0.3)
 	menu_board.tap_cell(menu_board.project_return_coin())
 	await create_timer(1.2).timeout
-	if not menu_board.start_menu or menu_board.book_transition or menu.state != null or not menu_board.book.menu_loadable or menu_board.book.return_available:
+	if not menu_board.start_menu or menu_board.book_transition or menu.state != null or not menu_board.book.menu_loadable or menu_board.return_available:
 		fail("Return coin on closed cover")
 		return
 	menu_board.tap_cell(menu_board.project_menu("load"))
 	await create_timer(1.2).timeout
-	if menu.state == null or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.book.return_available:
+	if menu.state == null or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available:
 		fail("Resume exact deployment after returning")
 		return
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
+	if not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position) or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		fail("Return coin remains stationary in perspective reading view")
+		return
 	menu_board.tap_cell(menu_board.project_return_coin())
 	await create_timer(1.2).timeout
 	if not menu_board.start_menu or menu_board.book_transition or menu_board.book_focused or menu_board.book.opened or menu.state != null:
@@ -202,7 +209,7 @@ func _run() -> void:
 	var before_book_size: float = board.camera.size
 	board.toggle_book()
 	await create_timer(0.65).timeout
-	if not board.book_focused or not book.opened or book.busy or book.page_count() < 2:
+	if not board.book_focused or not book.opened or book.busy or book.page_count() < 2 or board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE or book.reading_tabs.get_child_count() != 6:
 		fail("Notebook opens and focuses")
 		return
 	board.tap_cell(book_point(board,Vector2(850,600)))
@@ -229,7 +236,7 @@ func _run() -> void:
 		return
 	board.tap_cell(book_point(board,Vector2(640,-65)))
 	await create_timer(0.65).timeout
-	if board.book_focused or book.opened or not board.camera.position.is_equal_approx(before_book_position) or not is_equal_approx(board.camera.size,before_book_size) or lab.state.combatActionsCompleted != 0 or lab.selected != null:
+	if board.book_focused or book.opened or board.camera.projection != Camera3D.PROJECTION_ORTHOGONAL or not board.camera.position.is_equal_approx(before_book_position) or not is_equal_approx(board.camera.size,before_book_size) or lab.state.combatActionsCompleted != 0 or lab.selected != null:
 		fail("Notebook close restores camera without game action")
 		return
 	board.reset_view(1.0)

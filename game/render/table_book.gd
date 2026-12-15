@@ -18,12 +18,8 @@ var menu_loadable := false
 var menu_coins: Node3D
 var menu_tabs: Node3D
 var menu_labels: Dictionary = {}
-var return_available := false
-var return_coin: Node3D
-var return_label: Label3D
-const RETURN_RADIUS := 0.53
-const RETURN_CLOSED := Vector3(1.34,0.385,1.30)
-const RETURN_OPEN := Vector3(-1.30,0.31,1.50)
+signal language_changed
+var reading_tabs: Node3D
 var title_original_position := Vector3.ZERO
 var title_original_scale := Vector3.ONE
 var opened := false
@@ -121,8 +117,8 @@ func set_state(value) -> void:
 
 func set_open(value: bool) -> void:
 	opened = value
-	if is_instance_valid(return_coin):
-		return_coin.hide()
+	if is_instance_valid(reading_tabs):
+		reading_tabs.visible = opened
 	if start_menu:
 		menu_coins.visible = not opened
 		menu_tabs.visible = not opened
@@ -145,7 +141,6 @@ func set_open(value: bool) -> void:
 			cover.hide()
 		else:
 			left_base.hide()
-		update_return_coin()
 	)
 
 func page_count() -> int:
@@ -208,6 +203,13 @@ func redraw() -> void:
 		canvas.remove_child(child)
 		child.queue_free()
 	targets.clear()
+	if is_instance_valid(reading_tabs):
+		remove_child(reading_tabs)
+		reading_tabs.queue_free()
+	reading_tabs = Node3D.new()
+	reading_tabs.name = "ReadingBookmarks"
+	reading_tabs.visible = opened
+	add_child(reading_tabs)
 	rect_at(Vector2.ZERO,Vector2(520,H),PAPER.darkened(0.035))
 	rect_at(Vector2(520,0),Vector2(520,H),PAPER)
 	rect_at(Vector2(515,0),Vector2(10,H),Color("#a88a60"))
@@ -219,7 +221,22 @@ func redraw() -> void:
 		var enabled := not start_menu or key == "options"
 		if not enabled:
 			color = Color("#a49b88")
-		action(key,tr_book("book.tab."+key),Rect2(1040,70+i*145,238,122),color,enabled,27)
+		var area := Rect2(1040,70+i*145,238,122)
+		if enabled:
+			targets[key] = area
+		var center := area.get_center()
+		var at := Vector3(center.x*0.005-2.6,0.275,center.y*0.005-2.1)
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(area.size.x*0.005,0.055,area.size.y*0.005)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.roughness = 1.0
+		mesh.material = mat
+		var tab := MeshInstance3D.new()
+		tab.mesh = mesh
+		tab.position = at
+		reading_tabs.add_child(tab)
+		menu_label(reading_tabs,at+Vector3.UP*0.031,tr_book("book.tab."+key),INK,0.0035,26)
 	label_at("TURN OVER",Vector2(40,40),Vector2(440,75),44,true)
 	label_at(tr_book("book.tab."+section),Vector2(40,145),Vector2(440,90),35,true)
 	rect_at(Vector2(62,245),Vector2(395,3),INK.lightened(0.3))
@@ -275,6 +292,7 @@ func activate(point: Vector2) -> void:
 		elif id == "language":
 			language = "en" if language == "es" else "es"
 			update_menu_labels()
+			language_changed.emit()
 			redraw()
 		elif id == "music":
 			if music.playing:
@@ -317,8 +335,6 @@ func menu_disc(parent: Node3D, at: Vector3, radius: float, height: float, color:
 	parent.add_child(node)
 
 func set_start_menu(active: bool, loadable: bool = false) -> void:
-	if active:
-		set_return_available(false)
 	start_menu = active
 	menu_loadable = loadable
 	var title: Node3D = $Cover/Title
@@ -370,8 +386,6 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 	update_menu_labels()
 
 func update_menu_labels() -> void:
-	if is_instance_valid(return_label):
-		return_label.text = tr_book("book.return.coin").replace("\\n","\n")
 	if not start_menu:
 		return
 	menu_labels["new"].text = tr_book("book.start.new").replace(" ","\n")
@@ -396,39 +410,3 @@ func menu_hit(origin: Vector3, direction: Vector3) -> String:
 	if hit != null and Rect2(2.72,-0.89,0.98,0.48).has_point(Vector2(hit.x,hit.z)):
 		return "options"
 	return ""
-
-
-# The same physical return coin stays accessible on the closed cover and on
-# the unused bottom of the left page while reading.
-func set_return_available(value: bool) -> void:
-	return_available = value
-	if value and not is_instance_valid(return_coin):
-		return_coin = Node3D.new()
-		return_coin.name = "ReturnCoin"
-		add_child(return_coin)
-		menu_disc(return_coin,Vector3.ZERO,RETURN_RADIUS,0.13,Color("#b88a43"))
-		menu_disc(return_coin,Vector3.UP*0.075,0.44,0.035,Color("#dfb76a"))
-		return_label = menu_label(return_coin,Vector3.UP*0.103,tr_book("book.return.coin").replace("\\n","\n"),INK,0.008,28)
-	if not start_menu:
-		var title: Node3D = $Cover/Title
-		title.position = title_original_position + (Vector3(0,0,-0.65) if value else Vector3.ZERO)
-		title.scale = title_original_scale * (0.62 if value else 1.0)
-	update_return_coin()
-
-func update_return_coin() -> void:
-	if not is_instance_valid(return_coin):
-		return
-	return_coin.position = RETURN_OPEN if opened else RETURN_CLOSED
-	return_coin.visible = return_available and not start_menu and not busy
-
-func return_point() -> Vector3:
-	return to_global((RETURN_OPEN if opened else RETURN_CLOSED)+Vector3.UP*0.10)
-
-func return_hit(origin: Vector3,direction: Vector3) -> bool:
-	if not return_available or start_menu or busy or not is_instance_valid(return_coin) or not return_coin.visible:
-		return false
-	var local_origin := to_local(origin)
-	var local_direction := global_transform.basis.inverse()*direction
-	var center := return_coin.position+Vector3.UP*0.10
-	var hit = Plane(Vector3.UP,center.y).intersects_ray(local_origin,local_direction)
-	return hit != null and Vector2(hit.x-center.x,hit.z-center.z).length() <= RETURN_RADIUS

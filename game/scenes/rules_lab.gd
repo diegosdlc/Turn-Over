@@ -235,7 +235,7 @@ func enter_game(action: String) -> void:
 		mission.select(0)
 		start_new()
 	board_3d.leave_start_menu(state.phase == "deployment")
-	board_3d.book.set_return_available(true)
+	board_3d.set_return_available(true)
 
 func return_to_menu() -> void:
 	if board_3d.start_menu or board_3d.book_transition or state == null or qa_fixture or skip_start_menu:
@@ -561,7 +561,7 @@ func report_table_web() -> void:
 	data["reserves"] = reserves
 	var coin_point: Vector2 = bounds.position+board_3d.project_coin()
 	data["coin"] = {"point":[coin_point.x,coin_point.y],"confirmable":board_3d.turn_coin.confirmable,"motion":board_3d.turn_coin.motion}
-	if board_3d.book.return_available:
+	if board_3d.return_available:
 		var return_point: Vector2 = bounds.position+board_3d.project_return_coin()
 		data["return_coin"] = [return_point.x,return_point.y]
 		data["book_open"] = board_3d.book_focused
