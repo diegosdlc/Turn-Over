@@ -1,6 +1,7 @@
 extends SubViewportContainer
 ## Presentation only: one logical cell = one world-space square; no gameplay rules here.
 signal cell_pressed(index: int)
+signal empty_table_pressed
 signal zoom_changed(factor: float)
 signal camera_changed
 
@@ -349,6 +350,8 @@ func tap_cell(local: Vector2) -> void:
 	var index = pick(local)
 	if index >= 0:
 		cell_pressed.emit(index)
+	else:
+		empty_table_pressed.emit()
 
 # Read raw touch before Control's mouse emulation. Track gestures even when a
 # finger leaves the board; UI buttons outside the board retain mouse emulation.
@@ -358,9 +361,11 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		# Initial touch over an overlay belongs to the GUI, not the table.
 		if event is InputEventScreenTouch and event.pressed and touches.is_empty() and is_instance_valid(input_overlay) and input_overlay.is_visible_in_tree():
-			var overlay_local: Vector2 = input_overlay.get_global_transform_with_canvas().affine_inverse()*event.position
-			if Rect2(Vector2.ZERO,input_overlay.size).has_point(overlay_local):
-				return
+			for child in input_overlay.get_children():
+				if child is Control and child.is_visible_in_tree():
+					var overlay_local: Vector2 = child.get_global_transform_with_canvas().affine_inverse()*event.position
+					if Rect2(Vector2.ZERO,child.size).has_point(overlay_local):
+						return
 		var local: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
 		if handle_touch(event,local):
 			get_viewport().set_input_as_handled()

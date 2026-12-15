@@ -79,3 +79,8 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Route touch input to the overlay before table gestures; update projection on camera changes.
 - [x] Add headless capture/destroy/cancel checks and browser mouse/touch confirmation.
 - [ ] Verify CI, Pages and physical touch interaction.
+
+### Split attack controls
+- [x] Green capture on left, red destroy on right, no cancellation button; dismiss via board tap.
+- [x] Limit touch hit areas to buttons and update headless/browser checks.
+- [ ] Verify first CI and physical tablet interaction.

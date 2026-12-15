@@ -115,13 +115,16 @@ func _run() -> void:
 	if not lab.attack_menu.visible or lab.pending.size()!=2 or lab.state.combatActionsCompleted!=1:
 		fail("Attack must wait for confirmation")
 		return
-	var before: Vector2 = lab.attack_menu.global_position
+	var before: Vector2 = lab.capture_button.global_position
+	if lab.attack_menu.get_child_count()!=2 or lab.capture_button.global_position.x>=lab.destroy_button.global_position.x:
+		fail("Two independent left/right attack buttons")
+		return
 	board.pan_between(middle,middle+Vector2(20,0))
-	if lab.attack_menu.global_position.is_equal_approx(before):
+	if lab.capture_button.global_position.is_equal_approx(before):
 		fail("Attack menu follows the target when the camera moves")
 		return
 	lab.zoom_reset.pressed.emit()
-	lab.cancel_attack_button.pressed.emit()
+	board.cell_pressed.emit(17)
 	if lab.attack_menu.visible or not lab.pending.is_empty() or lab.selected!="e-rook" or lab.state.combatActionsCompleted!=1:
 		fail("Cancel attack without consuming turn")
 		return

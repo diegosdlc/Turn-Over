@@ -24,7 +24,7 @@ Tabletop enlarged to 29.6 × 25 world units (2× original); 8×8 game grid and p
 
 ### Contextual attacks
 
-Removed the static capture/destroy buttons. Legal enemy-target attacks open a floating menu anchored to the target cell; choose Capturar, Destruir or Cancelar without spending the turn. Menu follows camera projection; touch over it belongs to GUI controls. Headless and browser tests updated; CI/device verification pending.
+Legal enemy-target attacks show two separate floating buttons: green Capturar on the left and red Destruir on the right. No Cancelar button; tapping the table dismisses the choices without consuming a turn or losing the selected attacker. Buttons follow camera projection; only their actual hit areas intercept touch. Headless and browser tests updated; CI/device verification pending.
 
 ## Legacy main baseline (reference)
 

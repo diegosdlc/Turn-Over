@@ -68,4 +68,4 @@ The editable Table node now scales X/Z by 2, making a 29.6 × 25 surface; marker
 
 ## Contextual attack menu
 
-Selecting a legal enemy-occupied destination opens an overlay next to the projected target with Capturar, Destruir and Cancelar. No action occurs until confirmation; cancellation keeps the attacking piece selected. The overlay follows pan/zoom and does not change board layout. Ordinary moves and deployment do not show it. Both choices use authoritative combat rules, including shields. Touch starts on the overlay are reserved for GUI controls.
+Selecting a legal enemy-occupied destination shows independent floating buttons: green Capturar on the left and red Destruir on the right. No Cancelar button; tap the table to dismiss the choices without spending a turn or changing the selected attacker. The buttons follow pan/zoom and do not change board layout; at an edge they shift to remain reachable. Ordinary moves and deployment do not show them. Both choices use authoritative combat rules, including shields. Only the two actual button rectangles intercept touch.

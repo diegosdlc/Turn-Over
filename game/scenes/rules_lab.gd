@@ -24,8 +24,7 @@ var status: Label
 var mission: OptionButton
 var capture_button: Button
 var destroy_button: Button
-var attack_menu: PanelContainer
-var cancel_attack_button: Button
+var attack_menu: Control
 var message = ""
 var content = Content.new()
 var content_ok = false
@@ -135,6 +134,10 @@ func _ready() -> void:
 	board_3d.camera_changed.connect(on_camera_changed)
 	update_zoom_ui(1.0)
 	board_3d.cell_pressed.connect(press_cell)
+	board_3d.empty_table_pressed.connect(func():
+		if not pending.is_empty():
+			cancel_attack()
+	)
 	board_3d.resized.connect(on_camera_changed)
 	status = Label.new()
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -153,42 +156,39 @@ func _ready() -> void:
 	start_new()
 
 func create_attack_menu() -> void:
-	# Sibling overlay: opening it never resizes the board.
-	attack_menu = PanelContainer.new()
+	# Two independent floating buttons. The gap stays transparent to input.
+	attack_menu = Control.new()
 	attack_menu.name = "AttackMenu"
-	attack_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	attack_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	attack_menu.z_index = 10
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#30271ff5")
-	style.border_color = Color("#bca77d")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	attack_menu.add_theme_stylebox_override("panel",style)
 	add_child(attack_menu)
-	var options := VBoxContainer.new()
-	options.add_theme_constant_override("separation",4)
-	attack_menu.add_child(options)
-	capture_button = Button.new()
-	capture_button.text = "Capturar"
-	capture_button.custom_minimum_size = Vector2(116,44)
-	capture_button.pressed.connect(choose.bind("capture"))
-	options.add_child(capture_button)
-	destroy_button = Button.new()
-	destroy_button.text = "Destruir"
-	destroy_button.custom_minimum_size = Vector2(116,44)
-	destroy_button.pressed.connect(choose.bind("destroy"))
-	options.add_child(destroy_button)
-	cancel_attack_button = Button.new()
-	cancel_attack_button.text = "Cancelar"
-	cancel_attack_button.custom_minimum_size = Vector2(116,44)
-	cancel_attack_button.pressed.connect(cancel_attack)
-	options.add_child(cancel_attack_button)
+	attack_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	capture_button = make_attack_button("Capturar","capture",Color("#327c45"))
+	destroy_button = make_attack_button("Destruir","destroy",Color("#b63d39"))
 	attack_menu.hide()
 	board_3d.input_overlay = attack_menu
+
+func make_attack_button(label: String,kind: String,color: Color) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.custom_minimum_size = Vector2(96,44)
+	button.size = button.custom_minimum_size
+	for visual in ["normal","hover","pressed"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = color.lightened(0.10) if visual == "hover" else (color.darkened(0.16) if visual == "pressed" else color)
+		style.border_color = color.darkened(0.28)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(8)
+		style.content_margin_left = 8
+		style.content_margin_right = 8
+		style.content_margin_top = 6
+		style.content_margin_bottom = 6
+		button.add_theme_stylebox_override(visual,style)
+	for font_state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(font_state,Color.WHITE)
+	button.pressed.connect(choose.bind(kind))
+	attack_menu.add_child(button)
+	return button
 
 func cancel_attack() -> void:
 	pending.clear()
@@ -213,15 +213,24 @@ func position_attack_menu() -> void:
 		attack_menu.hide()
 		return
 	attack_menu.show()
-	attack_menu.size = attack_menu.get_combined_minimum_size()
 	var anchor: Vector2 = bounds.position+local
-	var extent: Vector2 = attack_menu.size
-	var desired: Vector2 = anchor+Vector2(18,-extent.y*0.5)
-	if desired.x+extent.x > bounds.end.x-4:
-		desired.x = anchor.x-18-extent.x
+	var extent: Vector2 = Vector2(96,44)
+	var gap: float = clampf(board_3d.size.y / board_3d.camera.size * 0.42,14.0,32.0)
 	var low: Vector2 = bounds.position+Vector2(4,4)
 	var high: Vector2 = (bounds.end-extent-Vector2(4,4)).max(low)
-	attack_menu.global_position = desired.clamp(low,high)
+	# Clamp the pair together, preserving their left/right order at the edge.
+	var pair_width: float = extent.x*2.0+gap*2.0
+	var left_x: float = clampf(anchor.x-gap-extent.x,low.x,maxf(low.x,bounds.end.x-4.0-pair_width))
+	var row_y: float = clampf(anchor.y-extent.y*0.5,low.y,high.y)
+	# If the figure is near the edge, move the pair below/above it to keep it clear.
+	if absf(left_x+extent.x+gap-anchor.x)>gap:
+		row_y = clampf(anchor.y+gap,low.y,high.y)
+		if row_y < anchor.y+gap-1.0:
+			row_y = clampf(anchor.y-gap-extent.y,low.y,high.y)
+	capture_button.size = extent
+	destroy_button.size = extent
+	capture_button.global_position = Vector2(left_x,row_y)
+	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y)
 
 func update_zoom_ui(factor: float) -> void:
 	zoom_label.text = "%d%%" % roundi(factor * 100.0)
@@ -277,6 +286,9 @@ func reset_synthetic() -> void:
 
 func press_cell(i: int) -> void:
 	if state.finished:
+		return
+	if not pending.is_empty():
+		cancel_attack()
 		return
 	var x = i % 8
 	var y = int(i / 8.0)
@@ -465,7 +477,7 @@ func report_table_web() -> void:
 	var pan: Vector2 = board_3d.pan_offset
 	var attack_points := {}
 	if attack_menu.visible:
-		for button in [capture_button,destroy_button,cancel_attack_button]:
+		for button in [capture_button,destroy_button]:
 			var center: Vector2 = button.get_global_rect().get_center()
 			attack_points[button.text] = [center.x,center.y]
 	var data = {"attack_menu":attack_menu.visible,"attack_points":attack_points,"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}

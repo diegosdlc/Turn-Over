@@ -82,4 +82,4 @@ When the player selects a legal enemy-occupied destination with multiple attack 
 
 #### Scenario: Confirm or cancel attack
 - **WHEN** a legal attack destination is selected
-- **THEN** Capturar and Destruir are offered next to the target without executing an action until confirmation; Cancelar dismisses the menu without spending a turn and preserves the attacking piece selection. The menu follows the camera and does not appear for ordinary movement.
+- **THEN** a green Capturar button appears to the left of the target and a red Destruir button to its right, without executing an action until confirmation. Tapping the table outside these controls dismisses them without spending a turn and preserves the attacking piece selection. Buttons follow the camera, remain reachable near screen edges and do not appear for ordinary movement.

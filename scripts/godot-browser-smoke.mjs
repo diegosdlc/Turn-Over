@@ -92,9 +92,10 @@ try {
   await page.waitForFunction(()=>window.turnOverTableLab.attack_menu);
   lab = await page.evaluate(()=>window.turnOverTableLab);
   assert.equal(lab.actions,1);
-  assert.deepEqual(Object.keys(lab.attack_points).sort(),['Cancelar','Capturar','Destruir']);
+  assert.deepEqual(Object.keys(lab.attack_points).sort(),['Capturar','Destruir']);
+  assert.ok(lab.attack_points.Capturar[0] < lab.attack_points.Destruir[0]);
   await page.screenshot({path:'testing-artifacts/godot-attack-menu.png'});
-  await clickLogical(lab.attack_points.Cancelar,lab);
+  await clickLogical(lab.points[17],lab);
   await page.waitForFunction(()=>!window.turnOverTableLab.attack_menu);
   lab = await page.evaluate(()=>window.turnOverTableLab);
   assert.equal(lab.actions,1);
