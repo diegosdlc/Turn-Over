@@ -116,10 +116,15 @@ func _run() -> void:
 	if not board.book_focused or not book.opened or book.busy or book.page_count() < 2:
 		fail("Notebook opens and focuses")
 		return
-	board.tap_cell(book_point(board,Vector2(957,782)))
+	board.tap_cell(book_point(board,Vector2(850,600)))
 	await create_timer(0.5).timeout
 	if book.page != 1:
 		fail("Notebook page navigation")
+		return
+	board.tap_cell(book_point(board,Vector2(250,600)))
+	await create_timer(0.5).timeout
+	if book.page != 0:
+		fail("Notebook previous page")
 		return
 	board.tap_cell(book_point(board,Vector2(1159,421)))
 	if book.section != "mission" or book.page != 0:
@@ -133,7 +138,7 @@ func _run() -> void:
 	if book.language != "en" or book.tr_book("book.tab.rules") != "BASIC RULES":
 		fail("Notebook language control")
 		return
-	board.tap_cell(book_point(board,Vector2(260,782)))
+	board.tap_cell(book_point(board,Vector2(640,-65)))
 	await create_timer(0.65).timeout
 	if board.book_focused or book.opened or not board.camera.position.is_equal_approx(before_book_position) or not is_equal_approx(board.camera.size,before_book_size) or lab.state.combatActionsCompleted != 0 or lab.selected != null:
 		fail("Notebook close restores camera without game action")
