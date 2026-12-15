@@ -11,6 +11,7 @@ var status: Label
 var audio: AudioStreamPlayer
 var music_button: Button
 var storage_ok := false
+var table_button: Button
 
 func _ready() -> void:
 	levels = Levels.read_levels()
@@ -65,12 +66,16 @@ func _ready() -> void:
 	lab_button.text = "Probar motor de reglas"
 	lab_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/rules_lab.tscn"))
 	column.add_child(lab_button)
+	table_button = Button.new()
+	table_button.text = "Probar mesa 3D"
+	table_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/table_lab.tscn"))
+	column.add_child(table_button)
 	audio = AudioStreamPlayer.new()
 	audio.stream = load("res://staged/music.mp3") as AudioStream
 	audio.volume_db = -15.0
 	add_child(audio)
 	_refresh()
-	_report_web()
+	call_deferred("_report_web")
 
 func select_cell(index: int) -> void:
 	if index < 0 or index >= cells.size():
@@ -104,4 +109,9 @@ func _toggle_music() -> void:
 func _report_web() -> void:
 	if OS.has_feature("web"):
 		var state := {"ready": true, "levels": levels.size(), "selected": selected_cell, "write_ok": storage_ok, "audio_loaded": audio.stream != null, "audio_playing": audio.playing}
+		var r := table_button.get_global_rect()
+		var v := get_viewport().get_visible_rect().size
+		state["table_button"] = [r.get_center().x,r.get_center().y]
+		state["width"] = v.x
+		state["height"] = v.y
 		JavaScriptBridge.eval("window.turnOverMigrationSpike = " + JSON.stringify(state), true)

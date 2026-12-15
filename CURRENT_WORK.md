@@ -206,3 +206,8 @@ Added native campaign CSV loading and gameplay validation, faction-specific init
 ## 2026-12-15 — Godot 4.8 stable upgrade
 
 Owner requested compatibility check and upgrade. Godot 4.8 stable (released 2026-12-10) replaces 4.5.1 on migration/godot; pin editor, templates, project feature and active design/OpenSpec contracts together. Preserve Compatibility, single-thread Web, gameplay and original CSVs. Previous validated 4.5.1 baseline: 448e1831da626d85058b5530d5004df79ec66806, CI 49317558217 (success). New version must pass existing headless combat/deployment differential tests, lab initialization, Web export and Chromium smoke before preview publication. Real device and editor-on-Windows validation remain open. No changes to main, Wyrmalist or the JS engine.
+
+
+## 2026-12-15 — Optional 3D table spike
+
+Godot 4.8 upgrade CI 49520797815 passed. Owner requested a real 3D board and table at the previous isometric-like angle, homemade feel, no notebook for now. Added optional table_lab.tscn sharing rules_lab.gd and a presentation-only table_board.gd (low-poly primitive figures, wooden planks, layered card board, orthographic camera, ray-to-cell picking, short movement tween). Default to existing synthetic scenario for rapid combat, retain real CSV modes and the 2D reference lab. No gameplay/AI or production art changes. Browser smoke now exercises actual canvas clicks and records 3D screenshot; device performance and final look remain open. Preview gated by CI.

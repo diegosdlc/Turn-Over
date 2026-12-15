@@ -47,6 +47,7 @@ jobs:
           godot --headless --path game --script res://tests/smoke_test.gd
           godot --headless --path game --script res://tests/combat_parity.gd
           godot --headless --path game --script res://tests/deployment_parity.gd
+          godot --headless --path game --script res://tests/table_lab_smoke.gd
       - name: Export web single-threaded
         run: |
           mkdir -p "$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"
@@ -81,5 +82,5 @@ jobs:
         if: always()
         with:
           name: godot-browser-evidence
-          path: testing-artifacts/godot-spike.png
+          path: testing-artifacts/*.png
           if-no-files-found: ignore

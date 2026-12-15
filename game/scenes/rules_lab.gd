@@ -1,5 +1,8 @@
 extends Control
 ## Temporary manual two-sided rules laboratory, not production campaign UI.
+const TableBoard = preload("res://render/table_board.gd")
+@export var use_3d := false
+var board_3d: SubViewportContainer
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const EngineRules = preload("res://core/turn_engine.gd")
@@ -48,7 +51,7 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation",4)
 	margin.add_child(col)
 	var title = Label.new()
-	title.text = "LABORATORIO DE REGLAS · GODOT M2"
+	title.text = "TURN OVER · MESA 3D" if use_3d else "LABORATORIO DE REGLAS · GODOT M2"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	content_ok = content.load_all()
@@ -95,18 +98,24 @@ func _ready() -> void:
 	finish_button.text = "Confirmar"
 	finish_button.pressed.connect(finish_wave)
 	deployment_controls.add_child(finish_button)
-	var center = CenterContainer.new()
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(center)
-	var grid = GridContainer.new()
-	grid.columns = 8
-	center.add_child(grid)
-	for i in 64:
-		var cell = Button.new()
-		cell.custom_minimum_size = Vector2(42,42)
-		cell.pressed.connect(press_cell.bind(i))
-		grid.add_child(cell)
-		cells.append(cell)
+	if use_3d:
+		board_3d = TableBoard.new()
+		col.add_child(board_3d)
+		board_3d.cell_pressed.connect(press_cell)
+		board_3d.resized.connect(func(): call_deferred("report_table_web"))
+	else:
+		var center = CenterContainer.new()
+		center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(center)
+		var grid = GridContainer.new()
+		grid.columns = 8
+		center.add_child(grid)
+		for i in 64:
+			var cell = Button.new()
+			cell.custom_minimum_size = Vector2(42,42)
+			cell.pressed.connect(press_cell.bind(i))
+			grid.add_child(cell)
+			cells.append(cell)
 	status = Label.new()
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -131,6 +140,8 @@ func _ready() -> void:
 	carry_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(carry_label)
+	if use_3d:
+		mode.select(2)
 	start_new()
 
 func start_new() -> void:
@@ -330,6 +341,8 @@ func refresh() -> void:
 		for a in Moves.legal_actions(state):
 			if a.unitId == selected:
 				available[Vector2i(a.x,a.y)] = true
+	if use_3d and board_3d != null:
+		board_3d.sync(state,selected,available)
 	for i in cells.size():
 		var x = i % 8
 		var y = int(i / 8.0)
@@ -377,3 +390,20 @@ func refresh() -> void:
 		var team = state.deploymentTurn
 		status.text = "Oleada %d/3 · %s · %g/%g pts esta oleada · jugador %g/%g pts total\\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
 	update_deployment_ui()
+	if use_3d:
+		call_deferred("report_table_web")
+
+# Read-only browser diagnostics used by smoke tests; input still goes through
+# the actual canvas, selection and shared engine, never an injected action.
+func report_table_web() -> void:
+	if not OS.has_feature("web") or not use_3d or board_3d == null or not board_3d.initialized or state == null:
+		return
+	var points = []
+	for i in 64:
+		var u = state.active_at(i%8,floori(float(i)/8.0))
+		var height = 0.40 if u != null else 0.0
+		var p = board_3d.get_global_rect().position+board_3d.project_cell(i,height)
+		points.append([p.x,p.y])
+	var viewport_size = get_viewport().get_visible_rect().size
+	var data = {"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
+	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

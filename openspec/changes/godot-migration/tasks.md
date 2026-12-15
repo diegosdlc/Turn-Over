@@ -35,3 +35,9 @@ M2 first increment: combat core and campaign carryover implemented, differential
 
 
 M2 second increment adds actual CSV encounters, deployment, and continuous manual campaign lab. Keep M2 gate open until CI and manual testing confirm parity; AI profile evaluation is deferred to M3, as requested.
+
+
+### Optional 3D presentation spike (owner requested)
+- [x] Add separate editable scene and low-poly procedural presentation using existing manual lab controller.
+- [x] Preserve 2D reference and Web Compatibility; no notebook or AI.
+- [ ] Verify CI browser click/visual evidence and physical mobile performance; obtain owner visual approval before final art.

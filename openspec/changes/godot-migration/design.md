@@ -27,3 +27,8 @@ M0 baseline → M1 Web spike → M2 core → M3 AI → M4 UI → M5 persistence 
 ## Open Questions
 
 Minimum browser versions and test devices; measured loading/memory limits; cooperative search implementation; final asset/import pipeline; rollback save interchange; native targets and distribution. Resolve relevant items before corresponding gate, not by guessing.
+
+
+### Presentation experiment: 3D table
+
+Owner approved an optional low-poly 3D spike for a homemade tabletop look, with orthographic isometric-like camera and no notebook initially. Keep 2D reference and shared authoritative state/controller. Web Compatibility, no threads or costly real-time shadows. Render logical cells, units, obstacles, prisoner tokens and warnings; project mouse/touch to logical cells. Acceptance: headless integration, actual browser click and screenshot, then physical mobile profiling and visual approval. No production art or game-rule changes.

@@ -44,3 +44,7 @@ The rules lab now opens actual CSV encounters. Select **Niveles reales (presets)
 ## Engine upgrade
 
 Godot 4.8 stable is pinned for the editor and export templates. Existing checkouts can pull the migration branch, stage canonical data again and open game/project.godot with 4.8. Use matching 4.8 export templates; do not reuse 4.5.1 templates. Generated game/.godot is disposable. Previous validated 4.5.1 baseline: 448e1831da626d85058b5530d5004df79ec66806 (CI 49317558217). Compatibility renderer and single-thread Web export unchanged. See [official upgrade guides](https://docs.godotengine.org/en/stable/tutorials/migrating/index.html). Device validation remains required.
+
+## 3D presentation spike (optional)
+
+Select **Probar mesa 3D** from the main probe, or open `game/scenes/table_lab.tscn` and press F6. It starts with the existing synthetic combat encounter so movement can be tested immediately; switch to real levels or continuous campaign for deployment. The same rules lab controller and authoritative rules are used. Camera is orthographic with a fixed isometric-like angle; wooden table, layered card board and all six pieces are real low-poly meshes. Legal tiles, selected units, warning cells, walls and frozen tokens are visual state. Pieces tween between cells and mouse/touch picks resolve to logical coordinates. No notebook, production art, AI, dynamic shadows or new assets. Keep the 2D lab as a reference. WebGL Compatibility remains mandatory; real device performance and visual signoff pending.

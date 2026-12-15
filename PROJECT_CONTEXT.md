@@ -204,3 +204,8 @@ Aclaración de baseline: balance/ contiene seis CSV (cinco de producción y un p
 ## Godot migration branch — active engine version
 
 For the owner-requested migration PR #35, work on migration/godot rather than main. Godot 4.8 stable is the target pinned in the project feature, CI installer and matching export templates; retain GDScript, GL Compatibility and single-thread Web. The 4.5.1 baseline is preserved at 448e1831da626d85058b5530d5004df79ec66806. Require differential rule/deployment tests and Web smoke before publishing any updated build. Legacy main remains the production reference until approved release. See design-docs/GodotMigrationPlan.md and game/README.md.
+
+
+## Optional 3D presentation direction
+
+Owner requested a 3D table/board and figures with the existing isometric-like fixed composition and a homemade (casero) feel. Omit notebook from first spike. Preserve Web Compatibility and browser target. Rendering must remain a view of authoritative state; both 2D and 3D labs share controller and core engine, no gameplay changes. Use provisional low-poly meshes, cheap lighting, no real-time shadows; measure on actual mobile browsers before committing to production 3D art. `game/scenes/table_lab.tscn` is the optional test scene, not a release replacement.
