@@ -7,9 +7,13 @@ The migrated game SHALL remain playable from its existing GitHub Pages URL using
 - **WHEN** a player opens the release URL on a browser in the approved test matrix
 - **THEN** the game loads, receives mouse or touch input as applicable, and allows a campaign encounter to complete without installing a native app.
 
+#### Scenario: Direct 3D development entrypoint
+- **WHEN** the current development build starts in Godot or the browser
+- **THEN** the 3D table opens without a 2D launcher, alternative rules scene or return link; existing playtest modes remain available in that table.
+
 #### Scenario: Preview does not replace production
 - **WHEN** CI builds a migration branch or pull request
-- **THEN** it publishes a separate preview under the Pages subpath and preserves the stable JS deployment until release approval.
+- **THEN** it publishes a separate preview under the Pages subpath and preserves the last validated main deployment. The owner requested Godot-only development distribution at the existing Pages URL; this is not final release certification.
 
 ### Requirement: Logical parity
 The Godot engine SHALL preserve the baseline's legal actions, rules, objectives, deployment, campaign transitions, RNG semantics and documented exceptions without changing balance.
@@ -52,11 +56,11 @@ The migrated game SHALL preserve existing supported browser saves, settings and 
 - **THEN** the game reports unavailable persistence where applicable, provides a recovery/export path and never overwrites stable campaign data from a preview.
 
 ### Requirement: Verified and reversible release
-The production deployment SHALL remain unchanged until regression, differential, real-browser/device, data migration and approved performance gates are satisfied and the owner authorizes publication.
+The final production release SHALL NOT be certified until regression, differential, real-browser/device, data migration and approved performance gates are satisfied and the owner authorizes release. The owner has authorized the Godot 3D development build as the sole navigation and Pages development distribution before final certification.
 
 #### Scenario: Gate fails
 - **WHEN** any mandatory migration gate fails
-- **THEN** stable release remains on the validated JS build, or the previous build is restored if publication already occurred, and the failure is recorded.
+- **THEN** the last validated development build remains available (JS until the first validated Godot main export), or the previous build is restored if necessary, and the failure is recorded.
 
 #### Scenario: Release candidate approved
 - **WHEN** all migration gates have evidence and the owner approves release

@@ -2,7 +2,6 @@ extends SceneTree
 
 const Levels = preload("res://content/spike_levels.gd")
 const Store = preload("res://systems/spike_store.gd")
-const Scene = preload("res://scenes/spike.tscn")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -17,26 +16,13 @@ func _run() -> void:
 		_fail("Isolated storage round-trip")
 		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var scene = Scene.instantiate()
-	root.add_child(scene)
-	await process_frame
-	if scene.cells.size() != 64 or scene.audio.stream == null:
-		_fail("Scene grid and audio")
+	if ProjectSettings.get_setting("application/run/main_scene") != "res://scenes/table_lab.tscn":
+		_fail("3D main scene")
 		return
-	scene.cells[5].pressed.emit()
-	if scene.selected_cell != 5 or not scene.cells[5].button_pressed or not scene.storage_ok:
-		_fail("Button signal, selection, storage")
+	if not load("res://staged/music.mp3") is AudioStream:
+		_fail("Staged audio resource")
 		return
-	scene.queue_free()
-	await process_frame
-	var reopened = Scene.instantiate()
-	root.add_child(reopened)
-	await process_frame
-	if reopened.selected_cell != 5:
-		_fail("Scene restores isolated spike selection")
-		return
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Store.PATH))
-	print("PASS: real CSV, grid, input signal, audio resource, storage")
+	print("PASS: real CSV, isolated storage, audio resource and 3D entrypoint")
 	quit(0)
 
 func _fail(message: String) -> void:

@@ -2,7 +2,7 @@ name: Godot migration CI
 
 on:
   push:
-    branches: ['migration/godot']
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -56,11 +56,6 @@ jobs:
           for file in index.html index.js index.wasm index.pck; do
             test -s "$dest/$file"
           done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: turn-over-godot-web
-          path: ${{ runner.temp }}/site/Turn-Over/preview/migration-godot/
-          if-no-files-found: error
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -78,6 +73,11 @@ jobs:
             sleep 1
           done
           node scripts/godot-browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: turn-over-godot-web
+          path: ${{ runner.temp }}/site/Turn-Over/preview/migration-godot/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

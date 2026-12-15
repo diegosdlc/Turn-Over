@@ -32,7 +32,11 @@ Turn Over is a browser strategy game derived from chess vocabulary but governed 
 
 Keep authoritative rules/state separate from rendering and UI whenever practical.
 
-## Current architecture
+## Active architecture (2026-12-15)
+
+Godot `game/` is the active runtime. F5 and Web open `game/scenes/table_lab.tscn` directly; no 2D menu or rules-lab scene. Free scenario is the initial playtest; real presets and continuous campaign remain in the 3D UI. Pages uses validated Godot exports for main and PR previews. The JS sources below remain the differential oracle, not a second published navigation. Final campaign UX, AI, save migration and release gates are still outstanding.
+
+## Legacy reference architecture
 
 - `src/main.js` — application controller, lifecycle orchestration, deployment UI and turn resolution.
 - `src/core/` — game state, geometry, movement rules, campaign transition and evolution mechanics.
@@ -68,7 +72,7 @@ Detailed contracts:
 7. Human interaction and AI must consume the same authoritative legal-action generator.
 8. AI difficulty should be configurable per level without duplicating the AI.
 9. New pieces/rules should primarily extend the rules/move-generation layer.
-10. The game opens on a start screen and keeps in-progress session state separate from campaign progression.
+10. The current Godot development build opens directly on the 3D table. Keep in-progress session state separate from campaign progression; final UX remains pending.
 11. The UI language is paper-cut collage with pencil/handmade treatment.
 12. Playable factions are **Verde**, **Roja** and **Amarilla**; their special pieces are alfil, torre and caballo.
 13. A new starting band contains rey, reina, peón and the faction special piece. The tutorial opponent is always Verde.

@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="Turn Over — Godot migration"
-run/main_scene="res://scenes/spike.tscn"
+config/name="Turn Over"
+run/main_scene="res://scenes/table_lab.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]

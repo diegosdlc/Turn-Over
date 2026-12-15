@@ -1,7 +1,6 @@
 extends Control
 ## Temporary manual two-sided rules laboratory, not production campaign UI.
 const TableBoard = preload("res://render/table_board.gd")
-@export var use_3d := false
 var board_3d: SubViewportContainer
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
@@ -11,13 +10,11 @@ const Deploy = preload("res://core/deployment.gd")
 const Campaign = preload("res://core/campaign.gd")
 const LEVEL_IDS = ["tutorial-01","tutorial-02","tutorial-03","tutorial-04"]
 const FACTIONS = ["green","red","yellow"]
-const GLYPHS = {"king":"R","queen":"D","rook":"T","bishop":"A","knight":"C","pawn":"P"}
 const PROFILES = {"king":"king","queen":"queen","rook":"orthogonal","bishop":"diagonal","knight":"knight","pawn":"pawn"}
 
 var state
 var selected: Variant = null
 var pending: Array = []
-var cells: Array[Button] = []
 var status: Label
 var mission: OptionButton
 var capture_button: Button
@@ -51,14 +48,14 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation",4)
 	margin.add_child(col)
 	var title = Label.new()
-	title.text = "TURN OVER · MESA 3D" if use_3d else "LABORATORIO DE REGLAS · GODOT M2"
+	title.text = "TURN OVER · MESA 3D"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	content_ok = content.load_all()
 	var settings = HBoxContainer.new()
 	col.add_child(settings)
 	mode = OptionButton.new()
-	for name in ["Niveles reales (presets)","Campaña continua","Escenario libre anterior"]:
+	for name in ["Niveles reales (presets)","Campaña continua","Escenario libre"]:
 		mode.add_item(name)
 	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings.add_child(mode)
@@ -80,10 +77,6 @@ func _ready() -> void:
 	restart.text = "Reiniciar"
 	restart.pressed.connect(reset_lab)
 	top.add_child(restart)
-	var back = Button.new()
-	back.text = "Volver"
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/spike.tscn"))
-	top.add_child(back)
 	deployment_controls = HBoxContainer.new()
 	col.add_child(deployment_controls)
 	roster_menu = OptionButton.new()
@@ -98,24 +91,10 @@ func _ready() -> void:
 	finish_button.text = "Confirmar"
 	finish_button.pressed.connect(finish_wave)
 	deployment_controls.add_child(finish_button)
-	if use_3d:
-		board_3d = TableBoard.new()
-		col.add_child(board_3d)
-		board_3d.cell_pressed.connect(press_cell)
-		board_3d.resized.connect(func(): call_deferred("report_table_after_layout"))
-	else:
-		var center = CenterContainer.new()
-		center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		col.add_child(center)
-		var grid = GridContainer.new()
-		grid.columns = 8
-		center.add_child(grid)
-		for i in 64:
-			var cell = Button.new()
-			cell.custom_minimum_size = Vector2(42,42)
-			cell.pressed.connect(press_cell.bind(i))
-			grid.add_child(cell)
-			cells.append(cell)
+	board_3d = TableBoard.new()
+	col.add_child(board_3d)
+	board_3d.cell_pressed.connect(press_cell)
+	board_3d.resized.connect(func(): call_deferred("report_table_after_layout"))
 	status = Label.new()
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -140,8 +119,7 @@ func _ready() -> void:
 	carry_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(carry_label)
-	if use_3d:
-		mode.select(2)
+	mode.select(2)
 	start_new()
 
 func start_new() -> void:
@@ -186,7 +164,7 @@ func reset_synthetic() -> void:
 	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":10},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true}]},123)
 	selected = null
 	pending = []
-	message = "Juega ambos bandos. R rey · D reina · T torre · A alfil · C caballo · P peón."
+	message = "Juega ambos bandos. Selecciona una pieza y una casilla."
 	EngineRules.resolve(state)
 	refresh()
 
@@ -341,43 +319,7 @@ func refresh() -> void:
 		for a in Moves.legal_actions(state):
 			if a.unitId == selected:
 				available[Vector2i(a.x,a.y)] = true
-	if use_3d and board_3d != null:
-		board_3d.sync(state,selected,available)
-	for i in cells.size():
-		var x = i % 8
-		var y = int(i / 8.0)
-		var cell = cells[i]
-		var unit = state.active_at(x,y)
-		var frozen = state.prisoners_at(x,y)
-		var warning = state.pendingClosure != null and state.pendingClosure.x == x and state.pendingClosure.y == y
-		var color = Color("#d3c4a4") if (x+y)%2 == 0 else Color("#a89a7e")
-		var label = ""
-		if state.blocked(x,y):
-			label = "■"
-			color = Color("#65605a")
-		elif unit != null:
-			label = GLYPHS[unit.pieceType]
-			if unit.get("evolutionStage") == "evolved":
-				label += "+"
-			if unit.get("missionKing",false):
-				label += "*"
-			color = Color("#79b58d") if unit.team == "player" else Color("#d87d77")
-			if unit.id == selected:
-				color = Color("#f0d26c")
-		if not frozen.is_empty():
-			label += "·%d" % frozen.size()
-		if warning:
-			color = Color("#eaa54c")
-		if available.has(Vector2i(x,y)):
-			label += "•"
-			color = Color("#c1cf6e")
-		var style = StyleBoxFlat.new()
-		style.bg_color = color
-		style.set_corner_radius_all(3)
-		cell.add_theme_stylebox_override("normal",style)
-		cell.add_theme_color_override("font_color",Color("#1a1713"))
-		cell.text = label
-		cell.tooltip_text = "%d,%d" % [x,y]
+	board_3d.sync(state,selected,available)
 	capture_button.disabled = pending.is_empty()
 	destroy_button.disabled = pending.is_empty()
 	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
@@ -390,8 +332,7 @@ func refresh() -> void:
 		var team = state.deploymentTurn
 		status.text = "Oleada %d/3 · %s · %g/%g pts esta oleada · jugador %g/%g pts total\\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
 	update_deployment_ui()
-	if use_3d:
-		call_deferred("report_table_after_layout")
+	call_deferred("report_table_after_layout")
 
 # Read-only browser diagnostics used by smoke tests; input still goes through
 # the actual canvas, selection and shared engine, never an injected action.
@@ -404,7 +345,7 @@ func report_table_after_layout() -> void:
 		report_table_web()
 
 func report_table_web() -> void:
-	if not OS.has_feature("web") or not use_3d or board_3d == null or not board_3d.initialized or state == null or board_3d.size.x <= 0 or board_3d.size.y <= 0:
+	if not OS.has_feature("web") or board_3d == null or not board_3d.initialized or state == null or board_3d.size.x <= 0 or board_3d.size.y <= 0:
 		return
 	var points = []
 	for i in 64:

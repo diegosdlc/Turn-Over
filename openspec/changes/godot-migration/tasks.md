@@ -48,3 +48,10 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Add static-scene identity and material independence checks to existing headless smoke.
 - [ ] Verify new CI, editor camera preview and saved art edits; keep actual browser movement smoke and physical device checks.
 - [ ] Implement owner-approved 16:9 / 9:16 reference compositions with centered portrait and extendable background.
+
+
+### Godot-only development navigation (owner requested)
+- [x] Make the 3D table the main scene; remove the two obsolete 2D scenes and return navigation.
+- [x] Use successful Godot exports for Pages root and same-repository PR previews; keep JS only as parity reference.
+- [x] Update headless and browser smoke contracts to require direct 3D startup.
+- [ ] Verify CI, root Pages and PR preview, physical devices; final release gates remain open.

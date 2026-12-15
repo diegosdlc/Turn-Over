@@ -1,12 +1,16 @@
 # Turn Over — Current Work
 
-Last updated: 2026-11-30
+Last updated: 2026-12-15
 
 ## Project naming
 
 The official game name is **Turn Over**. Historical working names **Bandas del Tablero** and **Chess Project** are no longer product names. Existing browser-storage keys remain unchanged as legacy technical identifiers until an explicit migration is implemented.
 
-## Current main baseline
+## Godot main — current work
+
+Owner requested the 3D view as the sole navigation. Main scene is `table_lab.tscn`; removed both 2D prototype scenes and their return navigation. Existing free scenario remains the default, with real presets and continuous manual campaign in the same view. Pages publishes tested Godot exports for main and same-repo PRs; JS remains the parity oracle. CI and physical device validation are pending; AI, final UI and save migration are not complete.
+
+## Legacy main baseline (reference)
 
 `main` is the source of truth. Current gameplay already includes the tabletop level UI, faction selection, deployment, tutorial obstacles, reusable mechanics labs, facing-aware pieces, campaign progression and the first complete set of piece evolutions.
 

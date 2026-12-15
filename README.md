@@ -2,7 +2,7 @@
 
 Turn Over is a browser-based tactical board game built around chess-derived movement, faction-specific bands, capture/destroy choices, campaign recruitment, piece facing and persistent evolution.
 
-The repository is intentionally framework-light: gameplay is implemented with native JavaScript modules, HTML and CSS so mechanics can be iterated quickly and deployed as a static site.
+The active implementation is Godot 3D (`game/`), exported to Web using Compatibility and single-thread mode. The former JavaScript implementation is retained as a parity-test reference, not an alternative published game. The current Godot UI is still a manual playtest; AI, legacy saves and final UX remain migration tasks.
 
 ## Source of truth
 
@@ -17,17 +17,13 @@ Do not treat an old local checkout or chat transcript as authoritative over the 
 
 ## Running locally
 
-Serve the repository through HTTP rather than opening `index.html` directly with `file:///`. Runtime balancing tables are loaded from the `balance/` CSV directory, so a static HTTP server is required.
+Stage canonical data with `python3 scripts/stage-godot-content.py`, open `game/project.godot` in Godot 4.8 and run F5. The 3D table opens immediately. See [Godot development and web export](game/README.md).
 
-For example:
+## Distribution
 
-```bash
-python -m http.server 8000
-```
+GitHub Pages serves the successful main Godot export at the existing root URL and same-repository PR exports under `/preview/pr-<number>/`. Legacy JS commands and contracts below are retained for parity and historical reference.
 
-Then open `http://localhost:8000/`.
-
-## High-level structure
+## Legacy reference structure
 
 - `src/main.js` — app/encounter controller and UI orchestration.
 - `src/core/GameState.js` — encounter state, deployment lifecycle and reusable state operations.

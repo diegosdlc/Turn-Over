@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'migration/godot')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -36,6 +36,7 @@ jobs:
           fetch-depth: 0
 
       - name: Assemble stable site and PR previews
+        id: assemble
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -44,58 +45,52 @@ jobs:
           rm -rf _site
           mkdir -p _site
 
-          # Always publish the stable main branch at the Pages root.
-          git archive HEAD | tar -x -C _site
+          publish_build() {
+            local branch="$1" dest="$2" run build
+            # Only successful builds from this repository and the Godot CI workflow.
+            run=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/godot-migration.yml/runs" \
+              -f branch="$branch" -f status=success -F per_page=50 \
+              --jq '[.workflow_runs[] | select(.head_repository.full_name == .repository.full_name)] | first | .id // empty')
+            [[ -n "$run" ]] || return 1
+            build="$dest/builds/$run"
+            mkdir -p "$build"
+            if ! gh run download "$run" --repo "$GITHUB_REPOSITORY" --name turn-over-godot-web --dir "$build" || \
+              ! test -s "$build/index.html" || ! test -s "$build/index.js" || ! test -s "$build/index.wasm" || ! test -s "$build/index.pck"; then
+              rm -rf "$build"
+              return 1
+            fi
+            printf '%s\n' "$run" > "$dest/build-run.txt"
+            printf '%s\n' "$run" > "$build/build-run.txt"
+            printf '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=builds/%s/index.html"><title>Turn Over</title><p><a href="builds/%s/index.html">Abrir Turn Over</a></p></html>\n' "$run" "$run" > "$dest/index.html"
+          }
 
-          # Publish every open same-repository PR below /preview/pr-<number>/.
-          # Fork PRs are deliberately skipped so untrusted code is never served
-          # from the project's GitHub Pages origin.
-          mapfile -t prs < <(
-            gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
-              --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | .number'
-          )
-
+          # Never replace the deployed root until a validated main export exists.
+          if ! publish_build main _site; then
+            echo "No validated Godot main artifact; leaving existing Pages deployment untouched."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mapfile -t prs < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | .number')
           for pr in "${prs[@]}"; do
-            echo "Building preview for PR #${pr}"
-            git fetch --force --no-tags origin \
-              "pull/${pr}/head:refs/remotes/origin/pr-${pr}"
             dest="_site/preview/pr-${pr}"
             mkdir -p "$dest"
-            head_branch=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}" --jq '.head.ref')
-            if [[ "$head_branch" == "migration/godot" ]]; then
-              # Only use a successful same-repository CI artifact; never run PR code here.
-              # Keep the last successful build available while a newer commit is tested.
-              run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?branch=migration%2Fgodot&status=success&per_page=50" \
-                --jq '[.workflow_runs[] | select(.name == "Godot migration CI" and .head_repository.full_name == .repository.full_name)] | first | .id // empty')
-              if [[ -n "$run" ]] && gh run download "$run" --repo "$GITHUB_REPOSITORY" --name turn-over-godot-web --dir "$dest" && \
-                test -s "$dest/index.html" && test -s "$dest/index.js" && test -s "$dest/index.wasm" && test -s "$dest/index.pck"; then
-                echo "Published validated Godot build from run $run"
-                # Version the whole export, not just the HTML query string.
-                # Godot loads JS, WASM and PCK by relative URL; a cached PCK
-                # at the old path can otherwise show a previous game build.
-                mkdir -p "$dest/builds/$run"
-                find "$dest" -maxdepth 1 -type f -exec cp -t "$dest/builds/$run" -- {} +
-                printf '%s\n' "$run" > "$dest/build-run.txt"
-                printf '%s\n' "$run" > "$dest/builds/$run/build-run.txt"
-                printf '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=builds/%s/index.html"><title>Turn Over — Godot</title><p>Compilación %s · <a href="builds/%s/index.html">Abrir preview</a></p></html>\n' "$run" "$run" "$run" > "$dest/index.html"
-              else
-                rm -rf "$dest"
-                mkdir -p "$dest"
-                printf '%s\n' '<!doctype html><html lang="es"><meta charset="utf-8"><title>Turn Over — Godot</title><h1>Preview Godot pendiente</h1><p>Todavía no hay una compilación web validada disponible. Consulta GitHub Actions.</p></html>' > "$dest/index.html"
-              fi
-            else
-              git archive "refs/remotes/origin/pr-${pr}" | tar -x -C "$dest"
+            branch=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}" --jq '.head.ref')
+            if ! publish_build "$branch" "$dest"; then
+              printf '%s\n' '<!doctype html><html lang="es"><meta charset="utf-8"><title>Turn Over</title><h1>Preview Godot pendiente</h1><p>Consulta GitHub Actions.</p></html>' > "$dest/index.html"
             fi
           done
-
           touch _site/.nojekyll
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Configure Pages
+        if: steps.assemble.outputs.publish == 'true'
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Upload site
+        if: steps.assemble.outputs.publish == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -103,6 +98,7 @@ jobs:
       # The artifact upload API can complete before the Actions listing API
       # can see it. deploy-pages fails if the artifact is not indexed yet.
       - name: Wait for Pages artifact to be indexed
+        if: steps.assemble.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -126,5 +122,6 @@ jobs:
           exit 1
 
       - name: Deploy to GitHub Pages
+        if: steps.assemble.outputs.publish == 'true'
         id: deployment
         uses: actions/deploy-pages@v4

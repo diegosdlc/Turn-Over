@@ -9,17 +9,11 @@ page.on('pageerror', error => errors.push(error.message));
 page.on('console', msg => { if (msg.type() === 'error' || msg.type() === 'warning') console.log('Browser '+msg.type()+': '+msg.text()); });
 try {
   await page.goto('http://127.0.0.1:8765/Turn-Over/preview/migration-godot/index.html');
-  await page.waitForFunction(() => window.turnOverMigrationSpike?.ready, null, { timeout: 90000 });
-  await page.waitForFunction(() => { const s = window.turnOverMigrationSpike; return s?.table_button_rect?.[2] > 0 && s.table_button[1] > s.height * 0.8; }, null, {timeout: 15000});
-  const result = await page.evaluate(() => ({
-    ...window.turnOverMigrationSpike,
-    isolated: window.crossOriginIsolated
-  }));
-  assert.equal(result.levels, 4);
-  assert.equal(result.audio_loaded, true);
-  assert.equal(result.isolated, false);
+  await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.pieces===12,null,{timeout:90000});
+  assert.equal(await page.evaluate(()=>window.crossOriginIsolated),false);
+  assert.equal(await page.evaluate(()=>typeof window.turnOverMigrationSpike), "undefined");
   assert.deepEqual(errors, []);
-  console.log('PASS: exported Godot Web, real CSV and audio resource, no cross-origin isolation');
+  console.log("PASS: exported Godot Web opens directly in 3D, no cross-origin isolation");
   async function clickLogical(point, dimensions) {
     const rect = await page.locator('canvas').boundingBox();
     assert.ok(rect && dimensions.width > 0 && dimensions.height > 0);
@@ -33,9 +27,7 @@ try {
     await page.mouse.up();
   }
   await mkdir('testing-artifacts',{recursive:true});
-  await page.screenshot({path:'testing-artifacts/godot-spike.png'});
-  await clickLogical(result.table_button,result);
-  await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.pieces===12,null,{timeout:30000});
+  await page.screenshot({path:"testing-artifacts/godot-start-3d.png"});
   let lab = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(lab.points[54],lab);
   await page.waitForFunction(()=>window.turnOverTableLab?.selected==='p-knight',null,{timeout:10000});
@@ -48,7 +40,7 @@ try {
   assert.deepEqual(errors,[]);
   console.log('PASS: 3D table actual canvas selection and legal knight movement');
 } catch (error) {
-  console.log('Last diagnostics:',JSON.stringify(await page.evaluate(()=>({spike:window.turnOverMigrationSpike,lab:window.turnOverTableLab}))));
+  console.log('Last diagnostics:',JSON.stringify(await page.evaluate(()=>({lab:window.turnOverTableLab}))));
   throw error;
 } finally {
   await mkdir('testing-artifacts', { recursive: true });
