@@ -1,6 +1,6 @@
 ## 1. Baseline and viability
 - [ ] 1.1 Record JS SHA/build, npm test, fixtures/replays, known QA issues and save schemas; capture screenshots and performance baseline.
-- [ ] 1.2 Pin Godot 4.5.1/templates and create separate implementation branch with game/project.godot.
+- [x] 1.2 Pin Godot 4.8/templates and create separate implementation branch with game/project.godot.
 - [ ] 1.3 Export web spike with input, CSV, audio and storage; publish preview under Pages subpath, test real devices, set performance budgets and record gate decision.
 
 ## 2. Engine and content
@@ -26,3 +26,25 @@
 - [ ] 6.1 Review results, documentation, relative links and unresolved risks; obtain owner approval before stable release.
 - [ ] 6.2 Publish at current URL, smoke test and verify recoverable legacy build and data.
 - [ ] 6.3 Archive OpenSpec change only after validation; remove legacy runtime only as separate approved task.
+
+
+M0/M1: branch and pinned project/preset committed; see docs/GODOT_MIGRATION_BASELINE.md. Export, public preview, real devices and baseline evidence remain unverified until CI/results are reviewed; 1.1 and 1.3 remain open.
+
+
+M2 first increment: combat core and campaign carryover implemented, differential fixtures generated from JS, manual lab available; full deployment and production content loading still pending. Do not mark 2.1–2.3 complete until the full parity gate passes.
+
+
+M2 second increment adds actual CSV encounters, deployment, and continuous manual campaign lab. Keep M2 gate open until CI and manual testing confirm parity; AI profile evaluation is deferred to M3, as requested.
+
+
+### Optional 3D presentation spike (owner requested)
+- [x] Add separate editable scene and low-poly procedural presentation using existing manual lab controller.
+- [x] Preserve 2D reference and Web Compatibility; no notebook or AI.
+- [ ] Verify CI browser click/visual evidence and physical mobile performance; obtain owner visual approval before final art.
+
+
+### Editable art follow-up
+- [x] Author static tabletop, camera, environment, cells and reusable six piece scenes as editable .tscn resources; use them in the actual game.
+- [x] Add static-scene identity and material independence checks to existing headless smoke.
+- [ ] Verify new CI, editor camera preview and saved art edits; keep actual browser movement smoke and physical device checks.
+- [ ] Implement owner-approved 16:9 / 9:16 reference compositions with centered portrait and extendable background.

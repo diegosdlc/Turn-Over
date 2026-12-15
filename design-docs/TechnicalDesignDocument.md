@@ -7,7 +7,7 @@
 - Revisión: 2026-12-11
 
 ## 1. Contexto y restricciones
-Actual: HTML/CSS/JavaScript modular, Node para tests, sitio estático GitHub Pages. Web oficial, escritorio y móvil en navegador. Objetivo propuesto: Godot 4.5.1 estable + GDScript + Compatibility/WebGL 2 + export web monohilo, igual que [Wyrmalist](https://github.com/diegosdlc/Wyrmalist). No sustituir web por aplicación nativa. Licencias y matriz mínima de hardware pendientes.
+Actual: HTML/CSS/JavaScript modular, Node para tests, sitio estático GitHub Pages. Web oficial, escritorio y móvil en navegador. Objetivo propuesto: Godot 4.8 estable + GDScript + Compatibility/WebGL 2 + export web monohilo, siguiendo la arquitectura de [Wyrmalist](https://github.com/diegosdlc/Wyrmalist). No sustituir web por aplicación nativa. Licencias y matriz mínima de hardware pendientes.
 
 ## 2. Arquitectura
 Actual: src/core (GameState, rules, TurnEngine, evolución, campaña), src/ai, src/content, src/render, src/systems y controlador src/main.js. El motor y la IA comparten la transición autoritativa.
@@ -45,7 +45,7 @@ OpenSpec, GitHub, Node tests del legado; Godot headless y export templates fijad
 | ID | Decisión | Alternativas | Justificación | Estado |
 | --- | --- | --- | --- | --- |
 | TD-001 | Web como distribución oficial | Solo app nativa | Preservar acceso actual | Requisito |
-| TD-002 | Godot 4.5.1/GDScript/Compatibility | Mantener JS, otro motor | Stack común y export web | Propuesta |
+| TD-002 | Godot 4.8/GDScript/Compatibility | Mantener JS, otro motor | Stack común y export web | Propuesta |
 | TD-003 | Migración paralela y reversible | Reemplazo inmediato | Conservar producción y baseline | Propuesta |
 | TD-004 | Búsqueda cooperativa web | Worker externo, hilos | Evitar bloqueo sin cabeceras especiales | Propuesta; benchmark decide |
 | TD-005 | CSV y claves estables | Datos hardcodeados | Iteración de diseño y continuidad | Requisito existente |

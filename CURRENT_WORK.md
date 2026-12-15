@@ -176,3 +176,46 @@ The five runtime tactical profiles `balanced`, `defensive`, `interceptor`, `hunt
 ## 2026-12-11 — Alineación documental y plan Godot
 
 Se incorporan los cuatro documentos del toolkit en design-docs/, sus directrices y el cambio OpenSpec godot-migration. El port aún no se inicia. Siguiente paso de la migración: M0 (baseline, fixtures, navegador y rendimiento), seguido de M1 (spike Web monohilo). El backlog [QA](docs/QA_ROADMAP.md) permanece vigente, incluido QA-008. Main conserva JavaScript, assets, pruebas, balance y despliegue actuales. Los apartados históricos que describen 8 rondas de supervivencia y cuatro CSV no representan la configuración vigente; consultar balance/levels.csv (20 rondas) y las seis tablas. No se han ejecutado tests del motor en esta actualización documental.
+
+
+## 2026-12-14 — Godot migration initiated
+
+Branch migration/godot created from c1b7ff4. Initial Godot 4.5.1 project, single-thread Web preset, canonical CSV/music staging, technical grid/input/audio/storage probe and CI artifact workflow added. See [M0 evidence](docs/GODOT_MIGRATION_BASELINE.md) and [local workflow](game/README.md). M0/M1 remain open; public Pages preview, actual device tests, measurements, replay/save fixtures and approval pending. No legacy runtime, balance or stable deploy workflow changed.
+
+
+### Preview follow-up
+The initial CI run 49310793054 passed legacy tests and the Godot headless smoke test. Web export failed with a blank configuration error; enable ETC2/ASTC import (required by the mobile texture export option, as in Wyrmalist) and rerun. Browser verification remains pending until CI succeeds. The Pages publisher must use the compiled artifact, never the source archive, for the migration PR.
+
+
+### Preview CI: runner compatibility
+Run 49312100516 confirmed the ETC2/ASTC fix: headless tests, single-thread Web export and artifact upload all passed. Chromium dependency installation failed because ubuntu-latest resolved to Ubuntu 26.04, unsupported by Playwright 1.56.1. Pin the Godot Web job to ubuntu-24.04; keep the browser smoke test and successful-CI deployment gate. Production runtime unchanged. New CI and public preview verification pending.
+
+
+## M2 — Combat rules first increment
+
+M1 CI 49313279375 passed (legacy, Godot headless, export and Chromium); public prototype confirmed by owner. Full M0/M1 device and performance evidence remains open. Owner requested starting the rules port. Added pure combat state, legal action ordering, capture/destroy and single prisoner rescue, promotion/facing, rook shield, royal swap, four victory rules, skip/draw, seeded warning/closure and campaign carryover. Added JS-generated differential fixtures and a manually controlled synthetic rules lab in the preview. No AI or production deployment/level builder yet; development hooks, full CSV validation, save/replay migration and device tests remain pending. CI not yet verified for this increment. No changes to the legacy JS engine or stable release.
+
+Parity CI 49314884031: legacy tests passed; the JS fixture generator needed the existing Node file-fetch adapter for balance CSV imports. Added the same --import used in npm test. Re-run pending.
+
+
+## M2 — Production campaign and manual deployment
+
+Added native campaign CSV loading and gameplay validation, faction-specific initial/preset/carry rosters, actual formations/obstacles/objectives, manual enemy/player waves, cost quotas, locks, refunds, expanded knight deployment, and next-level carryover. Retained the original synthetic lab as a separate option. AI intentionally excluded; enemy wave partition is deterministic and manual placement required. Legacy saves/replay migration, full i18n/tutorial presentation and final UI remain later phases. Differential deployment tests and browser build pending CI. No change to stable game.
+
+
+## 2026-12-15 — Godot 4.8 stable upgrade
+
+Owner requested compatibility check and upgrade. Godot 4.8 stable (released 2026-12-10) replaces 4.5.1 on migration/godot; pin editor, templates, project feature and active design/OpenSpec contracts together. Preserve Compatibility, single-thread Web, gameplay and original CSVs. Previous validated 4.5.1 baseline: 448e1831da626d85058b5530d5004df79ec66806, CI 49317558217 (success). New version must pass existing headless combat/deployment differential tests, lab initialization, Web export and Chromium smoke before preview publication. Real device and editor-on-Windows validation remain open. No changes to main, Wyrmalist or the JS engine.
+
+
+## 2026-12-15 — Optional 3D table spike
+
+Godot 4.8 upgrade CI 49520797815 passed. Owner requested a real 3D board and table at the previous isometric-like angle, homemade feel, no notebook for now. Added optional table_lab.tscn sharing rules_lab.gd and a presentation-only table_board.gd (low-poly primitive figures, wooden planks, layered card board, orthographic camera, ray-to-cell picking, short movement tween). Default to existing synthetic scenario for rapid combat, retain real CSV modes and the 2D reference lab. No gameplay/AI or production art changes. Browser smoke now exercises actual canvas clicks and records 3D screenshot; device performance and final look remain open. Preview gated by CI.
+
+
+### 3D preview CI follow-up
+Run 49541226120 passed all headless tests and Web export but timed out entering the 3D scene in Chromium. Downloaded evidence (artifact 16879928172): before and after frames show the unchanged menu, not a 3D rendering error. Likely premature Control layout coordinates or compressed synthetic mouse input. Publish diagnostics only after two process frames and nonzero layout; refresh on button rect changes, use held mouse press, log actual canvas coordinates and browser errors. Keep the end-to-end menu/selection/movement test and successful-CI Pages gate intact. No gameplay changes; revalidation pending.
+
+
+## Editable 3D world and models
+CI 49552528898 passed actual Chromium 3D selection and movement; owner confirmed versioned Pages preview. Replaced procedural static art with a saved Node3D world and six reusable piece scenes using equivalent provisional geometry. Preserve authored base tile materials and camera size while adapting runtime highlights/fit. Dynamic obstacles and tokens remain procedural. Added scene identity/material isolation checks to the existing smoke test; new CI and local editor visual check pending. No changes to rules, stable release, or final layout.

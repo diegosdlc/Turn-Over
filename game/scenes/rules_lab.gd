@@ -1,0 +1,417 @@
+extends Control
+## Temporary manual two-sided rules laboratory, not production campaign UI.
+const TableBoard = preload("res://render/table_board.gd")
+@export var use_3d := false
+var board_3d: SubViewportContainer
+const State = preload("res://core/combat_state.gd")
+const Moves = preload("res://core/movement_rules.gd")
+const EngineRules = preload("res://core/turn_engine.gd")
+const Content = preload("res://content/campaign_content.gd")
+const Deploy = preload("res://core/deployment.gd")
+const Campaign = preload("res://core/campaign.gd")
+const LEVEL_IDS = ["tutorial-01","tutorial-02","tutorial-03","tutorial-04"]
+const FACTIONS = ["green","red","yellow"]
+const GLYPHS = {"king":"R","queen":"D","rook":"T","bishop":"A","knight":"C","pawn":"P"}
+const PROFILES = {"king":"king","queen":"queen","rook":"orthogonal","bishop":"diagonal","knight":"knight","pawn":"pawn"}
+
+var state
+var selected: Variant = null
+var pending: Array = []
+var cells: Array[Button] = []
+var status: Label
+var mission: OptionButton
+var capture_button: Button
+var destroy_button: Button
+var message = ""
+var content = Content.new()
+var content_ok = false
+var mode: OptionButton
+var faction: OptionButton
+var roster_menu: OptionButton
+var finish_button: Button
+var reserve_button: Button
+var next_button: Button
+var deployment_controls: HBoxContainer
+var carry_label: Label
+var carried: Array = []
+var prior_band: Array = []
+var roster_ids: Array = []
+var updating = false
+
+func piece(id: String,team: String,type: String,x: int,y: int,evolved: bool = false) -> Dictionary:
+	return {"id":id,"team":team,"pieceType":type,"moveProfile":PROFILES[type],"evolutionProfile":"royal" if type in ["king","queen"] else type,"facing":"north" if team == "player" else "south","evolutionStage":"evolved" if evolved else "base","x":x,"y":y}
+
+func _ready() -> void:
+	var margin = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["top","bottom","left","right"]:
+		margin.add_theme_constant_override("margin_"+side,8)
+	add_child(margin)
+	var col = VBoxContainer.new()
+	col.add_theme_constant_override("separation",4)
+	margin.add_child(col)
+	var title = Label.new()
+	title.text = "TURN OVER · MESA 3D" if use_3d else "LABORATORIO DE REGLAS · GODOT M2"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	content_ok = content.load_all()
+	var settings = HBoxContainer.new()
+	col.add_child(settings)
+	mode = OptionButton.new()
+	for name in ["Niveles reales (presets)","Campaña continua","Escenario libre anterior"]:
+		mode.add_item(name)
+	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings.add_child(mode)
+	faction = OptionButton.new()
+	for name in ["Verde","Roja","Amarilla"]:
+		faction.add_item(name)
+	settings.add_child(faction)
+	mode.item_selected.connect(func(_i): start_new())
+	faction.item_selected.connect(func(_i): start_new())
+	var top = HBoxContainer.new()
+	col.add_child(top)
+	mission = OptionButton.new()
+	for name in ["Destrucción","Escolta","Captura","Supervivencia"]:
+		mission.add_item(name)
+	mission.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mission.item_selected.connect(func(_i): start_new())
+	top.add_child(mission)
+	var restart = Button.new()
+	restart.text = "Reiniciar"
+	restart.pressed.connect(reset_lab)
+	top.add_child(restart)
+	var back = Button.new()
+	back.text = "Volver"
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/spike.tscn"))
+	top.add_child(back)
+	deployment_controls = HBoxContainer.new()
+	col.add_child(deployment_controls)
+	roster_menu = OptionButton.new()
+	roster_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster_menu.item_selected.connect(select_roster)
+	deployment_controls.add_child(roster_menu)
+	reserve_button = Button.new()
+	reserve_button.text = "Retirar"
+	reserve_button.pressed.connect(return_reserve)
+	deployment_controls.add_child(reserve_button)
+	finish_button = Button.new()
+	finish_button.text = "Confirmar"
+	finish_button.pressed.connect(finish_wave)
+	deployment_controls.add_child(finish_button)
+	if use_3d:
+		board_3d = TableBoard.new()
+		col.add_child(board_3d)
+		board_3d.cell_pressed.connect(press_cell)
+		board_3d.resized.connect(func(): call_deferred("report_table_after_layout"))
+	else:
+		var center = CenterContainer.new()
+		center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(center)
+		var grid = GridContainer.new()
+		grid.columns = 8
+		center.add_child(grid)
+		for i in 64:
+			var cell = Button.new()
+			cell.custom_minimum_size = Vector2(42,42)
+			cell.pressed.connect(press_cell.bind(i))
+			grid.add_child(cell)
+			cells.append(cell)
+	status = Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(status)
+	var controls = HBoxContainer.new()
+	col.add_child(controls)
+	capture_button = Button.new()
+	capture_button.text = "Capturar"
+	capture_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	capture_button.pressed.connect(choose.bind("capture"))
+	controls.add_child(capture_button)
+	destroy_button = Button.new()
+	destroy_button.text = "Destruir"
+	destroy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	destroy_button.pressed.connect(choose.bind("destroy"))
+	controls.add_child(destroy_button)
+	next_button = Button.new()
+	next_button.text = "Siguiente nivel"
+	next_button.pressed.connect(next_level)
+	col.add_child(next_button)
+	carry_label = Label.new()
+	carry_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(carry_label)
+	if use_3d:
+		mode.select(2)
+	start_new()
+
+func start_new() -> void:
+	carried = []
+	prior_band = []
+	if mode.selected == 1:
+		mission.select(0)
+	reset_lab()
+
+func next_level() -> void:
+	if not state.finished or state.turnResult.winner != "player" or mode.selected != 1:
+		return
+	var next = state.level.get("nextLevelId")
+	if next == null:
+		return
+	carried = Campaign.next_band(state.units,state.level.id)
+	prior_band = carried.duplicate(true)
+	mission.select(LEVEL_IDS.find(next))
+	reset_lab()
+
+func reset_lab() -> void:
+	if mode.selected == 2:
+		reset_synthetic()
+		return
+	if not content_ok:
+		status.text = "Error de CSV: "+content.error
+		return
+	var definition = content.build(LEVEL_IDS[mission.selected],FACTIONS[faction.selected],carried,mode.selected == 0)
+	state = State.new(definition)
+	selected = null
+	pending = []
+	message = "Despliega ambos bandos manualmente. Selecciona una pieza y una casilla."
+	refresh()
+
+func reset_synthetic() -> void:
+	var kind = ["elimination","escort-king","capture-king","survive"][mission.selected]
+	var units = [piece("p-king","player","king",3,6,true),piece("p-queen","player","queen",4,6,true),piece("p-rook","player","rook",1,5),piece("p-bishop","player","bishop",5,5,true),piece("p-knight","player","knight",6,6),piece("p-pawn","player","pawn",2,4),piece("e-king","enemy","king",4,1,true),piece("e-queen","enemy","queen",3,1,true),piece("e-rook","enemy","rook",1,2,true),piece("e-bishop","enemy","bishop",5,2),piece("e-knight","enemy","knight",6,1),piece("e-pawn","enemy","pawn",2,3,true)]
+	if kind == "escort-king":
+		var escort = piece("mission","player","king",2,7)
+		escort["missionKing"] = true
+		units.append(escort)
+	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":10},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true}]},123)
+	selected = null
+	pending = []
+	message = "Juega ambos bandos. R rey · D reina · T torre · A alfil · C caballo · P peón."
+	EngineRules.resolve(state)
+	refresh()
+
+func press_cell(i: int) -> void:
+	if state.finished:
+		return
+	var x = i % 8
+	var y = int(i / 8.0)
+	var unit = state.active_at(x,y)
+	if state.phase == "deployment":
+		var chosen = state.unit_by_id(selected)
+		if chosen != null and Deploy.place(state,chosen,x,y):
+			message = "Pieza colocada. Puedes recolocarla hasta confirmar."
+			selected = null
+			state.selectedId = null
+		elif unit != null and unit.team == state.deploymentTurn and not Deploy.committed(state,unit):
+			selected = unit.id
+			state.selectedId = selected
+		else:
+			message = "Casilla o pieza no disponible para esta oleada."
+		refresh()
+		return
+	if selected != null:
+		var choices = []
+		for a in Moves.legal_actions(state):
+			if a.unitId == selected and a.x == x and a.y == y:
+				choices.append(a)
+		if choices.size() > 1:
+			pending = choices
+			message = "Elige capturar o destruir."
+			refresh()
+			return
+		if choices.size() == 1:
+			execute(choices[0])
+			return
+	pending = []
+	selected = unit.id if unit != null and unit.team == state.currentTurn else null
+	refresh()
+
+func enemy_wave_ids() -> Array:
+	return Deploy.enemy_plan(state).waves[state.deploymentRound-1]
+
+func select_roster(index: int) -> void:
+	if updating or state == null or state.phase != "deployment":
+		return
+	selected = roster_ids[index-1] if index > 0 else null
+	state.selectedId = selected
+	refresh()
+
+func return_reserve() -> void:
+	if Deploy.reserve(state,state.unit_by_id(selected),true):
+		selected = null
+		state.selectedId = null
+		message = "Pieza retirada; puntos devueltos."
+		refresh()
+
+func enemy_wave_ready() -> bool:
+	for id in enemy_wave_ids():
+		var u = state.unit_by_id(id)
+		if u.inReserve:
+			return false
+	return true
+
+func finish_wave() -> void:
+	if state.phase != "deployment":
+		return
+	if state.deploymentTurn == "enemy":
+		if not enemy_wave_ready():
+			return
+		Deploy.finish_enemy(state)
+	elif state.deploymentRound < 3:
+		if not Deploy.can_finish(state):
+			return
+		Deploy.advance(state)
+	else:
+		if not Deploy.begin(state):
+			return
+		EngineRules.resolve(state)
+	selected = null
+	state.selectedId = null
+	message = "Combate: selecciona una pieza y su destino." if state.phase == "play" else "Nueva oleada."
+	refresh()
+
+func update_deployment_ui() -> void:
+	var deploying = state.phase == "deployment"
+	deployment_controls.visible = deploying
+	capture_button.visible = not deploying
+	destroy_button.visible = not deploying
+	next_button.visible = mode.selected == 1 and state.finished and state.turnResult != null and state.turnResult.winner == "player" and state.level.get("nextLevelId") != null
+	carry_label.text = ""
+	if mode.selected == 1 and not prior_band.is_empty():
+		var names = []
+		for u in prior_band:
+			names.append(u.pieceType+("+" if u.evolutionStage == "evolved" else ""))
+		carry_label.text = "Banda heredada: "+", ".join(names)
+	if state.finished and mode.selected == 1 and state.turnResult.winner == "player" and state.level.get("nextLevelId") == null:
+		carry_label.text = "Campaña completada."
+	if not deploying:
+		return
+	updating = true
+	roster_ids = []
+	roster_menu.clear()
+	roster_menu.add_item("Seleccionar pieza")
+	var enemy_ids = enemy_wave_ids() if state.deploymentTurn == "enemy" else []
+	var selected_index = 0
+	for u in Deploy.roster(state,state.deploymentTurn):
+		if u.get("missionKing",false) or Deploy.committed(state,u) or (state.deploymentTurn == "enemy" and not enemy_ids.has(u.id)):
+			continue
+		var text = u.name + ("+" if u.evolutionStage == "evolved" else "") + " · %g pts" % Deploy.cost(state,u)
+		text += " (reserva)" if u.inReserve else " (colocada)"
+		if not Deploy.affordable(state,u):
+			text += " · sin puntos"
+		roster_ids.append(u.id)
+		roster_menu.add_item(text)
+		if selected == u.id:
+			selected_index = roster_ids.size()
+	roster_menu.select(selected_index)
+	updating = false
+	var chosen = state.unit_by_id(selected)
+	reserve_button.disabled = chosen == null or chosen.inReserve or Deploy.committed(state,chosen)
+	finish_button.text = "Iniciar combate" if state.deploymentRound == 3 and state.deploymentTurn == "player" else "Confirmar oleada"
+	finish_button.disabled = not (enemy_wave_ready() if state.deploymentTurn == "enemy" else Deploy.can_finish(state))
+
+func choose(kind: String) -> void:
+	for a in pending:
+		if a.kind == kind:
+			execute(a)
+			return
+
+func execute(action: Dictionary) -> void:
+	var result = EngineRules.play(state,action)
+	if result == null:
+		return
+	selected = null
+	pending = []
+	message = "Acción: "+action.kind
+	if result.transition.rejected:
+		message += " · escudo de torre"
+	if result.lifecycle.get("skippedTeam") != null:
+		message += " · turno omitido: "+result.lifecycle.skippedTeam
+	refresh()
+
+func refresh() -> void:
+	var available = {}
+	if selected != null and state.phase == "deployment":
+		var chosen = state.unit_by_id(selected)
+		for y in state.size():
+			for x in state.size():
+				if Deploy.can_place(state,chosen,x,y):
+					available[Vector2i(x,y)] = true
+	elif selected != null:
+		for a in Moves.legal_actions(state):
+			if a.unitId == selected:
+				available[Vector2i(a.x,a.y)] = true
+	if use_3d and board_3d != null:
+		board_3d.sync(state,selected,available)
+	for i in cells.size():
+		var x = i % 8
+		var y = int(i / 8.0)
+		var cell = cells[i]
+		var unit = state.active_at(x,y)
+		var frozen = state.prisoners_at(x,y)
+		var warning = state.pendingClosure != null and state.pendingClosure.x == x and state.pendingClosure.y == y
+		var color = Color("#d3c4a4") if (x+y)%2 == 0 else Color("#a89a7e")
+		var label = ""
+		if state.blocked(x,y):
+			label = "■"
+			color = Color("#65605a")
+		elif unit != null:
+			label = GLYPHS[unit.pieceType]
+			if unit.get("evolutionStage") == "evolved":
+				label += "+"
+			if unit.get("missionKing",false):
+				label += "*"
+			color = Color("#79b58d") if unit.team == "player" else Color("#d87d77")
+			if unit.id == selected:
+				color = Color("#f0d26c")
+		if not frozen.is_empty():
+			label += "·%d" % frozen.size()
+		if warning:
+			color = Color("#eaa54c")
+		if available.has(Vector2i(x,y)):
+			label += "•"
+			color = Color("#c1cf6e")
+		var style = StyleBoxFlat.new()
+		style.bg_color = color
+		style.set_corner_radius_all(3)
+		cell.add_theme_stylebox_override("normal",style)
+		cell.add_theme_color_override("font_color",Color("#1a1713"))
+		cell.text = label
+		cell.tooltip_text = "%d,%d" % [x,y]
+	capture_button.disabled = pending.is_empty()
+	destroy_button.disabled = pending.is_empty()
+	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
+	if state.finished:
+		turn = "FIN: "+str(state.turnResult.winner)+" · "+state.turnResult.reason
+	status.text = "%s | acción %d | rondas %d\\n%s" % [turn,state.combatActionsCompleted,state.roundsElapsed,message]
+	if state.rules().get("victory") == "survive" and state.phase == "play":
+		status.text += " · quedan %d rondas" % max(0,state.rules().get("surviveRounds",20)-state.roundsElapsed)
+	if state.phase == "deployment":
+		var team = state.deploymentTurn
+		status.text = "Oleada %d/3 · %s · %g/%g pts esta oleada · jugador %g/%g pts total\\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
+	update_deployment_ui()
+	if use_3d:
+		call_deferred("report_table_after_layout")
+
+# Read-only browser diagnostics used by smoke tests; input still goes through
+# the actual canvas, selection and shared engine, never an injected action.
+func report_table_after_layout() -> void:
+	if not OS.has_feature("web"):
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree():
+		report_table_web()
+
+func report_table_web() -> void:
+	if not OS.has_feature("web") or not use_3d or board_3d == null or not board_3d.initialized or state == null or board_3d.size.x <= 0 or board_3d.size.y <= 0:
+		return
+	var points = []
+	for i in 64:
+		var u = state.active_at(i%8,floori(float(i)/8.0))
+		var height = 0.40 if u != null else 0.0
+		var p = board_3d.get_global_rect().position+board_3d.project_cell(i,height)
+		points.append([p.x,p.y])
+	var viewport_size = get_viewport().get_visible_rect().size
+	var data = {"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
+	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

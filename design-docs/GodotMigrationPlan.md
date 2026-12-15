@@ -1,9 +1,9 @@
 # Plan de migración — Turn Over a Godot
 
-- Estado: propuesta; implementación no iniciada.
+- Estado: iniciada en migration/godot; M0/M1 en curso, gates pendientes. See [baseline](../docs/GODOT_MIGRATION_BASELINE.md) and [spike](../game/README.md).
 - Fecha: 2026-12-11.
 - Baseline: [Turn Over @ f35cf97](https://github.com/diegosdlc/Turn-Over/tree/f35cf972292074aae1a9124a1fab537c1d6e18dc).
-- Arquitectura de referencia: [Wyrmalist](https://github.com/diegosdlc/Wyrmalist), Godot 4.5.1 estable, GDScript, Compatibility, Web sin hilos.
+- Arquitectura de referencia: [Wyrmalist](https://github.com/diegosdlc/Wyrmalist), Godot 4.8 estable para Turn Over (Wyrmalist sirvió como referencia inicial con 4.5.1), GDScript, Compatibility, Web sin hilos.
 - Requisito no negociable: navegador como plataforma oficial. GitHub Pages y previews por rama/PR. No introducir cambios de reglas o balance como parte del port.
 
 ## Estrategia
@@ -72,7 +72,7 @@ Registrar hardware, navegador, commit, seed, perfil IA y datos. Comparar JS/Godo
 
 ## CI, despliegue y rollback
 
-- Mantener pipeline Node actual hasta publicar. Añadir import Godot headless, tests, export release Web con templates 4.5.1 fijadas, validación de artefactos, smoke browser y publicación de preview.
+- Mantener pipeline Node actual hasta publicar. Añadir import Godot headless, tests, export release Web con templates 4.8 fijadas, validación de artefactos, smoke browser y publicación de preview.
 - Web export index.html y archivos asociados bajo subruta, HTTPS, MIME WASM y sin rutas absolutas erróneas. Mantener /preview/ y /preview/pr-<n>/, agregar preview por rama sin colisión; validar limpieza/actualización y producción intacta.
 - Separar namespaces de guardado y cachés de previews. Evitar sobrescribir sesión activa del juego estable. Reusar patrón de Wyrmalist, no copiar workflows sin adaptar rutas, permisos y protección de ramas.
 - Antes de activar Godot: registrar SHA/build legacy y estrategia de recuperación de guardados. Ensayar redeploy de legacy; si falla gate, revertir publicación, conservar diagnóstico y corregir en rama. La publicación y retirada del legado requieren aprobación explícita.
@@ -81,4 +81,4 @@ Registrar hardware, navegador, commit, seed, perfil IA y datos. Comparar JS/Godo
 No rediseñar reglas, balance, narrativa ni arte final durante el port; no introducir multijugador, backend ni cuentas; no comprometer fecha o soporte nativo sin pruebas. Las mejoras de QA y diseño existentes siguen su backlog.
 
 ## Fuentes
-[QA roadmap](../docs/QA_ROADMAP.md), [replay](../docs/REPLAY.md), [determinismo](../docs/DETERMINISM.md), [balance](../docs/BALANCE.md), [localización](../docs/LOCALIZATION.md), [Godot 4.5 export web](https://docs.godotengine.org/en/4.5/tutorials/export/exporting_for_web.html), [JavaScriptBridge](https://docs.godotengine.org/en/4.5/classes/class_javascriptbridge.html), [FileAccess](https://docs.godotengine.org/en/4.5/classes/class_fileaccess.html).
+[QA roadmap](../docs/QA_ROADMAP.md), [replay](../docs/REPLAY.md), [determinismo](../docs/DETERMINISM.md), [balance](../docs/BALANCE.md), [localización](../docs/LOCALIZATION.md), [Godot 4.8 export web](https://docs.godotengine.org/en/4.8/tutorials/export/exporting_for_web.html), [JavaScriptBridge](https://docs.godotengine.org/en/4.8/classes/class_javascriptbridge.html), [FileAccess](https://docs.godotengine.org/en/4.8/classes/class_fileaccess.html).

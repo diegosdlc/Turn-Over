@@ -9,7 +9,7 @@ Current JS game has shared authoritative rules and transition, deterministic nod
 
 ## Decisions
 
-1. Pin Godot 4.5.1 and matching templates, Compatibility renderer, Web threads disabled. Alternative: retain JS if web gate fails.
+1. Pin Godot 4.8 and matching templates, Compatibility renderer, Web threads disabled. Alternative: retain JS if web gate fails.
 2. Keep pure logical GDScript independent of scenes and share it with AI; compare with JS fixtures before porting UI.
 3. Prototype resumable search with frame budgets; use alternative only with measured performance and unchanged gameplay contract.
 4. Keep CSV source singular, preserve IDs; stage/include data in exports and validate on real Pages.
@@ -27,3 +27,12 @@ M0 baseline → M1 Web spike → M2 core → M3 AI → M4 UI → M5 persistence 
 ## Open Questions
 
 Minimum browser versions and test devices; measured loading/memory limits; cooperative search implementation; final asset/import pipeline; rollback save interchange; native targets and distribution. Resolve relevant items before corresponding gate, not by guessing.
+
+
+### Presentation experiment: 3D table
+
+Owner approved an optional low-poly 3D spike for a homemade tabletop look, with orthographic isometric-like camera and no notebook initially. Keep 2D reference and shared authoritative state/controller. Web Compatibility, no threads or costly real-time shadows. Render logical cells, units, obstacles, prisoner tokens and warnings; project mouse/touch to logical cells. Acceptance: headless integration, actual browser click and screenshot, then physical mobile profiling and visual approval. No production art or game-rule changes.
+
+
+### Editable scene architecture
+Use an authored Node3D tabletop scene for static environment, camera and meshes and six PackedScene piece models. The runtime viewport adapter instantiates the same files edited by the artist; state drives pieces, positions, faction/team palette, markers, and highlights. Preserve fixed logical cell coordinates and paths. Keep dynamic obstacles/tokens and lab UI procedural for now. Owner-approved responsive target is fixed 16:9 and 9:16 reference compositions with uniform fit and extended table; portrait centered on vertical axis, not device-specific layouts. Responsive implementation remains separate.

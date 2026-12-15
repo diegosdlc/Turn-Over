@@ -199,3 +199,19 @@ Adoptar [Game Design Toolkit @ 53c38e8](https://github.com/diegosdlc/game-design
 El navegador sigue siendo plataforma de distribución oficial. [Plan Godot](design-docs/GodotMigrationPlan.md) y [cambio OpenSpec](openspec/changes/godot-migration/proposal.md) proponen una migración paralela, sin sustituir el runtime de main hasta obtener evidencia de paridad y aprobación. Para la implementación de la migración usar rama independiente según ese plan; el flujo habitual no cambia para esta actualización documental.
 
 Aclaración de baseline: balance/ contiene seis CSV (cinco de producción y un preset); los valores históricos de supervivencia en este documento no son normativos. levels.csv actualmente indica 24 puntos del jugador y 20 rondas; la desigualdad con el rival es intencional. Consultar CSV y tests antes de cambiar reglas.
+
+
+## Godot migration branch — active engine version
+
+For the owner-requested migration PR #35, work on migration/godot rather than main. Godot 4.8 stable is the target pinned in the project feature, CI installer and matching export templates; retain GDScript, GL Compatibility and single-thread Web. The 4.5.1 baseline is preserved at 448e1831da626d85058b5530d5004df79ec66806. Require differential rule/deployment tests and Web smoke before publishing any updated build. Legacy main remains the production reference until approved release. See design-docs/GodotMigrationPlan.md and game/README.md.
+
+
+## Optional 3D presentation direction
+
+Owner requested a 3D table/board and figures with the existing isometric-like fixed composition and a homemade (casero) feel. Omit notebook from first spike. Preserve Web Compatibility and browser target. Rendering must remain a view of authoritative state; both 2D and 3D labs share controller and core engine, no gameplay changes. Use provisional low-poly meshes, cheap lighting, no real-time shadows; measure on actual mobile browsers before committing to production 3D art. `game/scenes/table_lab.tscn` is the optional test scene, not a release replacement.
+
+Web preview publication requires successful end-to-end browser CI. Layout-dependent diagnostic coordinates must be read after Control container layout has settled; browser smoke drives real mouse input and does not inject gameplay commands. Keep failed-run screenshots for diagnosis.
+
+
+### Editable 3D art contract
+Owner requested visual editing: authoritative static art in res://render/table_world.tscn and six reusable res://render/pieces/*.tscn; runtime instantiates those resources, never regenerates the table or figures. Board cell names/coordinates and piece root/marker contracts documented in game/README.md. Keep state, picking, animation, faction tint and transient effects code-driven. Owner selected 16:9 landscape and 9:16 portrait reference compositions with centered portrait content and extendable table background; implementation remains a separate responsive UI task. Do not change rules or balance.
