@@ -105,7 +105,7 @@ func set_open(value: bool) -> void:
 	)
 
 func page_count() -> int:
-	return RULE_PAGES.size() if section == "rules" else 1
+	return RULE_PAGES.size() if section == "rules" else (2 if section == "options" else 1)
 
 func select_section(value: String) -> void:
 	if value not in SECTIONS or busy:
@@ -177,9 +177,7 @@ func redraw() -> void:
 	label_at(tr_book("book.tab."+section),Vector2(40,145),Vector2(440,90),35,true)
 	rect_at(Vector2(62,245),Vector2(395,3),INK.lightened(0.3))
 	if section == "rules":
-		for i in RULE_PAGES.size():
-			var topic: String = tr_book(RULE_PAGES[i][0])
-			action("topic_"+str(i),"%d. %s" % [i+1,topic],Rect2(44,275+i*65,432,56),Color("#d7b889") if i == page else PAPER.darkened(0.055),true,25)
+		label_at(tr_book(RULE_PAGES[page][0]),Vector2(62,285),Vector2(395,300),34,true)
 		label_at(tr_book(RULE_PAGES[page][0]),Vector2(555,50),Vector2(450,90),39)
 		label_at(plain(RULE_PAGES[page][1]),Vector2(555,145),Vector2(450,590),27)
 	elif section == "mission":
@@ -194,15 +192,16 @@ func redraw() -> void:
 		label_at(body,Vector2(555,150),Vector2(450,590),30)
 	else:
 		label_at(tr_book("book.options.hint"),Vector2(62,285),Vector2(395,300),32)
-		label_at(tr_book("ui.settings.language"),Vector2(555,75),Vector2(450,70),38)
-		action("language",tr_book("ui.language."+language),Rect2(555,160,450,86),Color("#d7b889"),true,32)
-		label_at(tr_book("book.music"),Vector2(555,300),Vector2(450,70),38)
-		action("music",tr_book("book.on" if music.playing else "book.off"),Rect2(555,385,450,86),Color("#d7b889"),true,32)
-		label_at(tr_book("book.options.note"),Vector2(555,500),Vector2(450,180),27)
-	action("close",tr_book("book.close"),Rect2(44,750,432,65),Color("#d4ae88"))
-	action("prev","‹",Rect2(555,750,95,65),Color("#d7b889"),page>0,45)
+		if page == 0:
+			label_at(tr_book("ui.settings.language"),Vector2(555,75),Vector2(450,70),38)
+			label_at(tr_book("ui.language."+language),Vector2(555,160),Vector2(450,86),32,true)
+			targets["language"] = Rect2(555,160,450,86)
+		else:
+			label_at(tr_book("book.music"),Vector2(555,75),Vector2(450,70),38)
+			label_at(tr_book("book.on" if music.playing else "book.off"),Vector2(555,160),Vector2(450,86),32,true)
+			targets["music"] = Rect2(555,160,450,86)
+			label_at(tr_book("book.options.note"),Vector2(555,500),Vector2(450,180),27)
 	label_at("%d / %d" % [page+1,page_count()],Vector2(655,750),Vector2(250,65),28,true)
-	action("next","›",Rect2(910,750,95,65),Color("#d7b889"),page<page_count()-1,45)
 	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 # Convert a world ray into physical page UVs; no screen overlay or physics colliders.
@@ -217,21 +216,15 @@ func hit(origin: Vector3,direction: Vector3) -> Variant:
 	var uv := Vector2((point.x+2.6)/6.4,(point.z+2.1)/4.2)
 	return uv*Vector2(W,H) if Rect2(Vector2.ZERO,Vector2.ONE).has_point(uv) else null
 
-# True only when the close bookmark was selected.
-func activate(point: Vector2) -> bool:
+# Physical page surfaces turn leaves; only bookmarks and setting text are interactive.
+func activate(point: Vector2) -> void:
 	if busy:
-		return false
+		return
 	for id in targets:
 		if not targets[id].has_point(point):
 			continue
-		if id == "close":
-			return true
 		if id in SECTIONS:
 			select_section(id)
-		elif id == "next" or id == "prev":
-			change_page(1 if id == "next" else -1)
-		elif id.begins_with("topic_"):
-			change_page(int(id.trim_prefix("topic_"))-page)
 		elif id == "language":
 			language = "en" if language == "es" else "es"
 			redraw()
@@ -241,5 +234,8 @@ func activate(point: Vector2) -> bool:
 			else:
 				music.play()
 			redraw()
-		break
-	return false
+		return
+	if point.x < 520:
+		change_page(-1)
+	elif point.x < 1040:
+		change_page(1)
