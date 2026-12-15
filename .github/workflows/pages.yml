@@ -70,7 +70,14 @@ jobs:
               if [[ -n "$run" ]] && gh run download "$run" --repo "$GITHUB_REPOSITORY" --name turn-over-godot-web --dir "$dest" && \
                 test -s "$dest/index.html" && test -s "$dest/index.js" && test -s "$dest/index.wasm" && test -s "$dest/index.pck"; then
                 echo "Published validated Godot build from run $run"
+                # Version the whole export, not just the HTML query string.
+                # Godot loads JS, WASM and PCK by relative URL; a cached PCK
+                # at the old path can otherwise show a previous game build.
+                mkdir -p "$dest/builds/$run"
+                find "$dest" -maxdepth 1 -type f -exec cp -t "$dest/builds/$run" -- {} +
                 printf '%s\n' "$run" > "$dest/build-run.txt"
+                printf '%s\n' "$run" > "$dest/builds/$run/build-run.txt"
+                printf '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=builds/%s/index.html"><title>Turn Over — Godot</title><p>Compilación %s · <a href="builds/%s/index.html">Abrir preview</a></p></html>\n' "$run" "$run" "$run" > "$dest/index.html"
               else
                 rm -rf "$dest"
                 mkdir -p "$dest"
