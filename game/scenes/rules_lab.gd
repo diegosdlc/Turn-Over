@@ -71,7 +71,7 @@ func _ready() -> void:
 	board_3d.camera_changed.connect(on_camera_changed)
 	notebook_button.pressed.connect(func(): board_3d.toggle_book())
 	board_3d.book_focus_changed.connect(func(active):
-		notebook_button.text = "Cerrar libro" if active else "Libro"
+		notebook_button.disabled = active
 		faction.disabled = active
 		mission.disabled = active
 		restart.disabled = active
