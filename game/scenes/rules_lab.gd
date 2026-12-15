@@ -115,19 +115,22 @@ func _ready() -> void:
 	zoom_bar.add_child(zoom_in)
 	zoom_reset = Button.new()
 	zoom_reset.text = "Tablero"
+	zoom_reset.tooltip_text = "Centrar cámara y restaurar zoom"
 	zoom_reset.custom_minimum_size.y = 36
 	zoom_bar.add_child(zoom_reset)
 	zoom_overview = Button.new()
 	zoom_overview.text = "Mesa"
+	zoom_overview.tooltip_text = "Vista general de la mesa"
 	zoom_overview.custom_minimum_size.y = 36
 	zoom_bar.add_child(zoom_overview)
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
 	zoom_out.pressed.connect(func(): board_3d.adjust_zoom(-1.0))
 	zoom_in.pressed.connect(func(): board_3d.adjust_zoom(1.0))
-	zoom_reset.pressed.connect(func(): board_3d.set_zoom_factor(1.0))
-	zoom_overview.pressed.connect(func(): board_3d.set_zoom_factor(TableBoard.MIN_ZOOM))
+	zoom_reset.pressed.connect(func(): board_3d.reset_view(1.0))
+	zoom_overview.pressed.connect(func(): board_3d.reset_view(TableBoard.MIN_ZOOM))
 	board_3d.zoom_changed.connect(update_zoom_ui)
+	board_3d.camera_changed.connect(func(): call_deferred("report_table_after_layout"))
 	update_zoom_ui(1.0)
 	board_3d.cell_pressed.connect(press_cell)
 	board_3d.resized.connect(func(): call_deferred("report_table_after_layout"))
@@ -398,5 +401,7 @@ func report_table_web() -> void:
 	var viewport_size = get_viewport().get_visible_rect().size
 	var overview := zoom_overview.get_global_rect().get_center()
 	var reset := zoom_reset.get_global_rect().get_center()
-	var data = {"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
+	var bounds := board_3d.get_global_rect()
+	var pan: Vector2 = board_3d.pan_offset
+	var data = {"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

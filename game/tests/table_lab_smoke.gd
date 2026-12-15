@@ -25,7 +25,7 @@ func _run() -> void:
 			return
 	var table: Node3D = board.world.get_node("Table")
 	var props: Node3D = board.world.get_node("TableProps")
-	if not table.scale.is_equal_approx(Vector3(1.5,1.0,1.5)) or props.get_child_count()!=4:
+	if not table.scale.is_equal_approx(Vector3(2.0,1.0,2.0)) or props.get_child_count()!=4:
 		fail("Expanded editable table and prop markers")
 		return
 	var normal_size: float = board.camera.size
@@ -34,7 +34,7 @@ func _run() -> void:
 		fail("Zoom projection and picking")
 		return
 	board.set_zoom_factor(0.01)
-	if not is_equal_approx(board.zoom_factor,0.4) or not lab.zoom_out.disabled:
+	if not is_equal_approx(board.zoom_factor,0.3) or not lab.zoom_out.disabled:
 		fail("Minimum zoom clamp")
 		return
 	board.set_zoom_factor(10.0)
@@ -45,6 +45,46 @@ func _run() -> void:
 	if not is_equal_approx(board.camera.size,normal_size):
 		fail("Board zoom reset")
 		return
+	var middle: Vector2 = board.size*0.5
+	var initial_camera: Vector3 = board.camera.position
+	board.pan_between(middle,middle+Vector2(45,0))
+	if board.pan_offset.length()<0.1 or board.camera.position.is_equal_approx(initial_camera):
+		fail("Camera lateral pan")
+		return
+	if board.pick(board.project_cell(54,0.40)) != 54:
+		fail("Picking after pan")
+		return
+	board.set_pan_offset(Vector2(100,100))
+	if not board.pan_offset.is_equal_approx(Vector2(13.8,11.5)):
+		fail("Pan bounds")
+		return
+	lab.zoom_reset.pressed.emit()
+	if not board.pan_offset.is_zero_approx() or not board.camera.position.is_equal_approx(initial_camera):
+		fail("Center camera reset")
+		return
+	# Raw touch state machine: a pinch changes the camera, never the selection.
+	var first := InputEventScreenTouch.new()
+	first.index = 0
+	first.pressed = true
+	var second := InputEventScreenTouch.new()
+	second.index = 1
+	second.pressed = true
+	board.handle_touch(first,middle-Vector2(40,0))
+	board.handle_touch(second,middle+Vector2(40,0))
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	board.handle_touch(drag,middle+Vector2(55,0))
+	if board.zoom_factor<=1.0:
+		fail("Pinch zoom")
+		return
+	second.pressed = false
+	first.pressed = false
+	board.handle_touch(second,middle+Vector2(55,0))
+	board.handle_touch(first,middle-Vector2(40,0))
+	if lab.selected != null or lab.state.combatActionsCompleted != 0 or not board.touches.is_empty():
+		fail("Pinch generated a game action")
+		return
+	lab.zoom_reset.pressed.emit()
 	# Existing synthetic player knight at (6,6), legal destination (7,4).
 	var source = 54
 	var destination = 39

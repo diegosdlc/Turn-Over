@@ -18,6 +18,10 @@ Expanded only the tabletop by 1.5× on X/Z (22.2 × 18.75 world units); board an
 
 The zoom build (70b672d, run 49585519118) exported and was published, but Godot logged unsupported `%g` formatting errors during deployment while returning success. Fixed UI formats and added strict engine-log checks for import, headless tests and export, plus browser console/network error assertions and PR CI. Pages publishes only an exact verified SHA, with build identity and asset hashes, explicit failure for a failed current-main build, cache-aware entrypoint and post-deploy public identity/hash checks. Current pipeline validation pending; use root `build-info.json` and the Actions summary to identify the public build.
 
+### Table expansion and navigation
+
+Tabletop enlarged to 29.6 × 25 world units (2× original); 8×8 game grid and pieces unchanged. Orthographic pan on table plane, bounded to tabletop, with mouse or single-finger drag; pinch zoom anchored to midpoint, 30–125%, and Tablero/Mesa reset center as well as zoom. Taps resolve only on release without dragging; multi-touch cannot trigger a board action. Updated headless and browser gesture tests. Physical mobile verification pending.
+
 ## Legacy main baseline (reference)
 
 `main` is the source of truth. Current gameplay already includes the tabletop level UI, faction selection, deployment, tutorial obstacles, reusable mechanics labs, facing-aware pieces, campaign progression and the first complete set of piece evolutions.

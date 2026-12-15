@@ -2,10 +2,13 @@ extends SubViewportContainer
 ## Presentation only: one logical cell = one world-space square; no gameplay rules here.
 signal cell_pressed(index: int)
 signal zoom_changed(factor: float)
+signal camera_changed
 
-const MIN_ZOOM := 0.40
+const MIN_ZOOM := 0.30
 const MAX_ZOOM := 1.25
 const ZOOM_STEP := 0.15
+const DRAG_THRESHOLD := 8.0
+const PAN_LIMIT := Vector2(13.8, 11.5)
 
 const SURFACE = 0.18
 const CELL = 1.0
@@ -28,6 +31,16 @@ var tile_base_colors: Array[Color] = []
 var pieces: Node3D
 var authored_camera_size: float = 10.3
 var zoom_factor: float = 1.0
+var pan_offset := Vector2.ZERO
+var authored_camera_position := Vector3.ZERO
+var mouse_button := 0
+var mouse_origin := Vector2.ZERO
+var mouse_previous := Vector2.ZERO
+var mouse_dragged := false
+var touches: Dictionary = {}
+var touch_origin := Vector2.ZERO
+var touch_dragged := false
+var touch_multi := false
 var piece_nodes: Dictionary = {}
 var signatures: Dictionary = {}
 var tweens: Dictionary = {}
@@ -57,6 +70,7 @@ func _ready() -> void:
 	view.add_child(world)
 	camera = world.get_node("Camera3D")
 	authored_camera_size = camera.size
+	authored_camera_position = camera.position
 	pieces = world.get_node("Pieces")
 	obstacles = world.get_node("Obstacles")
 	tokens = world.get_node("Tokens")
@@ -88,9 +102,45 @@ func set_zoom_factor(factor: float) -> void:
 	zoom_factor = next
 	fit_camera()
 	zoom_changed.emit(zoom_factor)
+	camera_changed.emit()
 
 func adjust_zoom(direction: float) -> void:
 	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
+
+func set_pan_offset(offset: Vector2) -> void:
+	var next := offset.clamp(-PAN_LIMIT,PAN_LIMIT)
+	if next.is_equal_approx(pan_offset):
+		return
+	pan_offset = next
+	camera.position = authored_camera_position + Vector3(next.x,0,next.y)
+	camera_changed.emit()
+
+func reset_view(factor: float = 1.0) -> void:
+	set_pan_offset(Vector2.ZERO)
+	set_zoom_factor(factor)
+
+func ground_at(local: Vector2) -> Variant:
+	if not initialized or size.x <= 0 or size.y <= 0:
+		return null
+	var uv := local / size * Vector2(view.size)
+	return Plane(Vector3.UP,SURFACE).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+
+func pan_between(previous: Vector2,current: Vector2) -> void:
+	var a = ground_at(previous)
+	var b = ground_at(current)
+	if a != null and b != null:
+		set_pan_offset(pan_offset+Vector2(a.x-b.x,a.z-b.z))
+
+func pinch_between(previous_a: Vector2,previous_b: Vector2,current_a: Vector2,current_b: Vector2) -> void:
+	var old_distance := previous_a.distance_to(previous_b)
+	var new_distance := current_a.distance_to(current_b)
+	if old_distance < 1.0 or new_distance < 1.0:
+		return
+	var before = ground_at((previous_a+previous_b)*0.5)
+	set_zoom_factor(zoom_factor*new_distance/old_distance)
+	var after = ground_at((current_a+current_b)*0.5)
+	if before != null and after != null:
+		set_pan_offset(pan_offset+Vector2(before.x-after.x,before.z-after.z))
 
 func material(color: Color) -> StandardMaterial3D:
 	var key = color.to_html()
@@ -292,17 +342,95 @@ func project_cell(index: int,height: float=0.0) -> Vector2:
 	var p = cell_position(index%8,floori(float(index)/8.0))+Vector3.UP*height
 	return camera.unproject_position(p)/Vector2(view.size)*size
 
+func tap_cell(local: Vector2) -> void:
+	if not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
+		return
+	var index = pick(local)
+	if index >= 0:
+		cell_pressed.emit(index)
+
+# Read raw touch before Control's mouse emulation. Track gestures even when a
+# finger leaves the board; UI buttons outside the board retain mouse emulation.
+func _input(event: InputEvent) -> void:
+	if not initialized or not is_visible_in_tree():
+		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		var local: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
+		if handle_touch(event,local):
+			get_viewport().set_input_as_handled()
+
+func handle_touch(event: InputEvent,local: Vector2) -> bool:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if touches.is_empty():
+				if not Rect2(Vector2.ZERO,size).has_point(local):
+					return false
+				touch_origin = local
+				touch_dragged = false
+				touch_multi = false
+			touches[event.index] = local
+			if touches.size() > 1:
+				touch_multi = true
+				touch_dragged = true
+			return true
+		if not touches.has(event.index):
+			return false
+		var should_tap: bool = touches.size()==1 and not touch_dragged and not touch_multi and not event.canceled
+		touches.erase(event.index)
+		if should_tap and local.distance_to(touch_origin) < DRAG_THRESHOLD:
+			tap_cell(local)
+		return true
+	if event is InputEventScreenDrag and touches.has(event.index):
+		var previous: Vector2 = touches[event.index]
+		if touches.size() == 1:
+			if not touch_dragged and local.distance_to(touch_origin) >= DRAG_THRESHOLD:
+				touch_dragged = true
+				previous = touch_origin
+			if touch_dragged:
+				pan_between(previous,local)
+			touches[event.index] = local
+		else:
+			var ids := touches.keys()
+			var old_a: Vector2 = touches[ids[0]]
+			var old_b: Vector2 = touches[ids[1]]
+			touches[event.index] = local
+			if event.index == ids[0] or event.index == ids[1]:
+				pinch_between(old_a,old_b,touches[ids[0]],touches[ids[1]])
+		return true
+	return false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		touches.clear()
+		mouse_button = 0
+
 func on_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		accept_event()
+		return
+	if event is InputEventMouseButton:
+		if event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			adjust_zoom(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 			accept_event()
 			return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		if is_animating():
+		if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE]:
+			if event.pressed:
+				if mouse_button == 0:
+					mouse_button = event.button_index
+					mouse_origin = event.position
+					mouse_previous = event.position
+					mouse_dragged = mouse_button != MOUSE_BUTTON_LEFT
+			elif mouse_button == event.button_index:
+				if not mouse_dragged and event.position.distance_to(mouse_origin) < DRAG_THRESHOLD:
+					tap_cell(event.position)
+				mouse_button = 0
 			accept_event()
 			return
-		var index = pick(event.position)
-		if index>=0:
-			cell_pressed.emit(index)
-			accept_event()
+	if event is InputEventMouseMotion and mouse_button != 0:
+		if not mouse_dragged and event.position.distance_to(mouse_origin) >= DRAG_THRESHOLD:
+			mouse_dragged = true
+			mouse_previous = mouse_origin
+		if mouse_dragged:
+			pan_between(mouse_previous,event.position)
+			mouse_previous = event.position
+		accept_event()

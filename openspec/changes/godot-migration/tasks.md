@@ -67,3 +67,9 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Correct deployment UI formatting; assert rendered deployment state; reject browser console/network errors.
 - [x] Require exact commit identity and asset hashes in Pages; verify public root and files after deployment.
 - [ ] Verify first strict CI and Pages run, then physical-device checks.
+
+### Table pan and pinch
+- [x] Enlarge editable tabletop again, keeping logical grid and pieces unchanged.
+- [x] Implement bounded mouse/touch pan, midpoint pinch zoom and gesture-safe picking.
+- [x] Add headless checks and Chromium mouse/multitouch smoke.
+- [ ] Verify CI, physical tablet/phone and browser framing.

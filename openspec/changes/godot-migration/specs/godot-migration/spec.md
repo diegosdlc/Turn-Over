@@ -20,7 +20,11 @@ The 3D table SHALL provide space outside the unchanged logical 8×8 board for in
 
 #### Scenario: Camera zoom
 - **WHEN** the player changes zoom or resizes the viewport
-- **THEN** the camera remains centered, picking uses the current projection, and game state is unaffected; the player can restore the board framing or open the wider table view.
+- **THEN** the camera retains its bounded pan position, picking uses the current projection, and game state is unaffected; the player can restore the centered board framing or open the centered wider table view.
+
+#### Scenario: Touch and mouse navigation
+- **WHEN** a player drags the tabletop with a finger or mouse or pinches with two fingers
+- **THEN** the camera pans or zooms without selecting or moving a piece; a stationary tap or click retains normal picking.
 
 ### Requirement: Logical parity
 The Godot engine SHALL preserve the baseline's legal actions, rules, objectives, deployment, campaign transitions, RNG semantics and documented exceptions without changing balance.

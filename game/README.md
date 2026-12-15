@@ -61,3 +61,7 @@ Art contract: keep the root and Camera3D, Pieces, Obstacles, Tokens and Board/Ce
 ## CI and verified Pages publication
 
 `bash scripts/godot-strict.sh <label> godot ...` fails on nonzero exits or engine errors in logs, including runtime/parse errors with exit 0. Logs and screenshots are uploaded as evidence. Browser smoke also rejects console errors and failed resources. CI exports a SHA/run/attempt manifest and SHA-256 asset checksums only after tests pass. Pages requires the exact main/PR head SHA; missing PR builds show a pending page, a failed current main build preserves the previous site and reports failure. Public `/build-info.json` records the deployed commit and run; the Pages job verifies that manifest, root entry and public HTML/JS/WASM/PCK hashes. Open the root URL rather than refreshing an old version-specific path.
+
+## Table navigation
+
+The editable Table node now scales X/Z by 2, making a 29.6 × 25 surface; markers under TableProps are spaced farther apart. The logical board stays 8×8 at its original scale. Drag with one finger or mouse to pan; tap/click without dragging selects. Pinch around the gesture midpoint or use the wheel/buttons to zoom (30–125%). Tablero and Mesa restore the center and normal/overview zoom. Pan is constrained to the tabletop. Existing earlier dimensions/zoom ranges are superseded. Desktop Chromium synthetic multi-touch and headless checks are part of CI; physical-device verification remains required.
