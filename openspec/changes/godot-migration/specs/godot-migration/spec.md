@@ -83,3 +83,14 @@ When the player selects a legal enemy-occupied destination with multiple attack 
 #### Scenario: Confirm or cancel attack
 - **WHEN** a legal attack destination is selected
 - **THEN** a green Capturar button appears to the left of the target and a red Destruir button to its right, without executing an action until confirmation. Tapping the table outside these controls dismisses them without spending a turn and preserves the attacking piece selection. Buttons follow the camera, remain reachable near screen edges and do not appear for ordinary movement.
+
+### Requirement: Physical turn coin
+The 3D table SHALL display a non-interactive two-sided coin next to the board. The face colors SHALL use the encounter's actual faction palette (with distinct relief marks even if colors match), not fixed team colors.
+
+#### Scenario: Turn transition
+- **WHEN** the authoritative deployment or combat turn changes
+- **THEN** the coin animates to the matching face without changing rules or blocking input; a reset immediately restores the initial face and a finished encounter hides the coin.
+
+#### Scenario: Future AI thinking feedback
+- **WHEN** the future AI controller explicitly signals that an enemy combat search is running
+- **THEN** the coin spins on its rim until the search ends, is cancelled or the turn changes, and settles to the authoritative face. Manual enemy turns do not spin. This effect SHALL use lightweight Godot geometry and animation compatible with single-thread Web export.
