@@ -30,7 +30,6 @@ var content = Content.new()
 var content_ok = false
 var mode: OptionButton
 var faction: OptionButton
-var roster_menu: OptionButton
 var finish_button: Button
 var reserve_button: Button
 var next_button: Button
@@ -38,8 +37,6 @@ var deployment_controls: HBoxContainer
 var carry_label: Label
 var carried: Array = []
 var prior_band: Array = []
-var roster_ids: Array = []
-var updating = false
 
 func piece(id: String,team: String,type: String,x: int,y: int,evolved: bool = false) -> Dictionary:
 	return {"id":id,"team":team,"pieceType":type,"moveProfile":PROFILES[type],"evolutionProfile":"royal" if type in ["king","queen"] else type,"facing":"north" if team == "player" else "south","evolutionStage":"evolved" if evolved else "base","x":x,"y":y}
@@ -85,10 +82,11 @@ func _ready() -> void:
 	top.add_child(restart)
 	deployment_controls = HBoxContainer.new()
 	col.add_child(deployment_controls)
-	roster_menu = OptionButton.new()
-	roster_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	roster_menu.item_selected.connect(select_roster)
-	deployment_controls.add_child(roster_menu)
+	var deploy_hint := Label.new()
+	deploy_hint.text = "Selecciona o arrastra una pieza"
+	deploy_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deploy_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	deployment_controls.add_child(deploy_hint)
 	reserve_button = Button.new()
 	reserve_button.text = "Retirar"
 	reserve_button.pressed.connect(return_reserve)
@@ -134,6 +132,9 @@ func _ready() -> void:
 	board_3d.camera_changed.connect(on_camera_changed)
 	update_zoom_ui(1.0)
 	board_3d.cell_pressed.connect(press_cell)
+	board_3d.reserve_pressed.connect(select_reserve_piece)
+	board_3d.deployment_drop.connect(drop_deployment_piece)
+	board_3d.reserve_zone_pressed.connect(press_reserve_zone)
 	board_3d.empty_table_pressed.connect(func():
 		if not pending.is_empty():
 			cancel_attack()
@@ -267,7 +268,7 @@ func reset_lab() -> void:
 	state = State.new(definition)
 	selected = null
 	pending = []
-	message = "Despliega ambos bandos manualmente. Selecciona una pieza y una casilla."
+	message = "Despliega ambos bandos: selecciona una pieza de la mesa y una casilla, o arrástrala."
 	refresh()
 
 func reset_synthetic() -> void:
@@ -295,11 +296,11 @@ func press_cell(i: int) -> void:
 	var unit = state.active_at(x,y)
 	if state.phase == "deployment":
 		var chosen = state.unit_by_id(selected)
-		if chosen != null and Deploy.place(state,chosen,x,y):
+		if deployment_editable(chosen) and Deploy.place(state,chosen,x,y):
 			message = "Pieza colocada. Puedes recolocarla hasta confirmar."
 			selected = null
 			state.selectedId = null
-		elif unit != null and unit.team == state.deploymentTurn and not Deploy.committed(state,unit):
+		elif deployment_editable(unit):
 			selected = unit.id
 			state.selectedId = selected
 		else:
@@ -326,15 +327,64 @@ func press_cell(i: int) -> void:
 func enemy_wave_ids() -> Array:
 	return Deploy.enemy_plan(state).waves[state.deploymentRound-1]
 
-func select_roster(index: int) -> void:
-	if updating or state == null or state.phase != "deployment":
+func deployment_editable(u: Variant, wave_ids: Variant = null) -> bool:
+	if state == null or state.phase != "deployment" or u == null or u.get("missionKing",false) or u.get("captured",false) or u.get("destroyed",false):
+		return false
+	if u.team != state.deploymentTurn or Deploy.committed(state,u):
+		return false
+	if u.team == "enemy":
+		var ids: Array = enemy_wave_ids() if wave_ids == null else wave_ids
+		if not ids.has(u.id):
+			return false
+	return Deploy.affordable(state,u)
+
+func deployment_visual_info() -> Dictionary:
+	var result := {}
+	if state.phase != "deployment":
+		return result
+	var ids: Array = enemy_wave_ids() if state.deploymentTurn == "enemy" else []
+	for u in state.units:
+		result[u.id] = {"editable":deployment_editable(u,ids),"cost":Deploy.cost(state,u)}
+	return result
+
+func select_reserve_piece(id: String) -> void:
+	var u = state.unit_by_id(id)
+	if not deployment_editable(u) or not u.inReserve:
+		message = "Pieza no disponible en esta oleada o sin puntos suficientes."
+		refresh()
 		return
-	selected = roster_ids[index-1] if index > 0 else null
+	selected = null if selected == id else id
 	state.selectedId = selected
+	message = "Selecciona una casilla válida." if selected != null else "Selecciona una pieza."
+	refresh()
+
+func press_reserve_zone(team: String) -> void:
+	var u = state.unit_by_id(selected)
+	if deployment_editable(u) and not u.inReserve and u.team == team:
+		return_reserve()
+	elif u != null and u.inReserve and u.team == team:
+		selected = null
+		state.selectedId = null
+		refresh()
+
+func drop_deployment_piece(id: String,index: int,reserve_team: String) -> void:
+	var u = state.unit_by_id(id)
+	if not deployment_editable(u):
+		return
+	if index >= 0 and index < state.size()*state.size() and Deploy.place(state,u,index%8,floori(float(index)/8.0)):
+		selected = null
+		state.selectedId = null
+		message = "Pieza colocada. Puedes recolocarla hasta confirmar."
+	elif reserve_team == u.team and not u.inReserve and Deploy.reserve(state,u,true):
+		selected = null
+		state.selectedId = null
+		message = "Pieza retirada; puntos devueltos."
+	else:
+		message = "Destino no válido. La pieza vuelve a su posición."
 	refresh()
 
 func return_reserve() -> void:
-	if Deploy.reserve(state,state.unit_by_id(selected),true):
+	if deployment_editable(state.unit_by_id(selected)) and Deploy.reserve(state,state.unit_by_id(selected),true):
 		selected = null
 		state.selectedId = null
 		message = "Pieza retirada; puntos devueltos."
@@ -381,27 +431,8 @@ func update_deployment_ui() -> void:
 		carry_label.text = "Campaña completada."
 	if not deploying:
 		return
-	updating = true
-	roster_ids = []
-	roster_menu.clear()
-	roster_menu.add_item("Seleccionar pieza")
-	var enemy_ids = enemy_wave_ids() if state.deploymentTurn == "enemy" else []
-	var selected_index = 0
-	for u in Deploy.roster(state,state.deploymentTurn):
-		if u.get("missionKing",false) or Deploy.committed(state,u) or (state.deploymentTurn == "enemy" and not enemy_ids.has(u.id)):
-			continue
-		var text = u.name + ("+" if u.evolutionStage == "evolved" else "") + " · %.2f pts" % Deploy.cost(state,u)
-		text += " (reserva)" if u.inReserve else " (colocada)"
-		if not Deploy.affordable(state,u):
-			text += " · sin puntos"
-		roster_ids.append(u.id)
-		roster_menu.add_item(text)
-		if selected == u.id:
-			selected_index = roster_ids.size()
-	roster_menu.select(selected_index)
-	updating = false
 	var chosen = state.unit_by_id(selected)
-	reserve_button.disabled = chosen == null or chosen.inReserve or Deploy.committed(state,chosen)
+	reserve_button.disabled = not deployment_editable(chosen) or chosen.inReserve
 	finish_button.text = "Iniciar combate" if state.deploymentRound == 3 and state.deploymentTurn == "player" else "Confirmar oleada"
 	finish_button.disabled = not (enemy_wave_ready() if state.deploymentTurn == "enemy" else Deploy.can_finish(state))
 
@@ -431,13 +462,13 @@ func refresh() -> void:
 		var chosen = state.unit_by_id(selected)
 		for y in state.size():
 			for x in state.size():
-				if Deploy.can_place(state,chosen,x,y):
+				if deployment_editable(chosen) and Deploy.can_place(state,chosen,x,y):
 					available[Vector2i(x,y)] = true
 	elif selected != null:
 		for a in Moves.legal_actions(state):
 			if a.unitId == selected:
 				available[Vector2i(a.x,a.y)] = true
-	board_3d.sync(state,selected,available)
+	board_3d.sync(state,selected,available,deployment_visual_info())
 	position_attack_menu()
 	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
 	if state.finished:
@@ -448,6 +479,9 @@ func refresh() -> void:
 	if state.phase == "deployment":
 		var team = state.deploymentTurn
 		status.text = "Oleada %d/3 · %s · %.2f/%.2f pts esta oleada · jugador %.2f/%.2f pts total\n%s" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state),message]
+	var selected_piece = state.unit_by_id(selected)
+	if state.phase == "deployment" and selected_piece != null:
+		status.text += " · %s: %.2f pts" % [selected_piece.name,Deploy.cost(state,selected_piece)]
 	update_deployment_ui()
 	call_deferred("report_table_after_layout")
 
@@ -481,4 +515,9 @@ func report_table_web() -> void:
 			var center: Vector2 = button.get_global_rect().get_center()
 			attack_points[button.text] = [center.x,center.y]
 	var data = {"attack_menu":attack_menu.visible,"attack_points":attack_points,"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"zoom_overview":[overview.x,overview.y],"zoom_reset":[reset.x,reset.y],"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
+	var reserves := {}
+	for id in board_3d.reserve_positions:
+		var point: Vector2 = bounds.position+board_3d.project_reserve(id)
+		reserves[id] = {"point":[point.x,point.y],"editable":board_3d.deployment_info.get(id,{}).get("editable",false)}
+	data["reserves"] = reserves
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

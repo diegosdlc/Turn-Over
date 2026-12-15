@@ -1,5 +1,6 @@
 extends SceneTree
 const Lab = preload("res://scenes/table_lab.tscn")
+const Deploy = preload("res://core/deployment.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -177,7 +178,91 @@ func _run() -> void:
 		fail("Contextual destroy")
 		return
 	await create_timer(0.30).timeout
-	print("PASS: 3D navigation, ordinary move, contextual attack, cancel, capture and destroy")
+	if not lab.content_ok:
+		fail("CSV content for physical deployment")
+		return
+	lab.mode.select(0)
+	lab.start_new()
+	await process_frame
+	await process_frame
+	if lab.state.phase != "deployment" or board.reserve_positions.is_empty() or board.zoom_factor != 0.70:
+		fail("Physical reserves and initial deployment framing")
+		return
+	var available_id := ""
+	for id in board.reserve_positions:
+		if board.deployment_info[id].editable:
+			available_id = str(id)
+			break
+	if available_id.is_empty():
+		fail("Editable enemy wave reserve")
+		return
+	var u = lab.state.unit_by_id(available_id)
+	var origin: Vector3 = board.reserve_positions[available_id]
+	var point: Vector2 = board.project_reserve(available_id)
+	if board.deployment_piece_at(point) != available_id or not Rect2(Vector2.ZERO,board.size).has_point(point):
+		fail("Reserve is visible and pickable")
+		return
+	board.tap_cell(point)
+	if lab.selected != available_id or lab.state.selectedId != available_id or not u.inReserve:
+		fail("Reserve tap selects without spending")
+		return
+	var cell := -1
+	for y in 8:
+		for x in 8:
+			if Deploy.can_place(lab.state,u,x,y):
+				cell = y*8+x
+				break
+		if cell >= 0:
+			break
+	if cell < 0:
+		fail("Legal reserve placement")
+		return
+	board.cell_pressed.emit(cell)
+	if u.inReserve or board.reserve_positions.has(available_id) or lab.selected != null:
+		fail("Tap deployment uses authoritative state")
+		return
+	await create_timer(0.50).timeout
+	if board.piece_nodes[available_id].position.distance_to(board.cell_position(u.x,u.y))>0.01:
+		fail("Reserve to board animation settles")
+		return
+	# Return with a real touch drag, then deploy again through the same gesture path.
+	var from: Vector2 = board.project_cell(cell,0.40)
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.pressed = true
+	board.handle_touch(touch,from)
+	var motion := InputEventScreenDrag.new()
+	motion.index = 0
+	var return_point: Vector2 = board.camera.unproject_position(origin)/Vector2(board.view.size)*board.size
+	board.handle_touch(motion,return_point)
+	touch.pressed = false
+	board.handle_touch(touch,return_point)
+	if not u.inReserve or not board.reserve_positions.has(available_id):
+		fail("Drag back to reserve restores state")
+		return
+	await create_timer(0.50).timeout
+	if board.piece_nodes[available_id].position.distance_to(origin)>0.01:
+		fail("Stable reserve slot after withdrawal")
+		return
+	var dest: Vector2 = board.project_cell(cell)
+	touch.pressed = true
+	board.handle_touch(touch,point)
+	board.handle_touch(motion,dest)
+	touch.pressed = false
+	board.handle_touch(touch,dest)
+	if u.inReserve or board.reserve_positions.has(available_id):
+		fail("Touch drag from reserve to board")
+		return
+	await create_timer(0.50).timeout
+	# Other team's reserve cannot be selected or placed in this wave.
+	for id in board.reserve_positions:
+		if lab.state.unit_by_id(id).team != lab.state.deploymentTurn:
+			board.reserve_pressed.emit(id)
+			if lab.selected == id:
+				fail("Wrong team reserve selected")
+				return
+			break
+	print("PASS: 3D navigation, ordinary move, contextual attack, physical reserves, touch deployment and withdrawal")
 	quit(0)
 
 func fail(message: String) -> void:

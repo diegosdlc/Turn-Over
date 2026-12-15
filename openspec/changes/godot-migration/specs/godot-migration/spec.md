@@ -94,3 +94,18 @@ The 3D table SHALL display a non-interactive two-sided coin next to the board. T
 #### Scenario: Future AI thinking feedback
 - **WHEN** the future AI controller explicitly signals that an enemy combat search is running
 - **THEN** the coin spins on its rim until the search ends, is cancelled or the turn changes, and settles to the authoritative face. Manual enemy turns do not spin. This effect SHALL use lightweight Godot geometry and animation compatible with single-thread Web export.
+
+### Requirement: Physical tabletop deployment
+During deployment the 3D table SHALL show actual reusable figures in stable reserve slots outside the logical board, using each unit's faction palette and cost. Unaffordable pieces and pieces belonging to another team or wave are muted and cannot be deployed.
+
+#### Scenario: Select or drag a reserve
+- **WHEN** a player taps an eligible reserve and a legal cell, or drags it onto a legal cell
+- **THEN** the authoritative deployment rules place it and the same figure animates onto the board; invalid destinations leave state unchanged.
+
+#### Scenario: Withdraw or reposition
+- **WHEN** an uncommitted eligible piece is moved to another legal cell or returned to its own reserve strip (or via Retirar)
+- **THEN** the authoritative rules update its position or refund its cost, the figure returns to its stable slot, and committed pieces cannot be moved. Pinching or panning the table shall not deploy a piece.
+
+#### Scenario: Deployment ends
+- **WHEN** the last wave is confirmed
+- **THEN** unselected reserves disappear from presentation and normal combat picking resumes; the same renderer handles future automated deployment using state updates.

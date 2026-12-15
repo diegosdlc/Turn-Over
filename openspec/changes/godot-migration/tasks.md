@@ -89,3 +89,9 @@ M2 second increment adds actual CSV encounters, deployment, and continuous manua
 - [x] Add an editable 3D coin with dynamic encounter faction colors and distinct face marks, animated authoritative turn transitions, reset and end behavior.
 - [x] Expose visual AI thinking start/stop hook; add headless checks for face, color, spin and cancellation.
 - [ ] Connect the hook to the future AI lifecycle (including cancellation) and verify CI, browser preview and real-device appearance.
+
+### Physical tabletop deployment
+- [x] Show faction-colored reusable pieces and costs in stable reserve strips; mute ineligible units.
+- [x] Replace roster dropdown with tabletop tap and drag, lift/travel/settle, and return to reserve; preserve authoritative budget and wave rules.
+- [x] Add headless reserve selection, placement, withdrawal and touch-drag checks.
+- [ ] Verify CI, browser preview and real phone/tablet framing and gestures.
