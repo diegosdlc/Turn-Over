@@ -27,11 +27,15 @@ try {
   await clickLogical(menu.menu_points.load,menu);
   assert.equal(await page.evaluate(()=>window.turnOverTableLab.start_menu),true);
   assert.equal(await page.evaluate(()=>window.turnOverTableLab.book_open),false);
-  await clickLogical(menu.menu_points.rules,menu);
+  await clickLogical(menu.book_cover_point,menu);
   await page.waitForFunction(()=>window.turnOverTableLab?.book_open===true && window.turnOverTableLab.book_section==='rules');
   const reading = await page.evaluate(()=>window.turnOverTableLab);
   await page.screenshot({path:'testing-artifacts/godot-main-menu-rules.png'});
-  await clickLogical(reading.book_close_point,reading);
+  await clickLogical(reading.book_next_point,reading);
+  await page.waitForFunction(()=>window.turnOverTableLab?.book_open===true && window.turnOverTableLab.book_page===1);
+  const turned = await page.evaluate(()=>window.turnOverTableLab);
+  await page.screenshot({path:'testing-artifacts/godot-main-menu-rules-page2.png'});
+  await clickLogical(turned.book_close_point,turned);
   await page.waitForFunction(()=>window.turnOverTableLab?.start_menu===true && window.turnOverTableLab.book_open===false);
   const closed = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(closed.menu_points.new,closed);
@@ -41,7 +45,7 @@ try {
   assert.equal(campaign.coin.confirmable,false);
   await mkdir('testing-artifacts',{recursive:true});
   await page.screenshot({path:'testing-artifacts/godot-campaign-start.png'});
-  // Zoom out through the real canvas, then select the physical return coin.
+  // Zoom out, prove the return coin is inert, then open the notebook to enable it.
   const campaignCanvas = await page.locator('canvas').boundingBox();
   await page.mouse.move(campaignCanvas.x+campaignCanvas.width/2,campaignCanvas.y+campaignCanvas.height/2);
   for (let i=0;i<4;i++) {
@@ -50,7 +54,15 @@ try {
   }
   await page.waitForFunction(()=>window.turnOverTableLab?.zoom<=0.301);
   const overview = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(overview.return_enabled,false);
   await clickLogical(overview.return_coin,overview);
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>window.turnOverTableLab?.level_id),'tutorial-01');
+  assert.equal(await page.evaluate(()=>window.turnOverTableLab?.return_enabled),false);
+  await clickLogical(overview.book_cover_point,overview);
+  await page.waitForFunction(()=>window.turnOverTableLab?.book_open===true && window.turnOverTableLab.return_enabled===true);
+  const readingCampaign = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(readingCampaign.return_coin,readingCampaign);
   await page.waitForFunction(()=>window.turnOverTableLab?.start_menu===true && window.turnOverTableLab.load_enabled===true,null,{timeout:10000});
   const returned = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(returned.menu_points.load,returned);

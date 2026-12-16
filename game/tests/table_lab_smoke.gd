@@ -57,15 +57,40 @@ func _run() -> void:
 	if menu_board.book_focused or menu.state != null:
 		fail("Mission and unavailable load are locked")
 		return
-	menu_board.tap_cell(menu_board.project_menu("rules"))
+	# A tap on the leather cover itself opens basic rules.
+	var cover_center: Vector3 = menu_board.book.to_global(Vector3(1.34,0.32,0))
+	var cover_point: Vector2 = menu_board.camera.unproject_position(cover_center)/Vector2(menu_board.view.size)*menu_board.size
+	menu_board.tap_cell(cover_point)
 	await create_timer(0.65).timeout
 	if not menu_board.book_focused or menu_board.book.section != "rules" or not menu_board.book.targets.has("rules") or not menu_board.book.targets.has("options") or menu_board.book.targets.has("mission"):
 		fail("Basic rules available in start notebook")
 		return
+	var first_ink: Texture2D = menu_board.book.surface.get_texture()
 	menu_board.book.change_page(1)
-	await create_timer(0.45).timeout
-	if menu_board.book.page != 1:
+	await create_timer(0.20).timeout
+	var second_ink: Texture2D = menu_board.book.surface.get_texture()
+	if not menu_board.book.busy or not menu_board.book.turn_leaf.visible or menu_board.book.sheet.visible or first_ink == second_ink or menu_board.book.page != 0:
+		fail("Forward turn preserves the previous spread until the leaf lands")
+		return
+	if menu_board.book.turn_front.material_override.albedo_texture != first_ink or menu_board.book.turn_back.material_override.albedo_texture != second_ink or menu_board.book.turn_under_right.material_override.albedo_texture != second_ink or menu_board.book.turn_under_left.material_override.albedo_texture != first_ink:
+		fail("Forward turn uses the old front, new back and mixed spread")
+		return
+	menu_board.toggle_book()
+	if not menu_board.book_focused:
+		fail("Cannot close notebook mid-turn")
+		return
+	await create_timer(0.65).timeout
+	if menu_board.book.page != 1 or menu_board.book.busy or menu_board.book.turn_leaf.visible or not menu_board.book.sheet.visible or menu_board.book.sheet.material_override.albedo_texture != second_ink:
 		fail("Basic rules pagination in start notebook")
+		return
+	menu_board.book.change_page(-1)
+	await create_timer(0.20).timeout
+	if not menu_board.book.busy or menu_board.book.turn_front.material_override.albedo_texture != first_ink or menu_board.book.turn_back.material_override.albedo_texture != second_ink or menu_board.book.turn_under_left.material_override.albedo_texture != first_ink or menu_board.book.turn_under_right.material_override.albedo_texture != second_ink:
+		fail("Backward turn uses the reversed leaf and incoming left page")
+		return
+	await create_timer(0.65).timeout
+	if menu_board.book.page != 0 or menu_board.book.busy:
+		fail("Backward turn settles the preceding spread")
 		return
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
@@ -77,7 +102,11 @@ func _run() -> void:
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
 	menu_board.tap_cell(menu_board.project_menu("new"))
-	await create_timer(1.2).timeout
+	await create_timer(0.20).timeout
+	if not menu_board.book_transition or not menu_board.book.menu_coins.visible or menu_board.return_available or menu_board.book.menu_coins.get_child(0).position.is_equal_approx(menu_board.book.menu_coin_position(0)):
+		fail("Start coins exit before the return coin enters")
+		return
+	await wait_transition(menu_board)
 	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
 		fail("New game camera transition")
 		return
@@ -109,23 +138,40 @@ func _run() -> void:
 		fail("Return coin is independent of the notebook and outside its pages")
 		return
 	menu_board.set_zoom_factor(0.3)
+	if not menu_board.return_available or menu_board.return_enabled():
+		fail("Return coin is present but disabled outside the reading view")
+		return
 	menu_board.tap_cell(menu_board.project_return_coin())
-	await create_timer(1.2).timeout
-	if not menu_board.start_menu or menu_board.book_transition or menu.state != null or not menu_board.book.menu_loadable or menu_board.return_available:
-		fail("Return coin on closed cover")
+	menu.return_to_menu()
+	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.snapshot() != expected:
+		fail("Closed-cover return coin cannot leave the campaign")
+		return
+	menu_board.toggle_book()
+	await wait_transition(menu_board)
+	if not menu_board.return_enabled() or not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position) or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		fail("Return coin enables only in the reading view")
+		return
+	menu_board.tap_cell(menu_board.project_return_coin())
+	await create_timer(0.20).timeout
+	if not menu_board.book_transition or not menu_board.return_available or menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position):
+		fail("Return coin animates out before the start menu")
+		return
+	await wait_transition(menu_board)
+	if not menu_board.start_menu or menu_board.book_transition or menu.state != null or not menu_board.book.menu_loadable or menu_board.return_available or not menu_board.book.menu_coins.visible:
+		fail("Return through open notebook restores both start coins")
 		return
 	menu_board.tap_cell(menu_board.project_menu("load"))
-	await create_timer(1.2).timeout
-	if menu.state == null or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available:
+	await wait_transition(menu_board)
+	if menu.state == null or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available or menu_board.return_enabled():
 		fail("Resume exact deployment after returning")
 		return
 	menu_board.toggle_book()
-	await create_timer(0.65).timeout
-	if not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position) or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+	await wait_transition(menu_board)
+	if not menu_board.return_enabled() or not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position):
 		fail("Return coin remains stationary in perspective reading view")
 		return
 	menu_board.tap_cell(menu_board.project_return_coin())
-	await create_timer(1.2).timeout
+	await wait_transition(menu_board)
 	if not menu_board.start_menu or menu_board.book_transition or menu_board.book_focused or menu_board.book.opened or menu.state != null:
 		fail("Return coin on open notebook")
 		return
@@ -141,7 +187,7 @@ func _run() -> void:
 		return
 	await create_timer(2.5).timeout
 	resumed.board_3d.tap_cell(resumed.board_3d.project_menu("load"))
-	await create_timer(1.2).timeout
+	await wait_transition(resumed.board_3d)
 	if resumed.state == null or resumed.state.snapshot() != expected or resumed.board_3d.start_menu or resumed.board_3d.book_transition:
 		fail("Load restores campaign and transitions")
 		return
@@ -260,12 +306,12 @@ func _run() -> void:
 		fail("Notebook opens and focuses")
 		return
 	board.tap_cell(book_point(board,Vector2(850,600)))
-	await create_timer(0.5).timeout
+	await create_timer(0.85).timeout
 	if book.page != 1:
 		fail("Notebook page navigation")
 		return
 	board.tap_cell(book_point(board,Vector2(250,600)))
-	await create_timer(0.5).timeout
+	await create_timer(0.85).timeout
 	if book.page != 0:
 		fail("Notebook previous page")
 		return
@@ -506,6 +552,10 @@ func _run() -> void:
 		return
 	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
+
+func wait_transition(board) -> void:
+	while board.book_transition:
+		await process_frame
 
 func book_point(board, pixel: Vector2) -> Vector2:
 	var point: Vector3 = board.book.to_global(Vector3(pixel.x/1280.0*6.4-2.6,0.245,pixel.y/840.0*4.2-2.1))
