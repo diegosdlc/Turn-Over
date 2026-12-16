@@ -5,6 +5,9 @@ const H := 840
 const PAPER := Color("#ebd8b0")
 const INK := Color("#49392c")
 const SECTIONS := ["rules","options","mission"]
+const MENU_COIN_RADIUS := 0.56
+const MENU_COIN_Z := 2.93
+const MENU_COIN_Y := 0.075
 const RULE_PAGES := [
 	["notebook.rules.movement.title","notebook.rules.movement.body"],
 	["notebook.rules.deploy.title","notebook.rules.deploy.budget"],
@@ -18,6 +21,9 @@ var menu_loadable := false
 var menu_coins: Node3D
 var menu_tabs: Node3D
 var menu_labels: Dictionary = {}
+signal language_changed
+signal content_changed
+var reading_tabs: Node3D
 var title_original_position := Vector3.ZERO
 var title_original_scale := Vector3.ONE
 var opened := false
@@ -30,6 +36,13 @@ var texts := {}
 var targets := {}
 var surface: SubViewport
 var canvas: Control
+var spare_surface: SubViewport
+var spare_canvas: Control
+var turn_under_left: MeshInstance3D
+var turn_under_right: MeshInstance3D
+var turn_front: MeshInstance3D
+var turn_back: MeshInstance3D
+const PAGE_FLIP_DURATION := 0.62
 var music: AudioStreamPlayer
 var motion: Tween
 @onready var cover: Node3D = $Cover
@@ -43,29 +56,65 @@ func _ready() -> void:
 	title_original_position = title.position
 	title_original_scale = title.scale
 	read_texts()
-	surface = SubViewport.new()
-	surface.size = Vector2i(W,H)
-	surface.transparent_bg = true
-	surface.disable_3d = true
-	surface.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(surface)
-	canvas = Control.new()
-	canvas.size = Vector2(W,H)
-	surface.add_child(canvas)
-	var ink_material := StandardMaterial3D.new()
-	ink_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink_material.albedo_texture = surface.get_texture()
-	ink_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	sheet.material_override = ink_material
+	surface = make_paper_viewport()
+	canvas = surface.get_child(0) as Control
+	spare_surface = make_paper_viewport()
+	spare_canvas = spare_surface.get_child(0) as Control
+	sheet.material_override = page_ink(surface.get_texture())
+	# Stationary left/right pages show a mixed spread only during a leaf turn.
+	turn_under_left = make_page_mesh(self,"TurnUnderLeft",Vector3(-1.3,0.245,0),false)
+	turn_under_right = make_page_mesh(self,"TurnUnderRight",Vector3(1.3,0.245,0),false)
+	# Opposite UV orientation on the back keeps the text upright after the leaf flips.
+	turn_front = make_page_mesh(turn_leaf,"InkFront",Vector3(1.3,0.008,0),false)
+	turn_back = make_page_mesh(turn_leaf,"InkBack",Vector3(1.3,-0.008,0),true)
 	sheet.hide()
 	left_base.hide()
-	turn_leaf.hide()
+	hide_turn_pages()
 	music = AudioStreamPlayer.new()
 	music.stream = load("res://staged/music.mp3")
 	music.volume_db = -16.0
 	music.finished.connect(func(): music.play())
 	add_child(music)
+
+func make_paper_viewport() -> SubViewport:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(W,H)
+	viewport.transparent_bg = true
+	viewport.disable_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(viewport)
+	var content := Control.new()
+	content.size = Vector2(W,H)
+	viewport.add_child(content)
+	return viewport
+
+func page_ink(texture: Texture2D,side: int = -1) -> StandardMaterial3D:
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.albedo_texture = texture
+	ink.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	if side >= 0:
+		ink.uv1_scale = Vector3(520.0/W,1.0,1.0)
+		ink.uv1_offset = Vector3(side*520.0/W,0.0,0.0)
+	return ink
+
+func make_page_mesh(parent: Node3D,node_name: String,at: Vector3,back: bool) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = node_name
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.6,4.2)
+	node.mesh = quad
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	# Quad UVs run from left to right and top to bottom on both settled pages.
+	node.transform = Transform3D(Basis(Vector3.LEFT if back else Vector3.RIGHT,Vector3.FORWARD,Vector3.DOWN if back else Vector3.UP),at)
+	return node
+
+func hide_turn_pages() -> void:
+	turn_under_left.hide()
+	turn_under_right.hide()
+	turn_leaf.hide()
 
 func apply_cover_art() -> void:
 	var source: Texture2D = preload("res://staged/book-title.webp")
@@ -115,13 +164,14 @@ func set_state(value) -> void:
 
 func set_open(value: bool) -> void:
 	opened = value
+	if is_instance_valid(reading_tabs):
+		reading_tabs.visible = opened
 	if start_menu:
-		menu_coins.visible = not opened
 		menu_tabs.visible = not opened
 	if motion != null and motion.is_valid():
 		motion.kill()
 	busy = true
-	turn_leaf.hide()
+	hide_turn_pages()
 	cover.show()
 	if opened:
 		left_base.show()
@@ -143,30 +193,53 @@ func page_count() -> int:
 	return RULE_PAGES.size() if section == "rules" else (2 if section == "options" else 1)
 
 func select_section(value: String) -> void:
-	if value not in SECTIONS or busy or (start_menu and value != "options"):
+	if value not in SECTIONS or busy or (start_menu and value == "mission"):
 		return
 	section = value
 	page = 0
 	redraw()
+	content_changed.emit()
 
 func change_page(direction: int) -> void:
 	var next := clampi(page+direction,0,page_count()-1)
-	if busy or next == page:
+	if not opened or busy or next == page:
 		return
 	busy = true
-	turn_leaf.rotation.z = 0.0 if direction > 0 else PI
+	var forward := next > page
+	var old_page := page
+	var old_surface := surface
+	var old_canvas := canvas
+	# Keep the old spread alive while the spare viewport draws the new one.
+	surface = spare_surface
+	canvas = spare_canvas
+	spare_surface = old_surface
+	spare_canvas = old_canvas
+	page = next
+	redraw()
+	page = old_page
+	var old_texture := old_surface.get_texture()
+	var new_texture := surface.get_texture()
+	turn_under_left.material_override = page_ink(old_texture if forward else new_texture,0)
+	turn_under_right.material_override = page_ink(new_texture if forward else old_texture,1)
+	turn_front.material_override = page_ink(old_texture if forward else new_texture,1)
+	turn_back.material_override = page_ink(new_texture if forward else old_texture,0)
+	turn_leaf.rotation.z = 0.0 if forward else PI
+	# Allow the spare viewport to render before revealing it; the old sheet stays put.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	sheet.hide()
+	turn_under_left.show()
+	turn_under_right.show()
 	turn_leaf.show()
 	motion = create_tween()
-	motion.tween_property(turn_leaf,"rotation:z",PI/2.0,0.18)
-	motion.tween_callback(func():
-		page = next
-		redraw()
-	)
-	motion.tween_property(turn_leaf,"rotation:z",PI if direction > 0 else 0.0,0.18)
-	motion.tween_callback(func():
-		turn_leaf.hide()
-		busy = false
-	)
+	motion.tween_property(turn_leaf,"rotation:z",PI if forward else 0.0,PAGE_FLIP_DURATION).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await motion.finished
+	page = next
+	sheet.material_override = page_ink(surface.get_texture())
+	hide_turn_pages()
+	sheet.show()
+	busy = false
+	content_changed.emit()
 
 func rect_at(pos: Vector2, dimensions: Vector2, color: Color) -> void:
 	var rect := ColorRect.new()
@@ -199,6 +272,13 @@ func redraw() -> void:
 		canvas.remove_child(child)
 		child.queue_free()
 	targets.clear()
+	if is_instance_valid(reading_tabs):
+		remove_child(reading_tabs)
+		reading_tabs.queue_free()
+	reading_tabs = Node3D.new()
+	reading_tabs.name = "ReadingBookmarks"
+	reading_tabs.visible = opened
+	add_child(reading_tabs)
 	rect_at(Vector2.ZERO,Vector2(520,H),PAPER.darkened(0.035))
 	rect_at(Vector2(520,0),Vector2(520,H),PAPER)
 	rect_at(Vector2(515,0),Vector2(10,H),Color("#a88a60"))
@@ -207,10 +287,25 @@ func redraw() -> void:
 		var color: Color = [Color("#dca78d"),Color("#c8c79c"),Color("#ddbc74")][i]
 		if key == section:
 			color = color.lightened(0.18)
-		var enabled := not start_menu or key == "options"
+		var enabled := not start_menu or key != "mission"
 		if not enabled:
 			color = Color("#a49b88")
-		action(key,tr_book("book.tab."+key),Rect2(1040,70+i*145,238,122),color,enabled,27)
+		var area := Rect2(1040,70+i*145,238,122)
+		if enabled:
+			targets[key] = area
+		var center := area.get_center()
+		var at := Vector3(center.x*0.005-2.6,0.275,center.y*0.005-2.1)
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(area.size.x*0.005,0.055,area.size.y*0.005)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.roughness = 1.0
+		mesh.material = mat
+		var tab := MeshInstance3D.new()
+		tab.mesh = mesh
+		tab.position = at
+		reading_tabs.add_child(tab)
+		menu_label(reading_tabs,at+Vector3.UP*0.031,tr_book("book.tab."+key),INK,0.0035,26)
 	label_at("TURN OVER",Vector2(40,40),Vector2(440,75),44,true)
 	label_at(tr_book("book.tab."+section),Vector2(40,145),Vector2(440,90),35,true)
 	rect_at(Vector2(62,245),Vector2(395,3),INK.lightened(0.3))
@@ -266,6 +361,7 @@ func activate(point: Vector2) -> void:
 		elif id == "language":
 			language = "en" if language == "es" else "es"
 			update_menu_labels()
+			language_changed.emit()
 			redraw()
 		elif id == "music":
 			if music.playing:
@@ -292,7 +388,7 @@ func menu_label(parent: Node3D, at: Vector3, value: String, ink: Color, pixel: f
 	parent.add_child(label)
 	return label
 
-func menu_disc(parent: Node3D, at: Vector3, radius: float, height: float, color: Color) -> void:
+func menu_disc(parent: Node3D, at: Vector3, radius: float, height: float, color: Color) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
@@ -306,6 +402,10 @@ func menu_disc(parent: Node3D, at: Vector3, radius: float, height: float, color:
 	node.mesh = mesh
 	node.position = at
 	parent.add_child(node)
+	return node
+
+func menu_coin_position(index: int) -> Vector3:
+	return Vector3(0.73+1.23*index,MENU_COIN_Y,MENU_COIN_Z)
 
 func set_start_menu(active: bool, loadable: bool = false) -> void:
 	start_menu = active
@@ -324,22 +424,25 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 		section = "rules"
 		page = 0
 		return
-	title.position = title_original_position + Vector3(0,0,-0.83)
-	title.scale = title_original_scale * 0.53
-	section = "options"
+	title.position = title_original_position
+	title.scale = title_original_scale
+	section = "rules"
 	page = 0
 	menu_coins = Node3D.new()
 	menu_coins.name = "StartCoins"
 	add_child(menu_coins)
 	for i in 2:
 		var id: String = ["new","load"][i]
-		var at := Vector3(0.73+1.23*i,0.385,1.12)
+		var coin := Node3D.new()
+		coin.name = "Coin_"+id
+		coin.position = menu_coin_position(i)
+		menu_coins.add_child(coin)
 		var enabled := i == 0 or loadable
 		var rim := Color("#b88a43") if enabled else Color("#81786b")
 		var face := Color("#dfb76a") if enabled else Color("#a59b88")
-		menu_disc(menu_coins,at,0.56,0.13,rim)
-		menu_disc(menu_coins,at+Vector3.UP*0.075,0.47,0.035,face)
-		menu_labels[id] = menu_label(menu_coins,at+Vector3.UP*0.103,"",INK,0.009,27)
+		menu_disc(coin,Vector3.ZERO,MENU_COIN_RADIUS,0.13,rim)
+		menu_disc(coin,Vector3.UP*0.075,0.47,0.035,face)
+		menu_labels[id] = menu_label(coin,Vector3.UP*0.103,"",INK,0.009,27)
 	menu_tabs = Node3D.new()
 	menu_tabs.name = "StartBookmarks"
 	add_child(menu_tabs)
@@ -349,7 +452,7 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3(1.16,0.035,0.48)
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color("#c8c79c") if id == "options" else Color("#a49b88")
+		material.albedo_color = [Color("#dca78d"),Color("#c8c79c"),Color("#a49b88")][i]
 		mesh.material = material
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
@@ -368,18 +471,21 @@ func update_menu_labels() -> void:
 
 func menu_point(id: String) -> Vector3:
 	if id == "new" or id == "load":
-		return to_global(Vector3(0.73 if id == "new" else 1.96,0.49,1.12))
+		return to_global(menu_coin_position(0 if id == "new" else 1)+Vector3.UP*0.103)
 	return to_global(Vector3(3.12,0.23,-1.35+0.70*SECTIONS.find(id)))
 
 func menu_hit(origin: Vector3, direction: Vector3) -> String:
 	var local_origin := to_local(origin)
 	var local_direction := global_transform.basis.inverse()*direction
-	var hit = Plane(Vector3.UP,0.48).intersects_ray(local_origin,local_direction)
+	var hit = Plane(Vector3.UP,MENU_COIN_Y+0.103).intersects_ray(local_origin,local_direction)
 	if hit != null:
 		for i in 2:
-			if Vector2(hit.x-(0.73+1.23*i),hit.z-1.12).length() <= 0.56:
+			var center := menu_coin_position(i)
+			if Vector2(hit.x-center.x,hit.z-center.z).length() <= MENU_COIN_RADIUS:
 				return "new" if i == 0 else ("load" if menu_loadable else "")
 	hit = Plane(Vector3.UP,0.23).intersects_ray(local_origin,local_direction)
-	if hit != null and Rect2(2.72,-0.89,0.98,0.48).has_point(Vector2(hit.x,hit.z)):
-		return "options"
+	if hit != null:
+		for i in 3:
+			if Rect2(2.72,-1.59+0.70*i,0.98,0.48).has_point(Vector2(hit.x,hit.z)):
+				return SECTIONS[i]
 	return ""

@@ -92,6 +92,7 @@ func _ready() -> void:
 	board_3d.reserve_zone_pressed.connect(press_reserve_zone)
 	board_3d.coin_pressed.connect(confirm_coin)
 	board_3d.start_menu_pressed.connect(enter_game)
+	board_3d.return_menu_pressed.connect(return_to_menu)
 	board_3d.empty_table_pressed.connect(func():
 		if not pending.is_empty():
 			cancel_attack()
@@ -231,8 +232,31 @@ func enter_game(action: String) -> void:
 		message = ""
 		refresh()
 	else:
+		mission.select(0)
 		start_new()
 	board_3d.leave_start_menu(state.phase == "deployment")
+
+func return_to_menu() -> void:
+	if board_3d.start_menu or not board_3d.return_enabled() or state == null or qa_fixture or skip_start_menu:
+		return
+	# Persist the authoritative state before leaving; do not abandon it on failure.
+	if not Session.write(state,carried,prior_band,faction.selected,save_path):
+		status.text += " · "+board_3d.book.tr_book("book.start.save_error")
+		return
+	var saved := Session.read(save_path)
+	if saved.is_empty():
+		status.text += " · "+board_3d.book.tr_book("book.start.save_error")
+		return
+	menu_save = saved
+	selected = null
+	pending.clear()
+	state.selectedId = null
+	message = ""
+	attack_menu.hide()
+	state = null
+	for control in hud:
+		control.hide()
+	board_3d.return_to_start_menu(true)
 
 func start_new() -> void:
 	carried = []
@@ -509,6 +533,19 @@ func report_table_web() -> void:
 			menu_points[id] = [point.x,point.y]
 		var dimensions := get_viewport().get_visible_rect().size
 		var menu_data := {"ready":true,"start_menu":true,"width":dimensions.x,"height":dimensions.y,"menu_points":menu_points,"load_enabled":not menu_save.is_empty(),"options_open":board_3d.book_focused}
+		menu_data["book_open"] = board_3d.book_focused
+		menu_data["book_section"] = board_3d.book.section
+		menu_data["book_page"] = board_3d.book.page
+		var cover_center: Vector3 = board_3d.book.to_global(Vector3(1.34,0.32,0))
+		var cover_point: Vector2 = board_3d.get_global_rect().position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
+		menu_data["book_cover_point"] = [cover_point.x,cover_point.y]
+		if board_3d.book_focused:
+			var next_page: Vector3 = board_3d.book.to_global(Vector3(1.35,0.245,1.4))
+			var next_point: Vector2 = board_3d.get_global_rect().position+board_3d.camera.unproject_position(next_page)/Vector2(board_3d.view.size)*board_3d.size
+			menu_data["book_next_point"] = [next_point.x,next_point.y]
+			var outside: Vector3 = board_3d.book.to_global(Vector3(0,0.245,-3.0))
+			var close: Vector2 = board_3d.get_global_rect().position+board_3d.camera.unproject_position(outside)/Vector2(board_3d.view.size)*board_3d.size
+			menu_data["book_close_point"] = [close.x,close.y]
 		JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(menu_data),true)
 		return
 	if state == null:
@@ -535,6 +572,14 @@ func report_table_web() -> void:
 	data["reserves"] = reserves
 	var coin_point: Vector2 = bounds.position+board_3d.project_coin()
 	data["coin"] = {"point":[coin_point.x,coin_point.y],"confirmable":board_3d.turn_coin.confirmable,"motion":board_3d.turn_coin.motion}
+	if board_3d.return_available:
+		var return_point: Vector2 = bounds.position+board_3d.project_return_coin()
+		data["return_coin"] = [return_point.x,return_point.y]
+		data["book_open"] = board_3d.book_focused
+		data["return_enabled"] = board_3d.return_enabled()
+		var cover_center: Vector3 = board_3d.book.to_global(Vector3(1.34,0.32,0))
+		var cover_point: Vector2 = bounds.position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
+		data["book_cover_point"] = [cover_point.x,cover_point.y]
 	data["level_id"] = state.level.get("id","")
 	data["deployment_turn"] = state.deploymentTurn
 	data["deployment_round"] = state.deploymentRound

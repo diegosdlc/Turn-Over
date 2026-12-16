@@ -14,29 +14,167 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var menu_board = menu.board_3d
-	if not menu_board.start_menu or menu.state != null or menu_board.book.menu_loadable:
+	if not menu_board.start_menu or menu.state != null or menu_board.book.menu_loadable or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 		fail("Initial physical menu without save")
 		return
+	# The intro owns input; the book enters before the coins become visible.
+	if not menu_board.start_intro_active or not menu_board.book_transition or menu_board.book.menu_coins.visible:
+		fail("Start intro blocks interaction and stages the book first")
+		return
+	menu_board.tap_cell(menu_board.project_menu("new"))
 	menu_board.tap_cell(menu_board.project_menu("rules"))
+	if menu.state != null or menu_board.book_focused:
+		fail("Start intro rejects menu actions")
+		return
+	await create_timer(2.5).timeout
+	if menu_board.start_intro_active or menu_board.book_transition or not menu_board.book.global_transform.is_equal_approx(menu_board.book_home) or not menu_board.book.menu_coins.visible:
+		fail("Start intro settles the book and both coins")
+		return
+	for i in 2:
+		var coin: Node3D = menu_board.book.menu_coins.get_child(i)
+		var target: Vector3 = menu_board.book.menu_coin_position(i)
+		if not coin.position.is_equal_approx(target) or not coin.rotation.is_zero_approx() or target.z-0.56 <= 2.19 or not is_equal_approx(target.y,0.075):
+			fail("Menu coin rests on the table beyond the closed cover")
+			return
+	# Verify the extremities of the closed book, bookmarks and coin row stay framed.
+	var initial_window: Vector2i = root.size
+	for dimensions in [Vector2i(1280,720),Vector2i(640,960),Vector2i(390,844)]:
+		root.size = dimensions
+		await process_frame
+		await process_frame
+		await process_frame
+		for point in [Vector3(-0.05,0.04,-2.19),Vector3(2.73,0.315,2.19),Vector3(3.70,0.23,-1.59),Vector3(3.70,0.23,0.29),Vector3(0.17,0.075,3.49),Vector3(2.52,0.075,3.49)]:
+			var projected: Vector2 = menu_board.camera.unproject_position(menu_board.book.to_global(point))
+			if not Rect2(Vector2.ZERO,Vector2(menu_board.view.size)).has_point(projected):
+				fail("Start menu framing across aspect ratios")
+				return
+	root.size = initial_window
+	await process_frame
+	await process_frame
+	await process_frame
 	menu_board.tap_cell(menu_board.project_menu("mission"))
 	menu_board.tap_cell(menu_board.project_menu("load"))
 	if menu_board.book_focused or menu.state != null:
-		fail("Locked menu actions")
+		fail("Mission and unavailable load are locked")
 		return
+	# A tap on the leather cover itself opens basic rules.
+	var cover_center: Vector3 = menu_board.book.to_global(Vector3(1.34,0.32,0))
+	var cover_point: Vector2 = menu_board.camera.unproject_position(cover_center)/Vector2(menu_board.view.size)*menu_board.size
+	menu_board.tap_cell(cover_point)
+	await create_timer(0.65).timeout
+	if not menu_board.book_focused or menu_board.book.section != "rules" or not menu_board.book.targets.has("rules") or not menu_board.book.targets.has("options") or menu_board.book.targets.has("mission"):
+		fail("Basic rules available in start notebook")
+		return
+	var first_ink: Texture2D = menu_board.book.surface.get_texture()
+	menu_board.book.change_page(1)
+	await create_timer(0.20).timeout
+	var second_ink: Texture2D = menu_board.book.surface.get_texture()
+	if not menu_board.book.busy or not menu_board.book.turn_leaf.visible or menu_board.book.sheet.visible or first_ink == second_ink or menu_board.book.page != 0:
+		fail("Forward turn preserves the previous spread until the leaf lands")
+		return
+	if menu_board.book.turn_front.material_override.albedo_texture != first_ink or menu_board.book.turn_back.material_override.albedo_texture != second_ink or menu_board.book.turn_under_right.material_override.albedo_texture != second_ink or menu_board.book.turn_under_left.material_override.albedo_texture != first_ink:
+		fail("Forward turn uses the old front, new back and mixed spread")
+		return
+	menu_board.toggle_book()
+	if not menu_board.book_focused:
+		fail("Cannot close notebook mid-turn")
+		return
+	await create_timer(0.65).timeout
+	if menu_board.book.page != 1 or menu_board.book.busy or menu_board.book.turn_leaf.visible or not menu_board.book.sheet.visible or menu_board.book.sheet.material_override.albedo_texture != second_ink:
+		fail("Basic rules pagination in start notebook")
+		return
+	menu_board.book.change_page(-1)
+	await create_timer(0.20).timeout
+	if not menu_board.book.busy or menu_board.book.turn_front.material_override.albedo_texture != first_ink or menu_board.book.turn_back.material_override.albedo_texture != second_ink or menu_board.book.turn_under_left.material_override.albedo_texture != first_ink or menu_board.book.turn_under_right.material_override.albedo_texture != second_ink:
+		fail("Backward turn uses the reversed leaf and incoming left page")
+		return
+	await create_timer(0.65).timeout
+	if menu_board.book.page != 0 or menu_board.book.busy:
+		fail("Backward turn settles the preceding spread")
+		return
+	menu_board.toggle_book()
+	await create_timer(0.65).timeout
 	menu_board.tap_cell(menu_board.project_menu("options"))
 	await create_timer(0.65).timeout
-	if not menu_board.book_focused or menu_board.book.section != "options" or menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
-		fail("Options-only start notebook")
+	if not menu_board.book_focused or menu_board.book.section != "options" or not menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
+		fail("Start notebook options remain available")
 		return
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
 	menu_board.tap_cell(menu_board.project_menu("new"))
-	await create_timer(1.2).timeout
+	await create_timer(0.20).timeout
+	if not menu_board.book_transition or not menu_board.book.menu_coins.visible or menu_board.return_available or menu_board.book.menu_coins.get_child(0).position.is_equal_approx(menu_board.book.menu_coin_position(0)):
+		fail("Start coins exit before the return coin enters")
+		return
+	await wait_transition(menu_board)
 	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
 		fail("New game camera transition")
 		return
 	var path: String = menu.save_path
+	# Change the deployment before returning; verify the exact state survives.
+	var return_fixture_placed := false
+	for id in menu_board.reserve_positions:
+		if not menu_board.deployment_info[id].editable:
+			continue
+		var unit = menu.state.unit_by_id(id)
+		for y in 8:
+			for x in 8:
+				if Deploy.place(menu.state,unit,x,y):
+					return_fixture_placed = true
+					break
+			if return_fixture_placed:
+				break
+		if return_fixture_placed:
+			break
+	if not return_fixture_placed:
+		fail("Return menu deployment fixture")
+		return
+	menu.refresh()
+	await create_timer(0.5).timeout
 	var expected: Dictionary = menu.state.snapshot()
+	var committed: Array = menu.state.deploymentCommittedIds.duplicate()
+	var return_anchor_position: Vector3 = menu_board.return_anchor.global_position
+	if menu_board.return_anchor.get_parent() == menu_board.book or menu_board.book.to_local(return_anchor_position).z <= 2.72:
+		fail("Return coin is independent of the notebook and outside its pages")
+		return
+	menu_board.set_zoom_factor(0.3)
+	if not menu_board.return_available or menu_board.return_enabled():
+		fail("Return coin is present but disabled outside the reading view")
+		return
+	menu_board.tap_cell(menu_board.project_return_coin())
+	menu.return_to_menu()
+	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.snapshot() != expected:
+		fail("Closed-cover return coin cannot leave the campaign")
+		return
+	menu_board.toggle_book()
+	await wait_transition(menu_board)
+	if not menu_board.return_enabled() or not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position) or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		fail("Return coin enables only in the reading view")
+		return
+	menu_board.tap_cell(menu_board.project_return_coin())
+	await create_timer(0.20).timeout
+	if not menu_board.book_transition or not menu_board.return_available or menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position):
+		fail("Return coin animates out before the start menu")
+		return
+	await wait_transition(menu_board)
+	if not menu_board.start_menu or menu_board.book_transition or menu.state != null or not menu_board.book.menu_loadable or menu_board.return_available or not menu_board.book.menu_coins.visible:
+		fail("Return through open notebook restores both start coins")
+		return
+	menu_board.tap_cell(menu_board.project_menu("load"))
+	await wait_transition(menu_board)
+	if menu.state == null or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available or menu_board.return_enabled():
+		fail("Resume exact deployment after returning")
+		return
+	menu_board.toggle_book()
+	await wait_transition(menu_board)
+	if not menu_board.return_enabled() or not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position):
+		fail("Return coin remains stationary in perspective reading view")
+		return
+	menu_board.tap_cell(menu_board.project_return_coin())
+	await wait_transition(menu_board)
+	if not menu_board.start_menu or menu_board.book_transition or menu_board.book_focused or menu_board.book.opened or menu.state != null:
+		fail("Return coin on open notebook")
+		return
 	menu.queue_free()
 	await process_frame
 	var resumed = Lab.instantiate()
@@ -47,8 +185,9 @@ func _run() -> void:
 	if not resumed.board_3d.book.menu_loadable:
 		fail("Saved game available")
 		return
+	await create_timer(2.5).timeout
 	resumed.board_3d.tap_cell(resumed.board_3d.project_menu("load"))
-	await create_timer(1.2).timeout
+	await wait_transition(resumed.board_3d)
 	if resumed.state == null or resumed.state.snapshot() != expected or resumed.board_3d.start_menu or resumed.board_3d.book_transition:
 		fail("Load restores campaign and transitions")
 		return
@@ -163,16 +302,16 @@ func _run() -> void:
 	var before_book_size: float = board.camera.size
 	board.toggle_book()
 	await create_timer(0.65).timeout
-	if not board.book_focused or not book.opened or book.busy or book.page_count() < 2:
+	if not board.book_focused or not book.opened or book.busy or book.page_count() < 2 or board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE or book.reading_tabs.get_child_count() != 6:
 		fail("Notebook opens and focuses")
 		return
 	board.tap_cell(book_point(board,Vector2(850,600)))
-	await create_timer(0.5).timeout
+	await create_timer(0.85).timeout
 	if book.page != 1:
 		fail("Notebook page navigation")
 		return
 	board.tap_cell(book_point(board,Vector2(250,600)))
-	await create_timer(0.5).timeout
+	await create_timer(0.85).timeout
 	if book.page != 0:
 		fail("Notebook previous page")
 		return
@@ -190,7 +329,7 @@ func _run() -> void:
 		return
 	board.tap_cell(book_point(board,Vector2(640,-65)))
 	await create_timer(0.65).timeout
-	if board.book_focused or book.opened or not board.camera.position.is_equal_approx(before_book_position) or not is_equal_approx(board.camera.size,before_book_size) or lab.state.combatActionsCompleted != 0 or lab.selected != null:
+	if board.book_focused or book.opened or board.camera.projection != Camera3D.PROJECTION_ORTHOGONAL or not board.camera.position.is_equal_approx(before_book_position) or not is_equal_approx(board.camera.size,before_book_size) or lab.state.combatActionsCompleted != 0 or lab.selected != null:
 		fail("Notebook close restores camera without game action")
 		return
 	board.reset_view(1.0)
@@ -413,6 +552,10 @@ func _run() -> void:
 		return
 	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
+
+func wait_transition(board) -> void:
+	while board.book_transition:
+		await process_frame
 
 func book_point(board, pixel: Vector2) -> Vector2:
 	var point: Vector3 = board.book.to_global(Vector3(pixel.x/1280.0*6.4-2.6,0.245,pixel.y/840.0*4.2-2.1))

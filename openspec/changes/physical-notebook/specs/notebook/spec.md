@@ -13,6 +13,8 @@ The game SHALL expose an editable physical 3D notebook with rules, options and m
 #### Scenario: Navigate
 - **WHEN** a reader chooses a bookmark or taps the left/right physical page
 - **THEN** the chosen section/page is displayed and page changes animate.
+- **AND** the turning leaf SHALL retain the outgoing text on its visible front and the incoming text on the reverse, while the incoming page is already visible underneath as the leaf lifts (mirrored for backward navigation).
+- **AND** input SHALL be blocked until the leaf settles; the final spread SHALL match the new page.
 
 #### Scenario: Current objective
 - **WHEN** the current encounter changes
