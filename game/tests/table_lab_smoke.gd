@@ -17,16 +17,62 @@ func _run() -> void:
 	if not menu_board.start_menu or menu.state != null or menu_board.book.menu_loadable or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 		fail("Initial physical menu without save")
 		return
+	# The intro owns input; the book enters before the coins become visible.
+	if not menu_board.start_intro_active or not menu_board.book_transition or menu_board.book.menu_coins.visible:
+		fail("Start intro blocks interaction and stages the book first")
+		return
+	menu_board.tap_cell(menu_board.project_menu("new"))
 	menu_board.tap_cell(menu_board.project_menu("rules"))
+	if menu.state != null or menu_board.book_focused:
+		fail("Start intro rejects menu actions")
+		return
+	await create_timer(2.5).timeout
+	if menu_board.start_intro_active or menu_board.book_transition or not menu_board.book.global_transform.is_equal_approx(menu_board.book_home) or not menu_board.book.menu_coins.visible:
+		fail("Start intro settles the book and both coins")
+		return
+	for i in 2:
+		var coin: Node3D = menu_board.book.menu_coins.get_child(i)
+		var target: Vector3 = menu_board.book.menu_coin_position(i)
+		if not coin.position.is_equal_approx(target) or not coin.rotation.is_zero_approx() or target.z-0.56 <= 2.19 or not is_equal_approx(target.y,0.075):
+			fail("Menu coin rests on the table beyond the closed cover")
+			return
+	# Verify the extremities of the closed book, bookmarks and coin row stay framed.
+	var initial_window: Vector2i = root.size
+	for dimensions in [Vector2i(1280,720),Vector2i(640,960),Vector2i(390,844)]:
+		root.size = dimensions
+		await process_frame
+		await process_frame
+		await process_frame
+		for point in [Vector3(-0.05,0.04,-2.19),Vector3(2.73,0.315,2.19),Vector3(3.70,0.23,-1.59),Vector3(3.70,0.23,0.29),Vector3(0.17,0.075,3.49),Vector3(2.52,0.075,3.49)]:
+			var projected: Vector2 = menu_board.camera.unproject_position(menu_board.book.to_global(point))
+			if not Rect2(Vector2.ZERO,Vector2(menu_board.view.size)).has_point(projected):
+				fail("Start menu framing across aspect ratios")
+				return
+	root.size = initial_window
+	await process_frame
+	await process_frame
+	await process_frame
 	menu_board.tap_cell(menu_board.project_menu("mission"))
 	menu_board.tap_cell(menu_board.project_menu("load"))
 	if menu_board.book_focused or menu.state != null:
-		fail("Locked menu actions")
+		fail("Mission and unavailable load are locked")
 		return
+	menu_board.tap_cell(menu_board.project_menu("rules"))
+	await create_timer(0.65).timeout
+	if not menu_board.book_focused or menu_board.book.section != "rules" or not menu_board.book.targets.has("rules") or not menu_board.book.targets.has("options") or menu_board.book.targets.has("mission"):
+		fail("Basic rules available in start notebook")
+		return
+	menu_board.book.change_page(1)
+	await create_timer(0.45).timeout
+	if menu_board.book.page != 1:
+		fail("Basic rules pagination in start notebook")
+		return
+	menu_board.toggle_book()
+	await create_timer(0.65).timeout
 	menu_board.tap_cell(menu_board.project_menu("options"))
 	await create_timer(0.65).timeout
-	if not menu_board.book_focused or menu_board.book.section != "options" or menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
-		fail("Options-only start notebook")
+	if not menu_board.book_focused or menu_board.book.section != "options" or not menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
+		fail("Start notebook options remain available")
 		return
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
@@ -93,6 +139,7 @@ func _run() -> void:
 	if not resumed.board_3d.book.menu_loadable:
 		fail("Saved game available")
 		return
+	await create_timer(2.5).timeout
 	resumed.board_3d.tap_cell(resumed.board_3d.project_menu("load"))
 	await create_timer(1.2).timeout
 	if resumed.state == null or resumed.state.snapshot() != expected or resumed.board_3d.start_menu or resumed.board_3d.book_transition:

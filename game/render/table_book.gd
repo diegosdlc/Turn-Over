@@ -5,6 +5,9 @@ const H := 840
 const PAPER := Color("#ebd8b0")
 const INK := Color("#49392c")
 const SECTIONS := ["rules","options","mission"]
+const MENU_COIN_RADIUS := 0.56
+const MENU_COIN_Z := 2.93
+const MENU_COIN_Y := 0.075
 const RULE_PAGES := [
 	["notebook.rules.movement.title","notebook.rules.movement.body"],
 	["notebook.rules.deploy.title","notebook.rules.deploy.budget"],
@@ -120,7 +123,6 @@ func set_open(value: bool) -> void:
 	if is_instance_valid(reading_tabs):
 		reading_tabs.visible = opened
 	if start_menu:
-		menu_coins.visible = not opened
 		menu_tabs.visible = not opened
 	if motion != null and motion.is_valid():
 		motion.kill()
@@ -147,7 +149,7 @@ func page_count() -> int:
 	return RULE_PAGES.size() if section == "rules" else (2 if section == "options" else 1)
 
 func select_section(value: String) -> void:
-	if value not in SECTIONS or busy or (start_menu and value != "options"):
+	if value not in SECTIONS or busy or (start_menu and value == "mission"):
 		return
 	section = value
 	page = 0
@@ -218,7 +220,7 @@ func redraw() -> void:
 		var color: Color = [Color("#dca78d"),Color("#c8c79c"),Color("#ddbc74")][i]
 		if key == section:
 			color = color.lightened(0.18)
-		var enabled := not start_menu or key == "options"
+		var enabled := not start_menu or key != "mission"
 		if not enabled:
 			color = Color("#a49b88")
 		var area := Rect2(1040,70+i*145,238,122)
@@ -334,6 +336,9 @@ func menu_disc(parent: Node3D, at: Vector3, radius: float, height: float, color:
 	node.position = at
 	parent.add_child(node)
 
+func menu_coin_position(index: int) -> Vector3:
+	return Vector3(0.73+1.23*index,MENU_COIN_Y,MENU_COIN_Z)
+
 func set_start_menu(active: bool, loadable: bool = false) -> void:
 	start_menu = active
 	menu_loadable = loadable
@@ -351,8 +356,8 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 		section = "rules"
 		page = 0
 		return
-	title.position = title_original_position + Vector3(0,0,-0.83)
-	title.scale = title_original_scale * 0.53
+	title.position = title_original_position
+	title.scale = title_original_scale
 	section = "options"
 	page = 0
 	menu_coins = Node3D.new()
@@ -360,13 +365,16 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 	add_child(menu_coins)
 	for i in 2:
 		var id: String = ["new","load"][i]
-		var at := Vector3(0.73+1.23*i,0.385,1.12)
+		var coin := Node3D.new()
+		coin.name = "Coin_"+id
+		coin.position = menu_coin_position(i)
+		menu_coins.add_child(coin)
 		var enabled := i == 0 or loadable
 		var rim := Color("#b88a43") if enabled else Color("#81786b")
 		var face := Color("#dfb76a") if enabled else Color("#a59b88")
-		menu_disc(menu_coins,at,0.56,0.13,rim)
-		menu_disc(menu_coins,at+Vector3.UP*0.075,0.47,0.035,face)
-		menu_labels[id] = menu_label(menu_coins,at+Vector3.UP*0.103,"",INK,0.009,27)
+		menu_disc(coin,Vector3.ZERO,MENU_COIN_RADIUS,0.13,rim)
+		menu_disc(coin,Vector3.UP*0.075,0.47,0.035,face)
+		menu_labels[id] = menu_label(coin,Vector3.UP*0.103,"",INK,0.009,27)
 	menu_tabs = Node3D.new()
 	menu_tabs.name = "StartBookmarks"
 	add_child(menu_tabs)
@@ -376,7 +384,7 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 		var mesh := BoxMesh.new()
 		mesh.size = Vector3(1.16,0.035,0.48)
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color("#c8c79c") if id == "options" else Color("#a49b88")
+		material.albedo_color = [Color("#dca78d"),Color("#c8c79c"),Color("#a49b88")][i]
 		mesh.material = material
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
@@ -395,18 +403,21 @@ func update_menu_labels() -> void:
 
 func menu_point(id: String) -> Vector3:
 	if id == "new" or id == "load":
-		return to_global(Vector3(0.73 if id == "new" else 1.96,0.49,1.12))
+		return to_global(menu_coin_position(0 if id == "new" else 1)+Vector3.UP*0.103)
 	return to_global(Vector3(3.12,0.23,-1.35+0.70*SECTIONS.find(id)))
 
 func menu_hit(origin: Vector3, direction: Vector3) -> String:
 	var local_origin := to_local(origin)
 	var local_direction := global_transform.basis.inverse()*direction
-	var hit = Plane(Vector3.UP,0.48).intersects_ray(local_origin,local_direction)
+	var hit = Plane(Vector3.UP,MENU_COIN_Y+0.103).intersects_ray(local_origin,local_direction)
 	if hit != null:
 		for i in 2:
-			if Vector2(hit.x-(0.73+1.23*i),hit.z-1.12).length() <= 0.56:
+			var center := menu_coin_position(i)
+			if Vector2(hit.x-center.x,hit.z-center.z).length() <= MENU_COIN_RADIUS:
 				return "new" if i == 0 else ("load" if menu_loadable else "")
 	hit = Plane(Vector3.UP,0.23).intersects_ray(local_origin,local_direction)
-	if hit != null and Rect2(2.72,-0.89,0.98,0.48).has_point(Vector2(hit.x,hit.z)):
-		return "options"
+	if hit != null:
+		for i in 2:
+			if Rect2(2.72,-1.59+0.70*i,0.98,0.48).has_point(Vector2(hit.x,hit.z)):
+				return SECTIONS[i]
 	return ""

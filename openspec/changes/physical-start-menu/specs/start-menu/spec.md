@@ -3,7 +3,10 @@
 ## ADDED Requirements
 
 ### Requirement: Physical notebook entry
-The game SHALL open on the closed notebook cover with physical new-game and load-game coins. The load coin SHALL be disabled without a supported local save. Only options SHALL be interactive; rules and mission SHALL remain visibly disabled.
+The game SHALL open on the closed notebook cover with physical new-game and load-game coins. The load coin SHALL be disabled without a supported local save. The coins SHALL rest on the table below the closed cover without overlapping the notebook. Basic rules and options SHALL be interactive on the cover and inside the open notebook; mission SHALL remain visibly disabled until a campaign starts.
+
+### Requirement: Initial physical deposit
+On initial entry the notebook SHALL enter from outside the camera and settle on the table before the two coins enter from outside the camera and settle in their final positions. Menu and gameplay input SHALL be blocked until the sequence finishes. The framing SHALL include the final composition in landscape and portrait. Returning to the menu from gameplay SHALL retain the existing continuous camera transition without replaying the initial deposit.
 
 ### Requirement: Continuous transition
 Selecting a valid coin SHALL initialize or restore the campaign and smoothly interpolate the same 3D camera to gameplay. Board gestures SHALL NOT cause game actions during the start menu or transition. Normal notebook sections SHALL be restored in play.

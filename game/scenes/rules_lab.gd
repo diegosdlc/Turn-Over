@@ -535,6 +535,12 @@ func report_table_web() -> void:
 			menu_points[id] = [point.x,point.y]
 		var dimensions := get_viewport().get_visible_rect().size
 		var menu_data := {"ready":true,"start_menu":true,"width":dimensions.x,"height":dimensions.y,"menu_points":menu_points,"load_enabled":not menu_save.is_empty(),"options_open":board_3d.book_focused}
+		menu_data["book_open"] = board_3d.book_focused
+		menu_data["book_section"] = board_3d.book.section
+		if board_3d.book_focused:
+			var outside: Vector3 = board_3d.book.to_global(Vector3(0,0.245,-3.0))
+			var close: Vector2 = board_3d.get_global_rect().position+board_3d.camera.unproject_position(outside)/Vector2(board_3d.view.size)*board_3d.size
+			menu_data["book_close_point"] = [close.x,close.y]
 		JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(menu_data),true)
 		return
 	if state == null:

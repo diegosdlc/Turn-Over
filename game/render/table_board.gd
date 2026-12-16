@@ -35,6 +35,9 @@ var view: SubViewport
 var world: Node3D
 var camera: Camera3D
 var book: Node3D
+var book_home: Transform3D
+var start_intro_active := false
+var start_intro_tween: Tween
 var start_menu := false
 var book_focused := false
 var authored_camera_rotation := Vector3.ZERO
@@ -104,6 +107,7 @@ func _ready() -> void:
 	view.add_child(world)
 	camera = world.get_node("Camera3D")
 	book = world.get_node("TableProps/Left/Notebook")
+	book_home = book.global_transform
 	return_anchor = world.get_node("TableProps/Left/MenuReturnAnchor")
 	book.menu_disc(return_anchor,Vector3.ZERO,RETURN_RADIUS,0.13,Color("#b88a43"))
 	book.menu_disc(return_anchor,Vector3.UP*0.075,0.44,0.035,Color("#dfb76a"))
@@ -137,7 +141,7 @@ func fit_camera() -> void:
 	if camera == null or view == null or view.size.y <= 0:
 		return
 	var aspect = float(view.size.x)/float(view.size.y)
-	if book_transition:
+	if book_transition and not start_intro_active:
 		return
 	if book_focused or start_menu:
 		apply_book_camera(book_focused)
@@ -562,7 +566,7 @@ func reading_size() -> float:
 	return maxf(7.2,8.4/maxf(0.1,aspect))
 
 func book_camera_center(reading: bool) -> Vector3:
-	return book.to_global(Vector3(0.6,0.245,0.35) if reading else Vector3(1.65,0.29,0))
+	return book_home * (Vector3(0.6,0.245,0.35) if reading else Vector3(1.65,0.29,0.75))
 
 func book_camera_position(reading: bool) -> Vector3:
 	var basis := Basis.from_euler(BOOK_ROTATION*PI/180.0)
@@ -616,8 +620,8 @@ func tap_cell(local: Vector2) -> void:
 		var uv := local/size*Vector2(view.size)
 		if start_menu and not book_focused:
 			var action: String = book.menu_hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
-			if action == "options":
-				book.select_section("options")
+			if action in ["rules","options"]:
+				book.select_section(action)
 				toggle_book()
 			elif not action.is_empty():
 				start_menu_pressed.emit(action)
@@ -772,12 +776,49 @@ func on_gui_input(event: InputEvent) -> void:
 
 func cover_size() -> float:
 	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
-	return maxf(5.2,4.9/maxf(0.1,aspect))
+	return maxf(6.7,4.9/maxf(0.1,aspect))
 
 func show_start_menu(loadable: bool) -> void:
 	start_menu = true
+	book_transition = true
+	start_intro_active = true
 	book.set_start_menu(true,loadable)
+	book.hide()
+	book.menu_coins.hide()
 	apply_book_camera(false)
+	# Defer until the canvas has its real size, with no flash of the settled props.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	fit_camera()
+	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
+	var offscreen := maxf(4.5,cover_size()*aspect*0.5+3.0)
+	var home := book.position
+	var home_rotation := book.rotation
+	book.position = home+Vector3(-offscreen,1.45,0)
+	book.rotation = home_rotation+Vector3(0.08,-0.12,0.10)
+	book.show()
+	start_intro_tween = create_tween().set_parallel(true)
+	start_intro_tween.tween_property(book,"position",home+Vector3.UP*0.30,0.68).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	start_intro_tween.tween_property(book,"rotation",home_rotation,0.68).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	start_intro_tween.chain().tween_property(book,"position",home,0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await start_intro_tween.finished
+	# Each coin is a real flat table prop and enters only after the book lands.
+	for i in 2:
+		var coin := book.menu_coins.get_child(i) as Node3D
+		coin.position = book.menu_coin_position(i)+Vector3(offscreen,0.95,0)
+		coin.rotation = Vector3(0.18,0.0,-0.23)
+	book.menu_coins.show()
+	start_intro_tween = create_tween().set_parallel(true)
+	for i in 2:
+		var coin := book.menu_coins.get_child(i) as Node3D
+		var target: Vector3 = book.menu_coin_position(i)
+		var delay := 0.14*i
+		start_intro_tween.tween_property(coin,"position",target,0.58).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		start_intro_tween.tween_property(coin,"rotation",Vector3.ZERO,0.58).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await start_intro_tween.finished
+	start_intro_active = false
+	book_transition = false
+	fit_camera()
 	camera_changed.emit()
 
 func leave_start_menu(deployment: bool) -> void:
