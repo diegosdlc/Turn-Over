@@ -84,6 +84,9 @@ func _run() -> void:
 		push_error("Campaign must begin at the physical start menu")
 		quit(1)
 		return
+	# The initial physical deposit must settle before the real menu accepts input.
+	while lab.board_3d.start_intro_active:
+		await process_frame
 	lab.enter_game("new")
 	while lab.board_3d.book_transition:
 		await process_frame
