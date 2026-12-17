@@ -6,3 +6,4 @@
 - [x] Update smoke coverage for distinct cards, read stack and long text.
 - [x] Write concise dedicated card copy and add full-size text fit checks.
 - [ ] Verify updated Godot/browser CI and mobile framing.
+- [x] Add physical previous/next navigation, outside-only dismissal and integration coverage.

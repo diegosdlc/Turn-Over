@@ -15,6 +15,7 @@ const BODY_MIN := 26
 const BODY_MAX := 34
 var cards: Array = []
 var substitutions: Dictionary = {}
+var ordered_cards: Array[Node3D] = []
 var pending_cards: Array[Node3D] = []
 var read_cards: Array[Node3D] = []
 var source_pile := ""
@@ -26,7 +27,8 @@ var face_view: SubViewport
 var back_view: SubViewport
 var heading: Label
 var body: Label
-var dismiss: Label
+var previous: Label
+var following: Label
 var hint: Label
 var back_title: Label
 var back_hint: Label
@@ -138,7 +140,8 @@ func build_front() -> void:
 	body = label_at(face_view,Vector2(51,184),BODY_AREA,BODY_MAX,false)
 	hint = label_at(face_view,Vector2(43,725),Vector2(554,48),24)
 	rect(face_view,Vector2(36,780),Vector2(568,3),RED)
-	dismiss = label_at(face_view,Vector2(43,790),Vector2(554,54),30)
+	previous = label_at(face_view,Vector2(43,787),Vector2(230,60),46)
+	following = label_at(face_view,Vector2(367,787),Vector2(230,60),46)
 
 func build_back() -> void:
 	border(back_view)
@@ -240,6 +243,7 @@ func set_cards(value: Array,params: Dictionary = {}) -> void:
 		model.queue_free()
 	pending_cards.clear()
 	read_cards.clear()
+	ordered_cards.clear()
 	cards.clear()
 	substitutions = params.duplicate(true)
 	for source in value:
@@ -251,7 +255,9 @@ func set_cards(value: Array,params: Dictionary = {}) -> void:
 		for i in count:
 			var data := {"title":source.title,"es":es[i],"en":en[i]}
 			cards.append(data)
-			pending_cards.append(create_card(data))
+			var model := create_card(data)
+			ordered_cards.append(model)
+			pending_cards.append(model)
 	visible = not cards.is_empty()
 	layout_piles()
 	redraw()
@@ -320,42 +326,63 @@ func open_card(pile: String = "pending") -> void:
 	var items: Array[Node3D] = pending_cards if pile == "pending" else read_cards
 	if items.is_empty():
 		return
-	card_model = items[0]
-	source_pile = pile
 	opened = true
+	draw_card(items[0])
+	open_changed.emit(true)
+
+func draw_card(model: Node3D) -> void:
+	card_model = model
+	source_pile = "pending" if pending_cards.has(model) else "read"
 	travelling = true
 	yaw = 0.0
 	pitch = 0.0
 	redraw()
 	card_model.get_node("Front").show()
-	layout_piles()
-	open_changed.emit(true)
 	var start := card_model.global_transform
 	motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_method(func(weight: float): card_model.global_transform = start.interpolate_with(reading_transform(),weight),0.0,1.0,TRAVEL)
 	motion.finished.connect(func(): travelling = false)
 
+func can_navigate(direction: int) -> bool:
+	var current := ordered_cards.find(card_model)
+	return current >= 0 and current+direction >= 0 and current+direction < ordered_cards.size()
+
+func navigate(direction: int) -> void:
+	if not opened or travelling or not can_navigate(direction):
+		return
+	var next := ordered_cards[ordered_cards.find(card_model)+direction]
+	return_to_read(next)
+
 func close_card() -> void:
 	if not opened or travelling:
 		return
+	return_to_read()
+
+func return_to_read(next: Node3D = null) -> void:
 	travelling = true
 	cancel_pointer()
 	var start := card_model.global_transform
-	# A new card lands on top of the read pile. A reviewed card goes to its
-	# bottom, so repeated draws can revisit every already-read message.
 	var target := global_transform*pile_transform("read",read_cards.size() if source_pile == "pending" else 0)
 	motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_method(func(weight: float): card_model.global_transform = start.interpolate_with(target,weight),0.0,1.0,TRAVEL)
-	motion.finished.connect(finish_read)
+	motion.finished.connect(finish_read.bind(next))
 
-func finish_read() -> void:
+func finish_read(next: Node3D = null) -> void:
 	if source_pile == "pending":
 		pending_cards.erase(card_model)
 		read_cards.push_front(card_model)
 	else:
 		read_cards.erase(card_model)
 		read_cards.push_back(card_model)
-	reset_card()
+	card_model.get_node("Front").hide()
+	if is_instance_valid(next):
+		# Keep the encounter locked during both flights. Settle the old
+		# model before drawing the next one from its actual physical pile.
+		card_model = null
+		layout_piles()
+		draw_card(next)
+	else:
+		reset_card()
 
 func reset_card() -> void:
 	if motion != null and motion.is_running():
@@ -425,8 +452,12 @@ func pointer_up(id: int,local: Vector2,cancelled: bool = false) -> void:
 	elif card_model.global_transform.basis.z.dot(board.camera.global_transform.basis.z)<0:
 		yaw = 0.0
 		pitch = 0.0
-	elif point.y < -DEPTH*0.39:
-		close_card()
+	else:
+		var face_uv := Vector2((point.x/WIDTH+0.5)*FACE_SIZE.x,(0.5-point.y/DEPTH)*FACE_SIZE.y)
+		if Rect2(previous.position,previous.size).has_point(face_uv):
+			navigate(-1)
+		elif Rect2(following.position,following.size).has_point(face_uv):
+			navigate(1)
 
 func redraw() -> void:
 	if not is_instance_valid(book):
@@ -438,7 +469,10 @@ func redraw() -> void:
 		var card: Dictionary = card_model.get_meta("message")
 		fit_label(heading,book.tr_book(card.title),38)
 		fit_label(body,str(card.get(book.language,card.es)),BODY_MAX,BODY_MIN)
-		fit_label(dismiss,book.tr_book("deck.finish" if source_pile == "pending" else "deck.close"),30)
+		fit_label(previous,"←",46)
+		fit_label(following,"→",46)
+		previous.modulate = Color.WHITE if can_navigate(-1) else Color(1,1,1,0.25)
+		following.modulate = Color.WHITE if can_navigate(1) else Color(1,1,1,0.25)
 		fit_label(hint,book.tr_book("deck.rotate"),24)
 	face_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	back_view.render_target_update_mode = SubViewport.UPDATE_ONCE
