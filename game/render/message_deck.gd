@@ -27,8 +27,8 @@ var face_view: SubViewport
 var back_view: SubViewport
 var heading: Label
 var body: Label
-var previous: Label
-var following: Label
+var previous: ColorRect
+var following: ColorRect
 var hint: Label
 var back_title: Label
 var back_hint: Label
@@ -140,8 +140,33 @@ func build_front() -> void:
 	body = label_at(face_view,Vector2(51,184),BODY_AREA,BODY_MAX,false)
 	hint = label_at(face_view,Vector2(43,725),Vector2(554,48),24)
 	rect(face_view,Vector2(36,780),Vector2(568,3),RED)
-	previous = label_at(face_view,Vector2(43,787),Vector2(230,60),46)
-	following = label_at(face_view,Vector2(367,787),Vector2(230,60),46)
+	previous = make_arrow(Vector2(43,787),-1)
+	following = make_arrow(Vector2(367,787),1)
+
+# Draw the navigation artwork as geometry, not a font-dependent Unicode glyph.
+# The colored background is also the exact ray-picked hit rectangle.
+func make_arrow(at: Vector2,direction: int) -> ColorRect:
+	var button := ColorRect.new()
+	button.position = at
+	button.size = Vector2(230,56)
+	button.color = RED
+	face_view.add_child(button)
+	var icon := Polygon2D.new()
+	icon.name = "ArrowIcon"
+	icon.position = button.size*0.5
+	var points := PackedVector2Array([Vector2(-30,-7),Vector2(4,-7),Vector2(4,-20),Vector2(34,0),Vector2(4,20),Vector2(4,7),Vector2(-30,7)])
+	if direction < 0:
+		for i in points.size():
+			points[i].x *= -1
+	icon.polygon = points
+	icon.color = PAPER
+	button.add_child(icon)
+	return button
+
+func update_arrow(button: ColorRect,enabled: bool) -> void:
+	button.color = RED if enabled else Color("#c4b38f")
+	var icon: Polygon2D = button.get_node("ArrowIcon")
+	icon.color = Color("#fff3d4") if enabled else INK
 
 func build_back() -> void:
 	border(back_view)
@@ -469,10 +494,8 @@ func redraw() -> void:
 		var card: Dictionary = card_model.get_meta("message")
 		fit_label(heading,book.tr_book(card.title),38)
 		fit_label(body,str(card.get(book.language,card.es)),BODY_MAX,BODY_MIN)
-		fit_label(previous,"←",46)
-		fit_label(following,"→",46)
-		previous.modulate = Color.WHITE if can_navigate(-1) else Color(1,1,1,0.25)
-		following.modulate = Color.WHITE if can_navigate(1) else Color(1,1,1,0.25)
+		update_arrow(previous,can_navigate(-1))
+		update_arrow(following,can_navigate(1))
 		fit_label(hint,book.tr_book("deck.rotate"),24)
 	face_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	back_view.render_target_update_mode = SubViewport.UPDATE_ONCE

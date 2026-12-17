@@ -34,5 +34,6 @@ Each built-in tutorial or mission message SHALL use dedicated localized card cop
 - **WHEN** a player taps an available printed previous or next arrow
 - **THEN** the current physical card SHALL travel to the read stack and the adjacent physical card in original message order SHALL travel to the foreground without unlocking encounter input.
 - **AND** arrows SHALL be disabled at the respective boundaries, without wrapping.
+- **AND** both arrows SHALL be visibly drawn as contrasting vector artwork within the card frame, independently of font glyph availability.
 - **WHEN** the player taps outside the foreground card
 - **THEN** the reader SHALL dismiss and the current card SHALL return to the read pile. There SHALL be no printed dismiss button.

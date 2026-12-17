@@ -137,6 +137,16 @@ func _run() -> void:
 	if deck.can_navigate(-1) or not deck.can_navigate(1):
 		fail("First card has only forward navigation")
 		return
+	# Navigation must be drawn as visible, contrasting vector geometry inside
+	# the printed border, independently of platform font/glyph support.
+	for button in [deck.previous,deck.following]:
+		var icon = button.get_node("ArrowIcon")
+		if not button.visible or not icon.visible or icon.polygon.size() != 7 or button.color.a != 1.0 or icon.color.a != 1.0 or not Rect2(Vector2(23,23),Vector2(594,824)).encloses(Rect2(button.position,button.size)):
+			fail("Printed navigation artwork is missing or outside the card")
+			return
+	if deck.previous.color == deck.following.color or deck.following.color == deck.following.get_node("ArrowIcon").color:
+		fail("Navigation buttons need distinct disabled and contrasting enabled styles")
+		return
 	var center: Vector2 = menu_board.camera.unproject_position(deck.card_model.global_position)/Vector2(menu_board.view.size)*menu_board.size
 	var before_rotation: Basis = deck.card_model.global_transform.basis
 	deck.pointer_down(-1,center)

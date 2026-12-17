@@ -1,6 +1,6 @@
 # Turn Over — Current Work
 
-Last updated: 2026-12-15
+Last updated: 2026-12-17
 
 ## Project naming
 
@@ -247,3 +247,8 @@ CI 49552528898 passed actual Chromium 3D selection and movement; owner confirmed
 
 ## Libro físico 3D — prototipo
 Libro en TableProps/Left, apertura y cámara de lectura, seis páginas de reglas, misión derivada del estado, opciones de idioma del libro y música, giro de hoja y retorno a la cámara previa. Textos canónicos en locales/texts.csv. El botón Libro permite encontrarlo fuera del encuadre. No se altera el motor ni el flujo de campaña; dificultad y localización completa de la interfaz pendientes. CI, Pages y prueba física pendientes.
+
+
+### Card navigation artwork
+
+The owner reported invisible printed arrow controls after PR #43. Replace font-dependent arrow glyphs with opaque colored button backgrounds and vector Polygon2D icons, preserving ray picking, physical exchange, and outside dismissal. Added headless geometry/style assertions; current commit browser/device visual confirmation and deployment remain pending.
