@@ -56,6 +56,9 @@ func _run() -> void:
 		var level = content.build(f.id,f.faction,[],f.usePreset)
 		var projected = level.duplicate(true)
 		projected.erase("pieceCosts")
+		# Compare the legacy board contract; the Godot-specific AI configuration is tested separately.
+		projected.erase("ai")
+		projected.erase("difficulty")
 		if not check(f.id+" level content",projected,f.level):
 			return
 		var s = State.new(level,123)

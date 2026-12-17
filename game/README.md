@@ -78,7 +78,7 @@ The editable model is res://render/table_book.tscn, attached at TableProps/Left.
 
 
 ## Rival automático (Godot)
-La campaña normal usa el rival enemigo automáticamente, incluidas las oleadas de despliegue. Los tests manuales usan `manual_opponent` o el escenario sintético; no hay dos motores de combate. Los CSV raíz `balance/levels.csv` y `balance/ai-profiles.csv` son canónicos y se validan al cargar.
+La campaña normal usa el rival enemigo automáticamente, incluidas las oleadas de despliegue. Los tests manuales usan `manual_opponent` o `?qa=synthetic`; `?qa=ai` habilita el rival real en el mismo escenario de prueba, sin escribir autosaves. No hay dos motores de combate. Los CSV raíz `balance/levels.csv` y `balance/ai-profiles.csv` son canónicos y se validan al cargar.
 - Normal conserva los valores de la misión. Fácil reduce profundidad en 2 (mínimo 1) y suma 0,12 a la aleatoriedad; difícil aumenta profundidad en 2 (máximo 20) y reduce a la mitad la aleatoriedad. No se modifican perfiles tácticos ni agresividad. El ajuste del cuaderno se guarda en la definición de nivel del autosave; partidas antiguas adquieren los valores canónicos.
 - Minimax alfa-beta con profundización iterativa, puntuación por objetivo, límite temporal de 4 s y cesión por intervalos de 4 ms al render. El retardo CSV es un mínimo de tiempo de respuesta. Las búsquedas obsoletas se cancelan; no se guarda una búsqueda en curso.
 - En despliegue se prefiere la formación CSV, con alternativa legal cuando una celda está ocupada. Se respeta el presupuesto por oleada.

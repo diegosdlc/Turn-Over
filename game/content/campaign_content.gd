@@ -85,7 +85,7 @@ func load_all() -> bool:
 		for key in profile:
 			if key == "profile_id":
 				continue
-			if not decimal(profile[key],0):
+			if not decimal(profile[key],0,2000):
 				return fail("Peso IA inválido: "+id+"/"+key)
 			weights[key] = float(profile[key])
 		ai_profiles[id] = weights

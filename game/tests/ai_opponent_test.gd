@@ -68,10 +68,11 @@ func _run() -> void:
 		var same = await replay.choose(s,cfg,self,Callable(),48)
 		if not require(action==same,"Deterministic node budget "+id):
 			return
-		if not require(Engine.play(s,action)!=null and s.combatActionsCompleted==1,"Real action application "+id):
+		var cancel_search = AI.new()
+		var cancelled = await cancel_search.choose(s,cfg,self,func():return false,48)
+		if not require(cancelled==null and cancel_search.cancelled and s.snapshot()==before,"Cancelled search"):
 			return
-		var cancelled = await AI.new().choose(s,cfg,self,func():return false,48)
-		if not require(cancelled==null,"Cancelled search"):
+		if not require(Engine.play(s,action)!=null and s.combatActionsCompleted==1,"Real action application "+id):
 			return
 	print("PASS: AI profiles, difficulty, deployment, four objectives and isolated deterministic bounded searches")
 	quit(0)

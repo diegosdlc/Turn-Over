@@ -20,6 +20,7 @@ var ai_difficulty := "normal"
 var ai_failed_state = null
 var save_path := Session.PATH
 var qa_fixture := false
+var qa_ai_fixture := false
 var hud: Array[Control] = []
 var menu_save: Dictionary = {}
 const LEVEL_IDS = ["tutorial-01","tutorial-02","tutorial-03","tutorial-04"]
@@ -121,7 +122,8 @@ func _ready() -> void:
 	create_attack_menu()
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
 	hud.assign([settings,top,status,next_button,carry_label])
-	qa_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'")
+	qa_ai_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'ai'")
+	qa_fixture = qa_ai_fixture or (OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"))
 	if qa_fixture:
 		reset_synthetic()
 	elif skip_start_menu:
@@ -318,6 +320,8 @@ func reset_synthetic() -> void:
 	selected = null
 	pending = []
 	message = ""
+	if qa_ai_fixture:
+		state.level["ai"] = content.ai_config(LEVEL_IDS[mission.selected])
 	EngineRules.resolve(state)
 	refresh()
 
@@ -496,7 +500,7 @@ func choose(kind: String) -> void:
 			return
 
 func auto_enabled() -> bool:
-	return not manual_opponent and not qa_fixture and not skip_start_menu and state != null and state.level.has("ai")
+	return not manual_opponent and (not qa_fixture or qa_ai_fixture) and not skip_start_menu and state != null and state.level.has("ai")
 
 func automatic_enemy_turn() -> bool:
 	if not auto_enabled() or state.finished:
@@ -557,6 +561,7 @@ func run_enemy_turn() -> void:
 	var cfg := AI.effective(current.level.ai,ai_difficulty)
 	board_3d.set_ai_thinking(true)
 	status.text += " · "+board_3d.book.tr_book("ai.thinking")
+	call_deferred("report_table_after_layout")
 	var started := Time.get_ticks_msec()
 	var search = AI.new()
 	var action = await search.choose(current,cfg,get_tree(),still_valid)

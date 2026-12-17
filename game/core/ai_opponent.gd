@@ -212,7 +212,7 @@ func checkpoint() -> bool:
 	return true
 
 func minimax(s,depth: int,alpha: float,beta: float) -> float:
-	if not await checkpoint():
+	if not (await checkpoint()):
 		return 0.0
 	nodes += 1
 	var result = s.turnResult if s.turnResult != null else Victory.result(s)
@@ -224,7 +224,7 @@ func minimax(s,depth: int,alpha: float,beta: float) -> float:
 	var maximizing: bool = s.currentTurn == "enemy"
 	var best := -INF if maximizing else INF
 	for action in actions:
-		if not await checkpoint():
+		if not (await checkpoint()):
 			return 0.0
 		var next = s.fork()
 		if Engine.play(next,action) == null:
@@ -263,7 +263,10 @@ func choose(live,settings: Dictionary,scene_tree: SceneTree,still_valid: Callabl
 	node_limit = maxi(0,budget_nodes)
 	slice_started = Time.get_ticks_usec()
 	deadline = slice_started+int(config.get("searchBudgetMs",4000))*1000
-	if live.finished or live.phase != "play" or live.currentTurn != "enemy":
+	if valid.is_valid() and not valid.call():
+		cancelled = true
+		return null
+	if live.finished or live.phase != "play" or live.currentTurn != "enemy" or Victory.result(live) != null:
 		return null
 	var root = live.fork()
 	var actions := order(root,Moves.legal_actions(root),true)
@@ -272,20 +275,29 @@ func choose(live,settings: Dictionary,scene_tree: SceneTree,still_valid: Callabl
 	var fallback: Dictionary = actions[0]
 	var completed := []
 	var partial := []
+	var randomness := float(config.get("randomness",0.0))
 	for depth in range(1,int(config.get("depth",2))+1):
 		partial = []
+		var iteration_best := -INF
 		for i in actions.size():
-			if not await checkpoint():
+			if not (await checkpoint()):
 				break
 			var action: Dictionary = actions[i]
 			var next = root.fork()
 			if Engine.play(next,action) == null:
 				continue
-			# Full windows at root keep all compared scores exact for randomness.
-			var score: float = await minimax(next,depth-1,-INF,INF)
+			# Legacy root pruning: fail-low scores are bounds, never exact candidates.
+			var alpha := -INF
+			if depth>1 and is_finite(iteration_best):
+				var tolerance := 0.0 if randomness==0.0 else absf(iteration_best*randomness+8.0)
+				alpha = iteration_best-tolerance-0.0000001
+			var score: float = await minimax(next,depth-1,alpha,INF)
 			if stopped or cancelled:
 				break
-			partial.append({"action":action,"score":score,"index":i})
+			var exact := score>alpha or alpha==-INF
+			partial.append({"action":action,"score":score,"index":i,"exact":exact})
+			if exact:
+				iteration_best = maxf(iteration_best,score)
 		if cancelled:
 			return null
 		partial.sort_custom(func(a,b):return a.score>b.score or (a.score==b.score and a.index<b.index))
@@ -293,16 +305,13 @@ func choose(live,settings: Dictionary,scene_tree: SceneTree,still_valid: Callabl
 			break
 		if partial.is_empty():
 			break
-		completed = partial.duplicate()
+		completed = partial.filter(func(item):return item.exact)
 		completed_depth = depth
-		actions = completed.map(func(item):return item.action)
-		if absf(float(completed[0].score)) == 100000.0 and float(completed[0].score)>0:
-			break
-	var scored := completed if not completed.is_empty() else partial
+		actions = partial.map(func(item):return item.action)
+	var scored := completed if not completed.is_empty() else partial.filter(func(item):return item.exact)
 	if scored.is_empty():
 		return fallback
 	best_score = float(scored[0].score)
-	var randomness := float(config.get("randomness",0.0))
 	var margin := 0.0 if randomness == 0.0 else absf(best_score*randomness+8.0)
 	var candidates := scored.filter(func(item):return item.score>=best_score-margin and (best_score!=100000.0 or item.score==100000.0) and (best_score==-100000.0 or item.score!=-100000.0))
 	if weight("quiet_king")>0 and candidates.size()>1 and absf(best_score)<100000.0:
