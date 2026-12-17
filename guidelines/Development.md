@@ -31,6 +31,12 @@ openspec archive <change-name>
 
 No archivar cambios que no estén verificados. Los cambios de alcance se reflejan primero en los artefactos correspondientes.
 
+## Política de ramas y pull requests de Turn Over
+
+- Trabajar directamente sobre `main` por defecto. Los ajustes menores de interfaz, textos, animaciones, correcciones e iteraciones de funcionalidades existentes no requieren una PR nueva.
+- Si existe una PR abierta solicitada por el propietario y el ajuste pertenece a su alcance, añadir el commit a esa misma rama. Si ya está mergeada, realizar el ajuste directamente en `main`.
+- Crear ramas y PR nuevas únicamente por petición expresa del propietario. Mantener los commits acotados, OpenSpec y las validaciones pertinentes; SDD no exige abrir una PR por cambio.
+
 ## Relación con el GDD
 
 El GDD es la referencia de intención, experiencia y reglas de diseño; OpenSpec define el comportamiento verificable del producto. El TDD recoge decisiones de arquitectura y restricciones. Mantener enlaces y evitar duplicar requisitos normativos.

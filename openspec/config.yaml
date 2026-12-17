@@ -7,6 +7,9 @@ context: |
   Game rules, CSV IDs, localization, campaign persistence and deterministic replay must be preserved.
   GDD and TDD live in design-docs/; detailed existing contracts live in docs/.
   Do not alter production during Godot migration until gates are met.
+  Work on main by default. Small fixes and refinements must not create new PRs.
+  Reuse an open owner-requested PR for in-scope changes; after merge, commit to main.
+  Create a new branch or PR only upon the owner's explicit request. OpenSpec does not imply a PR.
 rules:
   proposal:
     - Identify affected game capabilities, compatibility and source contracts.

@@ -11,7 +11,7 @@ This document is the durable development context for **Turn Over** across local 
 Repository: `diegosdlc/Turn-Over`  
 Default branch: `main`
 
-**Development workflow:** Work directly on `main` by default. Create a pull request only when the project owner explicitly requests one; do not create feature branches or pull requests as the default workflow.
+**Development workflow (mandatory):** Work directly on `main` by default, using focused commits. Small UI/UX refinements, text changes, visual adjustments, bug fixes and iterations on existing features MUST NOT create a new branch or pull request. If an explicitly requested PR is still open and the refinement belongs to its scope, commit to that same branch. If it has already been merged, commit the refinement directly to current `main`. Create a new PR only when the project owner explicitly requests one. OpenSpec, tests and deployment validation remain applicable; SDD does not imply a separate PR.
 
 Before changing code, read `PROJECT_CONTEXT.md`, `CURRENT_WORK.md`, `README.md`, the relevant contract in `docs/`, and the current implementation. If conversation history conflicts with GitHub, resolve the discrepancy from the repository and Git history.
 
@@ -132,7 +132,7 @@ git switch main
 git pull --ff-only origin main
 ```
 
-Use focused branches for substantive changes, keep commits coherent, push before changing environments, and never overwrite newer remote work merely because a local checkout is older.
+Use focused commits on the authorized working branch (`main` by default). Reuse an existing explicitly requested PR for in-scope refinements; do not create a new branch or PR without the owner's explicit request. Push before changing environments, and never overwrite newer remote work merely because a local checkout is older.
 
 ## Session handoff protocol
 
