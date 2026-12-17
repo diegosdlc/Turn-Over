@@ -559,7 +559,51 @@ func _run() -> void:
 	if lab.attack_menu.visible or not lab.pending.is_empty() or not lab.state.unit_by_id("p-rook").captured or lab.state.combatActionsCompleted!=2:
 		fail("Contextual capture")
 		return
+	if board.tokens.get_child_count()!=1:
+		fail("Captured piece has one physical miniature")
+		return
+	var prisoner: Node3D = board.tokens.get_child(0)
+	if prisoner.scene_file_path != "res://render/pieces/rook.tscn" or prisoner.get_meta("prisoner_id") != "p-rook" or not prisoner.scale.is_equal_approx(Vector3.ONE*0.30) or board.piece_nodes.has("p-rook"):
+		fail("Capture preserves the original piece model at miniature scale")
+		return
+	var captured_cell: Vector2i = prisoner.get_meta("prisoner_cell")
+	var cell_center: Vector3 = board.cell_position(captured_cell.x,captured_cell.y)
+	# Exercise multiple prisoners on the same square without changing the engine.
+	var captured_state = lab.state.fork()
+	for id in ["p-bishop","p-pawn","e-knight","e-queen"]:
+		var unit = captured_state.unit_by_id(id)
+		unit.captured = true
+		unit.x = captured_cell.x
+		unit.y = captured_cell.y
+	board.sync(captured_state,null,{})
+	if board.tokens.get_child_count()!=5:
+		fail("Multiple prisoners are displayed individually")
+		return
+	var positions: Array[Vector3] = []
+	for child in board.tokens.get_children():
+		var marker: Node3D = child
+		var offset := marker.position-cell_center
+		if absf(offset.x)>0.44 or absf(offset.z)>0.44 or maxf(absf(offset.x),absf(offset.z))<0.37 or not is_zero_approx(offset.y):
+			fail("Prisoner miniatures must stay around the square perimeter")
+			return
+		for other in positions:
+			if marker.position.distance_to(other)<0.13:
+				fail("Prisoner miniatures overlap")
+				return
+		positions.append(marker.position)
+	var released = captured_state.unit_by_id("p-bishop")
+	released.captured = false
+	released.x = 0
+	released.y = 7
+	captured_state.unit_by_id("p-pawn").destroyed = true
+	board.sync(captured_state,null,{})
+	if board.tokens.get_child_count()!=3 or not board.piece_nodes.has("p-bishop"):
+		fail("Released or destroyed prisoners no longer display miniatures")
+		return
 	lab.reset_synthetic()
+	if board.tokens.get_child_count()!=0:
+		fail("Reset clears prisoner miniatures")
+		return
 	if coin.team != "player" or coin.motion != "rest" or coin.thinking:
 		fail("Coin resets with encounter")
 		return
@@ -570,6 +614,9 @@ func _run() -> void:
 	lab.destroy_button.pressed.emit()
 	if lab.attack_menu.visible or not lab.state.unit_by_id("p-rook").destroyed or lab.state.combatActionsCompleted!=2:
 		fail("Contextual destroy")
+		return
+	if board.tokens.get_child_count()!=0:
+		fail("Destroyed pieces do not leave prisoner miniatures")
 		return
 	await create_timer(0.30).timeout
 	if not lab.content_ok:

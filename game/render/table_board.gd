@@ -269,9 +269,11 @@ func cell_position(x: int,y: int) -> Vector3:
 func base_color(x: int,y: int) -> Color:
 	return tile_base_colors[y*8+x]
 
-func make_piece(u: Dictionary, dimmed: bool = false) -> Node3D:
+func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null) -> Node3D:
 	var root: Node3D = PIECE_SCENES[u.pieceType].instantiate()
-	pieces.add_child(root)
+	if parent == null:
+		parent = pieces
+	parent.add_child(root)
 	var rim: Color = TEAM.get(u.team,Color("#4f4a40"))
 	var color: Color = FACTION.get(u.get("faction", "green" if u.team=="player" else "red"),rim.lightened(0.25))
 	var palette = {"rim":rim,"body":color,"pale":color.lightened(0.19),"dark":color.darkened(0.18)}
@@ -282,6 +284,55 @@ func make_piece(u: Dictionary, dimmed: bool = false) -> Node3D:
 	root.get_node("EvolutionRing").visible = u.get("evolutionStage") == "evolved"
 	root.get_node("MissionRing").visible = u.get("missionKing",false)
 	return root
+
+# The same authored pieces are reused as non-interactive prisoner miniatures.
+# Four corners first; larger groups form a single line around the perimeter.
+func prisoner_scale(count: int) -> float:
+	if count <= 4:
+		return 0.30
+	return minf(0.18,3.32/(float(count)*0.82))
+
+func prisoner_offset(index: int,count: int) -> Vector3:
+	if count <= 4:
+		var corners := [Vector2(0.38,0.38),Vector2(-0.38,0.38),Vector2(-0.38,-0.38),Vector2(0.38,-0.38)]
+		var corner: Vector2 = corners[index]
+		return Vector3(corner.x,0,corner.y)
+	var edge := 0.43
+	var perimeter := float(index)*4.0/float(count)
+	var side := floori(perimeter)
+	var along := lerpf(edge,-edge,perimeter-float(side))
+	match side:
+		0: return Vector3(along,0,edge)
+		1: return Vector3(-edge,0,along)
+		2: return Vector3(-along,0,-edge)
+		_: return Vector3(edge,0,-along)
+
+func sync_prisoners(s,reset: bool) -> void:
+	var frozen: Array = []
+	var by_cell := {}
+	for u in s.units:
+		if not u.get("captured",false) or u.get("destroyed",false) or u.x == null or u.y == null:
+			continue
+		frozen.append([u.id,u.x,u.y,u.team,u.pieceType,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false),u.get("facing","north")])
+		var coord := Vector2i(u.x,u.y)
+		if not by_cell.has(coord):
+			by_cell[coord] = []
+		by_cell[coord].append(u)
+	var frozen_key := JSON.stringify(frozen)
+	if not reset and frozen_key == token_signature:
+		return
+	token_signature = frozen_key
+	clear_nodes(tokens)
+	for coord in by_cell:
+		var prisoners: Array = by_cell[coord]
+		for i in prisoners.size():
+			var u: Dictionary = prisoners[i]
+			var model := make_piece(u,false,tokens)
+			model.set_meta("prisoner_id",u.id)
+			model.set_meta("prisoner_cell",coord)
+			model.position = cell_position(coord.x,coord.y)+prisoner_offset(i,prisoners.size())
+			model.scale = Vector3.ONE*prisoner_scale(prisoners.size())
+			model.rotation.y = PI if u.get("facing","north") == "south" else 0.0
 
 func apply_piece_palette(node: Node, palette: Dictionary) -> void:
 	if node is MeshInstance3D and node.has_meta("tint_role"):
@@ -362,21 +413,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			var color = Color("#696359") if e.get("type") == "encroachment" else Color("#8d826c")
 			box(obstacles,Vector3(0.72,0.31,0.66),p+Vector3(0,0.16,0),color,Vector3(0,9,0))
 			box(obstacles,Vector3(0.53,0.12,0.49),p+Vector3(-0.04,0.35,0.03),color.lightened(0.10),Vector3(0,-12,0))
-	var frozen = []
-	for u in s.units:
-		if u.get("captured",false) and not u.get("destroyed",false) and u.x != null and u.y != null:
-			frozen.append([u.id,u.x,u.y,u.team])
-	var frozen_key = JSON.stringify(frozen)
-	if frozen_key != token_signature:
-		token_signature = frozen_key
-		clear_nodes(tokens)
-		var stack = {}
-		for entry in frozen:
-			var coord = Vector2i(entry[1],entry[2])
-			var n = int(stack.get(coord,0))
-			stack[coord] = n+1
-			var p = cell_position(coord.x,coord.y)+Vector3(-0.30,0.055+0.065*n,0.30)
-			cylinder(tokens,0.14,0.14,0.06,p,TEAM[entry[3]].lightened(0.38),8)
+	sync_prisoners(s,reset)
 	var previous_reserves := reserve_positions.duplicate()
 	reserve_positions.clear()
 	var slots := {}

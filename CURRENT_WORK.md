@@ -265,3 +265,7 @@ Previous budget-card correction 3c6a6dab passed Godot CI and Pages. Added card r
 ### Physical deck arrival and retained deployment ledgers
 
 Removed floating pending/read labels and added staggered deck entrance. Both budget cards remain during combat with immutable starting budgets and final per-wave marks; added integration assertions. CI and Pages pending for this change.
+
+### Captured piece miniatures
+
+Replace colored capture discs with miniatures of the actual authored pieces, preserving faction, team and evolution appearance. Place up to four at corners; larger groups form a scaled perimeter line on the same square. Non-interactive and removed on rescue/destruction/reset. Added capture and multi-prisoner checks; CI and visual validation pending.

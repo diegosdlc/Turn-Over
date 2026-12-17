@@ -233,3 +233,7 @@ The owner approved an in-world 3D book, with Rules, Options and Mission bookmark
 ## Physical deployment budget cards
 
 Owner approved two landscape 3D cards, printed typography and clean paper borders, green player/red enemy with handwritten point tallies only. The three columns report exact per-wave quotas and costs from the deployment engine. Keep initial enemy points separate and support old saves without guessing historical waves. No player/AI labels, tape or torn paper. Cards stay on the table during combat with immutable deployment history. Message piles enter with a staggered physical landing and have no floating pending/read labels. Cards use 960×640 textures on 3×2 world-unit props; placement is editable in table_world.tscn.
+
+
+## Captured pieces — 3D presentation
+Captured units are represented by scaled copies of their original piece models around the perimeter of the capture square, not stacked colored discs. Preserve piece type, team/faction and evolution indicators. Keep the active piece in the center and all prisoner markers outside the active-piece picking registry. No gameplay-rule change.
