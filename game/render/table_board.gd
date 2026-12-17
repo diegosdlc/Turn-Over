@@ -35,6 +35,7 @@ var view: SubViewport
 var world: Node3D
 var camera: Camera3D
 var book: Node3D
+var deck: Node3D
 var book_home: Transform3D
 var start_intro_active := false
 var start_intro_tween: Tween
@@ -111,6 +112,8 @@ func _ready() -> void:
 	camera = world.get_node("Camera3D")
 	book = world.get_node("TableProps/Left/Notebook")
 	book_home = book.global_transform
+	deck = world.get_node("TableProps/Left/MessageDeck")
+	deck.setup(self,book)
 	return_anchor = world.get_node("TableProps/Left/MenuReturnAnchor")
 	return_home = return_anchor.position
 	return_rim = book.menu_disc(return_anchor,Vector3.ZERO,RETURN_RADIUS,0.13,Color("#81786b"))
@@ -154,7 +157,7 @@ func fit_camera() -> void:
 	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))/zoom_factor
 
 func set_zoom_factor(factor: float) -> void:
-	if start_menu or book_focused or book_transition:
+	if start_menu or book_focused or book_transition or (is_instance_valid(deck) and deck.is_open()):
 		return
 	var next := clampf(factor, MIN_ZOOM, MAX_ZOOM)
 	if is_equal_approx(next, zoom_factor):
@@ -168,7 +171,7 @@ func adjust_zoom(direction: float) -> void:
 	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
 
 func set_pan_offset(offset: Vector2) -> void:
-	if start_menu or book_focused or book_transition:
+	if start_menu or book_focused or book_transition or (is_instance_valid(deck) and deck.is_open()):
 		return
 	var next := offset.clamp(-PAN_LIMIT,PAN_LIMIT)
 	if next.is_equal_approx(pan_offset):
@@ -518,9 +521,9 @@ func project_reserve(id: String) -> Vector2:
 
 func begin_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
-	if start_menu or book_focused or book_transition:
+	if start_menu or book_focused or book_transition or deck.is_open():
 		return
-	if is_animating() or coin_at(local):
+	if is_animating() or coin_at(local) or deck_at(local):
 		return
 	var id := deployment_piece_at(local)
 	if id.is_empty() or not deployment_info.get(id,{}).get("editable",false):
@@ -590,7 +593,7 @@ func begin_camera_transition() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 
 func toggle_book() -> void:
-	if not initialized or book_transition or book.busy:
+	if not initialized or book_transition or book.busy or deck.is_open():
 		return
 	clear_piece_drag()
 	book_transition = true
@@ -612,6 +615,7 @@ func toggle_book() -> void:
 		book_camera_tween.tween_property(camera,"rotation_degrees",saved_camera_rotation,0.48)
 		book_camera_tween.tween_property(camera,"size",saved_camera_size,0.48)
 	update_return_style()
+	deck.visible = not book_focused and not start_menu and not deck.cards.is_empty()
 	book_focus_changed.emit(book_focused)
 	book_camera_tween.finished.connect(func():
 		book_transition = false
@@ -620,7 +624,18 @@ func toggle_book() -> void:
 		camera_changed.emit()
 	)
 
+func deck_pile_at(local: Vector2) -> String:
+	if not initialized or not deck.visible or size.x <= 0 or size.y <= 0:
+		return ""
+	var uv := local/size*Vector2(view.size)
+	return deck.stack_at(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+
+func deck_at(local: Vector2) -> bool:
+	return not deck_pile_at(local).is_empty()
+
 func tap_cell(local: Vector2) -> void:
+	if deck.is_open():
+		return
 	if book_transition or (book_focused and book.busy):
 		return
 	if Rect2(Vector2.ZERO,size).has_point(local) and initialized:
@@ -650,6 +665,10 @@ func tap_cell(local: Vector2) -> void:
 		if point != null:
 			toggle_book()
 			return
+		var pile := deck_pile_at(local)
+		if not start_menu and not pile.is_empty():
+			deck.open_card(pile)
+			return
 	if start_menu or not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
 		return
 	if coin_at(local):
@@ -675,6 +694,27 @@ func tap_cell(local: Vector2) -> void:
 # finger leaves the board; UI buttons outside the board retain mouse emulation.
 func _input(event: InputEvent) -> void:
 	if not initialized or not is_visible_in_tree():
+		return
+	if deck.is_open():
+		var local: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag else Vector2.ZERO
+		if event is InputEventScreenTouch:
+			if event.pressed:
+				deck.pointer_down(event.index,local)
+			else:
+				deck.pointer_up(event.index,local,event.canceled)
+		elif event is InputEventScreenDrag:
+			deck.pointer_move(event.index,local)
+		elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				deck.pointer_down(-1,local)
+			else:
+				deck.pointer_up(-1,local)
+		elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+			deck.pointer_move(-1,local)
+		elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			deck.close_card()
+		if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventKey:
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		# Initial touch over an overlay belongs to the GUI, not the table.
@@ -743,8 +783,13 @@ func _notification(what: int) -> void:
 		touches.clear()
 		clear_piece_drag()
 		mouse_button = 0
+		if is_instance_valid(deck):
+			deck.cancel_pointer()
 
 func on_gui_input(event: InputEvent) -> void:
+	if deck.is_open():
+		accept_event()
+		return
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		accept_event()
 		return
@@ -869,6 +914,7 @@ func leave_start_menu(deployment: bool) -> void:
 	await animate_start_coins(false)
 	book.set_start_menu(false)
 	start_menu = false
+	deck.visible = not deck.cards.is_empty()
 	await animate_return_coin(true)
 	begin_camera_transition()
 	zoom_factor = 0.70 if deployment else 1.0

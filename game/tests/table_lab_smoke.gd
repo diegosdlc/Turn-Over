@@ -111,6 +111,89 @@ func _run() -> void:
 	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
 		fail("New game camera transition")
 		return
+	var deck = menu_board.deck
+	var deck_point: Vector2 = menu_board.camera.unproject_position(deck.to_global(Vector3(0,0.185,0)))/Vector2(menu_board.view.size)*menu_board.size
+	if not deck.visible or deck.cards.size() != 5 or not menu_board.deck_at(deck_point):
+		fail("Physical tutorial deck is present and pickable")
+		return
+	var first_card: Node3D = deck.pending_cards[0]
+	var resting: Transform3D = first_card.global_transform
+	menu_board.tap_cell(deck_point)
+	if not deck.is_open() or not deck.travelling or deck.card_model != first_card or deck.heading.text != "Objetivo de la misión":
+		fail("Tutorial welcome card opens")
+		return
+	var before_card: Dictionary = menu.state.snapshot()
+	# Even an automatic opponent must wait while a message is open.
+	menu.manual_opponent = false
+	if not menu.automatic_enemy_turn() or menu.can_run_ai():
+		fail("Open message blocks automatic enemy turn")
+		return
+	await process_frame
+	menu.manual_opponent = true
+	await create_timer(0.55).timeout
+	if deck.travelling or deck.card_model.global_transform.is_equal_approx(resting) or not deck.card_model.global_transform.is_equal_approx(deck.reading_transform()):
+		fail("Physical card travels to the camera")
+		return
+	var center: Vector2 = menu_board.camera.unproject_position(deck.card_model.global_position)/Vector2(menu_board.view.size)*menu_board.size
+	var before_rotation: Basis = deck.card_model.global_transform.basis
+	deck.pointer_down(-1,center)
+	deck.pointer_move(-1,center+Vector2(260,30))
+	deck.pointer_up(-1,center+Vector2(260,30))
+	if deck.card_model.global_transform.basis.is_equal_approx(before_rotation) or not deck.is_open():
+		fail("Dragging rotates the physical card without dismissing it")
+		return
+	menu_board.tap_cell(menu_board.project_cell(54))
+	if menu.state.snapshot() != before_card or deck.pending_cards.size() != 5:
+		fail("Reading tutorial does not change encounter")
+		return
+	deck.close_card()
+	if not deck.is_open() or not deck.travelling:
+		fail("Card return retains input lock")
+		return
+	await create_timer(0.55).timeout
+	if deck.is_open() or deck.read_cards.size() != 1 or deck.read_cards[0] != first_card or deck.pending_cards.size() != 4 or first_card.global_transform.is_equal_approx(resting):
+		fail("Read card moves to a separate physical pile")
+		return
+	var read_point: Vector2 = menu_board.camera.unproject_position(first_card.global_position)/Vector2(menu_board.view.size)*menu_board.size
+	if menu_board.deck_pile_at(read_point) != "read":
+		fail("Read pile is independently pickable")
+		return
+	menu_board.tap_cell(read_point)
+	await create_timer(0.55).timeout
+	if deck.card_model != first_card:
+		fail("Read pile retrieves the same card")
+		return
+	deck.close_card()
+	await create_timer(0.55).timeout
+	var next_card: Node3D = deck.pending_cards[0]
+	deck.open_card()
+	await create_timer(0.55).timeout
+	if deck.card_model != next_card or next_card == first_card:
+		fail("Next message is a distinct physical card")
+		return
+	deck.close_card()
+	await create_timer(0.55).timeout
+	for data in deck.cards:
+		for language in ["es","en"]:
+			if not deck.text_fits(data[language],deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MAX):
+				fail("Authored tutorial card must fit at full font size")
+				return
+	# Every authored tutorial/mission message must fit at full size in both languages.
+	for key in ["deck.welcome.tutorial_01","deck.welcome.tutorial_02","deck.welcome.tutorial_03","deck.welcome.tutorial_04","deck.tutorial.budget","deck.tutorial.area","deck.tutorial.movement","deck.tutorial.capture"]:
+		for language in ["es","en"]:
+			var copy: String = deck.localized(key,language,true).replace("{row}","8").replace("{rounds}","999")
+			if copy.length()>140 or not deck.text_fits(copy,deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MAX):
+				fail("Authored card must be concise and fit at full font size: "+key)
+				return
+	var long_copy: String = "Texto de prueba para comprobar que la carta conserva todo el contenido. ".repeat(40).strip_edges()
+	var parts: Array[String] = deck.split_body(long_copy)
+	if parts.size() < 2 or " ".join(parts) != long_copy:
+		fail("Long content splits into complete physical cards without loss")
+		return
+	for part in parts:
+		if not deck.text_fits(part,deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MIN):
+			fail("Split content remains within the card frame")
+			return
 	var path: String = menu.save_path
 	# Change the deployment before returning; verify the exact state survives.
 	var return_fixture_placed := false

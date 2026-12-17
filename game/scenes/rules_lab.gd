@@ -83,6 +83,14 @@ func _ready() -> void:
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
 	board_3d.book.difficulty_changed.connect(change_difficulty)
+	board_3d.deck.open_changed.connect(func(active):
+		notebook_button.disabled = active
+		faction.disabled = active
+		mission.disabled = active
+		restart.disabled = active
+		next_button.disabled = active
+		position_attack_menu()
+	)
 	board_3d.camera_changed.connect(on_camera_changed)
 	notebook_button.pressed.connect(func(): board_3d.toggle_book())
 	board_3d.book_focus_changed.connect(func(active):
@@ -184,7 +192,7 @@ func on_camera_changed() -> void:
 func position_attack_menu() -> void:
 	if attack_menu == null:
 		return
-	if board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
+	if board_3d.deck.is_open() or board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
 		attack_menu.hide()
 		return
 	var action: Dictionary = pending[0]
@@ -250,6 +258,7 @@ func enter_game(action: String) -> void:
 		selected = null
 		pending = []
 		message = ""
+		prepare_tutorial_deck()
 		refresh()
 	else:
 		mission.select(0)
@@ -275,6 +284,7 @@ func return_to_menu() -> void:
 	attack_menu.hide()
 	invalidate_ai()
 	state = null
+	board_3d.deck.clear_cards()
 	for control in hud:
 		control.hide()
 	board_3d.return_to_start_menu(true)
@@ -303,12 +313,28 @@ func reset_lab() -> void:
 	invalidate_ai()
 	definition["difficulty"] = ai_difficulty
 	state = State.new(definition)
+	prepare_tutorial_deck()
 	selected = null
 	pending = []
 	message = ""
 	refresh()
 
+func prepare_tutorial_deck() -> void:
+	var id: String = state.level.id
+	var cards: Array = [{"title":"ui.welcome.eyebrow","body":"deck.welcome."+id.replace("-","_")}]
+	if id == "tutorial-01":
+		cards.append_array([
+			{"title":"notebook.rules.deploy.title","body":"deck.tutorial.budget"},
+			{"title":"notebook.rules.deploy.title","body":"deck.tutorial.area"},
+			{"title":"notebook.rules.movement.title","body":"deck.tutorial.movement"},
+			{"title":"notebook.rules.capture.title","body":"deck.tutorial.capture"}
+		])
+	var rules: Dictionary = state.rules()
+	board_3d.deck.set_cards(cards,{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
+	board_3d.deck.visible = not board_3d.start_menu and not board_3d.book_focused
+
 func reset_synthetic() -> void:
+	board_3d.deck.clear_cards()
 	var kind = ["elimination","escort-king","capture-king","survive"][mission.selected]
 	var units = [piece("p-king","player","king",3,6,true),piece("p-queen","player","queen",4,6,true),piece("p-rook","player","rook",1,5),piece("p-bishop","player","bishop",5,5,true),piece("p-knight","player","knight",6,6),piece("p-pawn","player","pawn",2,4),piece("e-king","enemy","king",4,1,true),piece("e-queen","enemy","queen",3,1,true),piece("e-rook","enemy","rook",1,2,true),piece("e-bishop","enemy","bishop",5,2),piece("e-knight","enemy","knight",6,1),piece("e-pawn","enemy","pawn",2,3,true)]
 	if kind == "escort-king":
@@ -492,7 +518,7 @@ func update_deployment_ui() -> void:
 		carry_label.text = "Campaña completada."
 
 func choose(kind: String) -> void:
-	if automatic_enemy_turn():
+	if board_3d.deck.is_open() or automatic_enemy_turn():
 		return
 	for a in pending:
 		if a.kind == kind:
@@ -523,7 +549,7 @@ func change_difficulty(value: String) -> void:
 		refresh()
 
 func can_run_ai() -> bool:
-	return automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
+	return automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not board_3d.deck.is_open() and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
 
 func _process(_delta: float) -> void:
 	if not ai_busy and can_run_ai():
@@ -537,7 +563,7 @@ func run_enemy_turn() -> void:
 	var wave: int = current.deploymentRound
 	var phase: String = current.phase
 	var still_valid := func():
-		return is_inside_tree() and state == current and ai_generation == ticket and automatic_enemy_turn() and current.phase == phase and current.combatActionsCompleted == action_count and current.deploymentRound == wave and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition
+		return is_inside_tree() and state == current and ai_generation == ticket and automatic_enemy_turn() and current.phase == phase and current.combatActionsCompleted == action_count and current.deploymentRound == wave and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not board_3d.deck.is_open()
 	if phase == "deployment":
 		# Placement uses the same quota and legal cells as manual deployment.
 		var ready: bool = EnemyDeploy.place_wave(current)
