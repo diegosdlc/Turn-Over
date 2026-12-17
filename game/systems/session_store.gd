@@ -9,7 +9,7 @@ static func write(state, carried: Array, prior_band: Array, faction: int, path: 
 		"level":state.level,
 		"match_seed":state.matchSeed,
 		"snapshot":state.snapshot(),
-		"deployment":{"mode":state.deploymentMode,"round":state.deploymentRound,"turn":state.deploymentTurn,"committed":state.deploymentCommittedIds,"initial_enemy":state.initialEnemyDeploymentIds},
+		"deployment":{"mode":state.deploymentMode,"round":state.deploymentRound,"turn":state.deploymentTurn,"committed":state.deploymentCommittedIds,"initial_enemy":state.initialEnemyDeploymentIds,"wave_spent":state.deploymentWaveSpent},
 		"carried":carried,"prior_band":prior_band,"faction":faction
 	}
 	var temporary := path+".tmp"
@@ -54,4 +54,14 @@ static func read(path: String = PATH) -> Dictionary:
 	var d: Dictionary = data.deployment
 	if not d.get("mode") is String or not d.get("round") is int or d.round < 1 or d.round > 3 or d.get("turn") not in ["player","enemy"] or not d.get("committed") is Array or not d.get("initial_enemy") is Array:
 		return {}
+	if d.has("wave_spent"):
+		if not d.wave_spent is Dictionary:
+			return {}
+		for team in ["player","enemy"]:
+			var waves = d.wave_spent.get(team)
+			if not waves is Array or waves.size() != 3:
+				return {}
+			for value in waves:
+				if value != null and (not (value is int or value is float) or value < 0 or not is_finite(float(value))):
+					return {}
 	return data

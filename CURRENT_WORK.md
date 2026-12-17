@@ -252,3 +252,8 @@ Libro en TableProps/Left, apertura y cámara de lectura, seis páginas de reglas
 ### Card navigation artwork
 
 The owner reported invisible printed arrow controls after PR #43. Replace font-dependent arrow glyphs with opaque colored button backgrounds and vector Polygon2D icons, preserving ray picking, physical exchange, and outside dismissal. Added headless geometry/style assertions; current commit browser/device visual confirmation and deployment remain pending.
+
+
+### Deployment budget cards
+
+Added two physical landscape budget cards on the right of the board. Live points are drawn as pencil tallies; confirmed wave spending is saved separately without changing rules or snapshot parity. New Godot/browser CI and physical device visual verification pending.

@@ -228,3 +228,8 @@ Owner requested visual editing: authoritative static art in res://render/table_w
 
 ## Physical notebook prototype
 The owner approved an in-world 3D book, with Rules, Options and Mission bookmarks, multipage navigation and a camera close-up. Use the editable table_book.tscn under TableProps/Left; text is staged from locales/texts.csv, rendered to a SubViewport texture. Ray-to-page coordinates route mouse and touch without changing game state; leaving reading mode restores the previous camera. Keep the temporary playtest controls and do not claim full localization or AI settings until implemented.
+
+
+## Physical deployment budget cards
+
+Owner approved two landscape 3D cards, printed typography and clean paper borders, green player/red enemy with handwritten point tallies only. The three columns report exact per-wave quotas and costs from the deployment engine. Keep initial enemy points separate and support old saves without guessing historical waves. No player/AI labels, tape or torn paper. Cards use 960×640 textures on 3×2 world-unit props; placement is editable in table_world.tscn.

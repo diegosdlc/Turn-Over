@@ -250,6 +250,7 @@ func enter_game(action: String) -> void:
 		state.deploymentTurn = saved.deployment.turn
 		state.deploymentCommittedIds = saved.deployment.committed
 		state.initialEnemyDeploymentIds = saved.deployment.initial_enemy
+		state.deploymentWaveSpent = saved.deployment.get("wave_spent",{"player":[null,null,null],"enemy":[null,null,null]}).duplicate(true)
 		state.selectedId = null
 		carried = saved.carried
 		prior_band = saved.prior_band
@@ -285,6 +286,7 @@ func return_to_menu() -> void:
 	invalidate_ai()
 	state = null
 	board_3d.deck.clear_cards()
+	board_3d.clear_budget_cards()
 	for control in hud:
 		control.hide()
 	board_3d.return_to_start_menu(true)

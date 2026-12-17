@@ -36,6 +36,7 @@ var world: Node3D
 var camera: Camera3D
 var book: Node3D
 var deck: Node3D
+var budget_cards: Array[Node3D] = []
 var book_home: Transform3D
 var start_intro_active := false
 var start_intro_tween: Tween
@@ -114,6 +115,10 @@ func _ready() -> void:
 	book_home = book.global_transform
 	deck = world.get_node("TableProps/Left/MessageDeck")
 	deck.setup(self,book)
+	for name in ["EnemyBudget","PlayerBudget"]:
+		var card: Node3D = world.get_node("TableProps/Right/"+name)
+		card.setup(book)
+		budget_cards.append(card)
 	return_anchor = world.get_node("TableProps/Left/MenuReturnAnchor")
 	return_home = return_anchor.position
 	return_rim = book.menu_disc(return_anchor,Vector3.ZERO,RETURN_RADIUS,0.13,Color("#81786b"))
@@ -318,6 +323,9 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 		reserve_positions.clear()
 		reset_view(0.70 if s.phase == "deployment" else 1.0)
 	book.set_state(s)
+	for card in budget_cards:
+		card.sync(s)
+	update_budget_visibility()
 	turn_coin.set_colors(coin_color(s,"player"),coin_color(s,"enemy"))
 	var side: String = s.deploymentTurn if s.phase == "deployment" else s.currentTurn
 	turn_coin.set_turn(side,not s.finished,reset)
@@ -616,6 +624,7 @@ func toggle_book() -> void:
 		book_camera_tween.tween_property(camera,"size",saved_camera_size,0.48)
 	update_return_style()
 	deck.visible = not book_focused and not start_menu and not deck.cards.is_empty()
+	update_budget_visibility()
 	book_focus_changed.emit(book_focused)
 	book_camera_tween.finished.connect(func():
 		book_transition = false
@@ -623,6 +632,14 @@ func toggle_book() -> void:
 		fit_camera()
 		camera_changed.emit()
 	)
+
+func update_budget_visibility() -> void:
+	for card in budget_cards:
+		card.visible = not start_menu and not book_focused and card.has_deployment()
+
+func clear_budget_cards() -> void:
+	for card in budget_cards:
+		card.sync(null)
 
 func deck_pile_at(local: Vector2) -> String:
 	if not initialized or not deck.visible or size.x <= 0 or size.y <= 0:
@@ -913,6 +930,7 @@ func leave_start_menu(deployment: bool) -> void:
 	book.set_start_menu(false)
 	start_menu = false
 	deck.visible = not deck.cards.is_empty()
+	update_budget_visibility()
 	await animate_return_coin(true)
 	begin_camera_transition()
 	zoom_factor = 0.70 if deployment else 1.0

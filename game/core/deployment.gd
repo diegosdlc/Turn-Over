@@ -130,7 +130,39 @@ static func reserve(s,u: Variant,manual_enemy: bool=false) -> bool:
 		s.selectedId = null
 	return true
 
+static func record_wave(s,team: String) -> void:
+	if alternating(s):
+		s.deploymentWaveSpent[team][s.deploymentRound-1] = spent(s,team,true)
+
+# Live wave points include refunds; completed waves are frozen at confirmation.
+static func wave_spent(s,team: String,round: int) -> Variant:
+	var saved = s.deploymentWaveSpent[team][round-1]
+	if saved != null:
+		return saved
+	if s.phase == "deployment" and round == s.deploymentRound and team == s.deploymentTurn:
+		return spent(s,team,true)
+	if round > s.deploymentRound or (round == s.deploymentRound and s.deploymentTurn == "enemy" and team == "player"):
+		return 0.0
+	return null
+
+static func team_budget(s,team: String) -> float:
+	if team == "player":
+		return limit(s)
+	var total := 0.0
+	for u in roster(s,team):
+		total += cost(s,u)
+	return total
+
+static func initial_enemy_points(s) -> float:
+	var total := 0.0
+	for id in s.initialEnemyDeploymentIds:
+		var unit = s.unit_by_id(id)
+		if unit != null:
+			total += cost(s,unit)
+	return total
+
 static func commit_wave(s,team: String) -> void:
+	record_wave(s,team)
 	for u in placed(s,team):
 		if not committed(s,u):
 			s.deploymentCommittedIds.append(u.id)
@@ -180,6 +212,7 @@ static func begin(s) -> bool:
 	var selected = s.unit_by_id(s.selectedId)
 	if s.phase != "deployment" or (selected != null and selected.inReserve) or not complete(s):
 		return false
+	record_wave(s,team)
 	s.phase = "play"
 	s.currentTurn = "player"
 	s.roundsElapsed = 0

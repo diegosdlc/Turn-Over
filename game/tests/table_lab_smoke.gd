@@ -111,6 +111,13 @@ func _run() -> void:
 	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
 		fail("New game camera transition")
 		return
+	if menu_board.budget_cards.size() != 2 or not menu_board.budget_cards[0].visible or not menu_board.budget_cards[1].visible:
+		fail("Two physical budget cards visible in deployment")
+		return
+	var player_budget = menu_board.budget_cards[1]
+	if player_budget.data.budget != Deploy.limit(menu.state) or player_budget.data.quota != Deploy.quota(menu.state,"player"):
+		fail("Budget card uses authoritative limits")
+		return
 	var deck = menu_board.deck
 	var deck_point: Vector2 = menu_board.camera.unproject_position(deck.to_global(Vector3(0,0.185,0)))/Vector2(menu_board.view.size)*menu_board.size
 	if not deck.visible or deck.cards.size() != 5 or not menu_board.deck_at(deck_point):
@@ -255,6 +262,10 @@ func _run() -> void:
 		fail("Return menu deployment fixture")
 		return
 	menu.refresh()
+	var active_budget = menu_board.budget_cards[0 if menu.state.deploymentTurn == "enemy" else 1]
+	if active_budget.marks[menu.state.deploymentRound-1] != roundi(Deploy.spent(menu.state,menu.state.deploymentTurn,true)):
+		fail("Budget tally follows live placed points")
+		return
 	await create_timer(0.5).timeout
 	var expected: Dictionary = menu.state.snapshot()
 	var committed: Array = menu.state.deploymentCommittedIds.duplicate()

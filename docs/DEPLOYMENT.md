@@ -198,3 +198,8 @@ The enemy lineup and exact placement preferences are configured in `balance/enem
 ## Rey de misión predesplegado
 
 Para el objetivo de escolta de la campaña hay un Rey de misión independiente, creado desde la posición del nivel en `balance/levels.csv`. Su `missionKing: true` lo identifica en estado, UI y guardados. Se mantiene activo y fijo durante las tres rondas de despliegue: no consume presupuesto, no entra en las cuotas, no puede seleccionarse para recolocarlo ni retirarse. Al comenzar el combate es una unidad normal controlada por el jugador. Se excluye de la evolución y del roster persistido tras la victoria. La misión solo se considera cumplida si sobrevive o alcanza el objetivo **ese rey**, no otro rey de la banda.
+
+
+## Physical deployment budget cards (Godot)
+
+Two landscape cards show the player and enemy total budgets, actual per-wave quotas and one pencil mark per deployed point (groups of five). Enemy initial placements are listed separately, not counted as wave spending. Live marks derive from uncommitted board costs, including refunds; confirmed values are recorded in `deploymentWaveSpent` and saved in optional `deployment.wave_spent`. Older saves remain readable, but unknowable completed wave allocations display a dash rather than invented points. Cards are visible during alternating deployment only; no rule, budget or AI behavior changes.

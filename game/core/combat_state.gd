@@ -20,6 +20,8 @@ var deploymentRound = 1
 var deploymentTurn = "player"
 var deploymentCommittedIds: Array = []
 var initialEnemyDeploymentIds: Array = []
+# Null denotes an uncommitted wave (or unknown historical data in an old save).
+var deploymentWaveSpent := {"player":[null,null,null],"enemy":[null,null,null]}
 
 func _init(definition: Dictionary = {}, seed: int = -1) -> void:
 	level = definition.duplicate(true)
@@ -60,6 +62,7 @@ func reset() -> void:
 	deploymentTurn = "enemy" if phase == "deployment" and deploymentMode == "alternating" else "player"
 	deploymentCommittedIds = []
 	initialEnemyDeploymentIds = []
+	deploymentWaveSpent = {"player":[null,null,null],"enemy":[null,null,null]}
 	if phase == "deployment":
 		var d = level.deployment
 		var team = d.get("team","player")
@@ -189,6 +192,7 @@ func fork():
 	other.deploymentTurn = deploymentTurn
 	other.deploymentCommittedIds = deploymentCommittedIds.duplicate()
 	other.initialEnemyDeploymentIds = initialEnemyDeploymentIds.duplicate()
+	other.deploymentWaveSpent = deploymentWaveSpent.duplicate(true)
 	return other
 
 func change_turn() -> void:

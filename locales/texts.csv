@@ -295,3 +295,8 @@
 "deck.tutorial.area","Mensaje breve para una carta física.","Coloca tus piezas en tus dos primeras filas. La Caballería promocionada llega a la cuarta. Confirma con la moneda.","Place pieces in your first two rows. Promoted Cavalry reaches the fourth. Confirm with the coin.","Cartas 3D"
 "deck.tutorial.movement","Mensaje breve para una carta física.","Selecciona una pieza para ver sus destinos. Solo la Caballería puede saltar obstáculos.","Select a piece to see its moves. Only Cavalry can jump over obstacles.","Cartas 3D"
 "deck.tutorial.capture","Mensaje breve para una carta física.","Capturar congela al rival: sus aliados pueden liberarlo y tú reclutarlo al ganar. Destruir lo elimina para siempre.","Capture freezes an enemy: allies can free it, and you can recruit it when you win. Destroy removes it permanently.","Cartas 3D"
+"budget.mission","Título de la carta de presupuesto.","MISIÓN {n}","MISSION {n}","Presupuesto 3D"
+"budget.title","Presupuesto total de misión.","PRESUPUESTO","BUDGET","Presupuesto 3D"
+"budget.round","Columna de ronda de despliegue.","RONDA {n}","ROUND {n}","Presupuesto 3D"
+"budget.max","Límite real de puntos por ronda.","MÁX. {n}","MAX. {n}","Presupuesto 3D"
+"budget.initial","Puntos rivales predesplegados, fuera de las rondas.","Inicial: {n}","Initial: {n}","Presupuesto 3D"
