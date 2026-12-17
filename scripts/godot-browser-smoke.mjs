@@ -40,9 +40,10 @@ try {
   const closed = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(closed.menu_points.new,closed);
   await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='tutorial-01' && window.turnOverTableLab.phase==='deployment',null,{timeout:90000});
+  await page.waitForFunction(()=>window.turnOverTableLab?.deployment_turn==='player' && window.turnOverTableLab?.deployment_round===1 && window.turnOverTableLab?.ai_enabled===true,null,{timeout:15000});
   const campaign = await page.evaluate(()=>window.turnOverTableLab);
   assert.ok(Object.keys(campaign.reserves).length>0);
-  assert.equal(campaign.coin.confirmable,false);
+  assert.equal(campaign.difficulty,'normal');
   await mkdir('testing-artifacts',{recursive:true});
   await page.screenshot({path:'testing-artifacts/godot-campaign-start.png'});
   // Zoom out, prove the return coin is inert, then open the notebook to enable it.

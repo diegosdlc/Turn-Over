@@ -23,6 +23,9 @@ var menu_tabs: Node3D
 var menu_labels: Dictionary = {}
 signal language_changed
 signal content_changed
+signal difficulty_changed(value: String)
+const DIFFICULTIES = ["easy","normal","hard"]
+var difficulty := "normal"
 var reading_tabs: Node3D
 var title_original_position := Vector3.ZERO
 var title_original_scale := Vector3.ONE
@@ -156,6 +159,12 @@ func plain(key: String) -> String:
 	regex.compile("<[^>]+>")
 	value = value.replace("</p>","\n\n").replace("<li>","• ").replace("</li>","\n")
 	return regex.sub(value,"",true).strip_edges()
+
+func set_difficulty(value: String) -> void:
+	if DIFFICULTIES.has(value):
+		difficulty = value
+		if opened and section == "options" and not busy:
+			redraw()
 
 func set_state(value) -> void:
 	state = value
@@ -329,6 +338,10 @@ func redraw() -> void:
 			label_at(tr_book("ui.settings.language"),Vector2(555,75),Vector2(450,70),38)
 			label_at(tr_book("ui.language."+language),Vector2(555,160),Vector2(450,86),32,true)
 			targets["language"] = Rect2(555,160,450,86)
+			label_at(tr_book("ui.settings.difficulty"),Vector2(555,300),Vector2(450,70),38)
+			label_at(tr_book("ai.difficulty."+difficulty),Vector2(555,385),Vector2(450,86),32,true)
+			targets["difficulty"] = Rect2(555,385,450,86)
+			label_at(tr_book("ai.difficulty.hint"),Vector2(555,495),Vector2(450,210),25)
 		else:
 			label_at(tr_book("book.music"),Vector2(555,75),Vector2(450,70),38)
 			label_at(tr_book("book.on" if music.playing else "book.off"),Vector2(555,160),Vector2(450,86),32,true)
@@ -362,6 +375,10 @@ func activate(point: Vector2) -> void:
 			language = "en" if language == "es" else "es"
 			update_menu_labels()
 			language_changed.emit()
+			redraw()
+		elif id == "difficulty":
+			difficulty = DIFFICULTIES[(DIFFICULTIES.find(difficulty)+1)%DIFFICULTIES.size()]
+			difficulty_changed.emit(difficulty)
 			redraw()
 		elif id == "music":
 			if music.playing:

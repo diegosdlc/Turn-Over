@@ -74,6 +74,7 @@ func _run() -> void:
 				return
 			count += 1
 	var lab = Lab.instantiate()
+	lab.manual_opponent = true
 	# Exercise the real entry flow without touching the player's autosave.
 	lab.save_path = "user://turn-over-deployment-parity-test.save"
 	if FileAccess.file_exists(lab.save_path):

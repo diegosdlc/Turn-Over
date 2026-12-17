@@ -75,3 +75,11 @@ Hosted Ubuntu 24.04 already supplies the browser runtime libraries. CI installs 
 
 ## Physical notebook
 The editable model is res://render/table_book.tscn, attached at TableProps/Left. Click the closed book on the table or use **Libro** beside the faction selector. The camera approaches the book and locks table gestures during reading. Tap bookmarks to select a section, the left/right paper to turn pages, or the surrounding table to close. Options use plain interactive setting text, not buttons. Six rule spreads, mission text from the current victory rules and actual music toggle/book language. The camera restores the previous pan and zoom. This first iteration uses a rigid hinged paper leaf, not a curled mesh. The language setting affects the notebook only; AI difficulty is pending. No new gameplay rules or dependencies.
+
+
+## Rival automático (Godot)
+La campaña normal usa el rival enemigo automáticamente, incluidas las oleadas de despliegue. Los tests manuales usan `manual_opponent` o el escenario sintético; no hay dos motores de combate. Los CSV raíz `balance/levels.csv` y `balance/ai-profiles.csv` son canónicos y se validan al cargar.
+- Normal conserva los valores de la misión. Fácil reduce profundidad en 2 (mínimo 1) y suma 0,12 a la aleatoriedad; difícil aumenta profundidad en 2 (máximo 20) y reduce a la mitad la aleatoriedad. No se modifican perfiles tácticos ni agresividad. El ajuste del cuaderno se guarda en la definición de nivel del autosave; partidas antiguas adquieren los valores canónicos.
+- Minimax alfa-beta con profundización iterativa, puntuación por objetivo, límite temporal de 4 s y cesión por intervalos de 4 ms al render. El retardo CSV es un mínimo de tiempo de respuesta. Las búsquedas obsoletas se cancelan; no se guarda una búsqueda en curso.
+- En despliegue se prefiere la formación CSV, con alternativa legal cuando una celda está ocupada. Se respeta el presupuesto por oleada.
+- La selección por límite de nodos es reproducible para tests; la profundidad efectiva en producción depende del dispositivo. No se certifica equivalencia exacta de jugadas respecto de JavaScript sin fixtures diferenciales y pruebas de rendimiento.

@@ -7,6 +7,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var menu = Lab.instantiate()
+	menu.manual_opponent = true
 	menu.save_path = "user://turn-over-start-menu-test.save"
 	if FileAccess.file_exists(menu.save_path):
 		DirAccess.remove_absolute(menu.save_path)
@@ -178,6 +179,7 @@ func _run() -> void:
 	menu.queue_free()
 	await process_frame
 	var resumed = Lab.instantiate()
+	resumed.manual_opponent = true
 	resumed.save_path = path
 	root.add_child(resumed)
 	await process_frame
