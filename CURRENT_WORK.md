@@ -257,3 +257,7 @@ The owner reported invisible printed arrow controls after PR #43. Replace font-d
 ### Deployment budget cards
 
 Added two physical landscape budget cards on the right of the board. Live points are drawn as pencil tallies; confirmed wave spending is saved separately without changing rules or snapshot parity. New Godot/browser CI and physical device visual verification pending.
+
+### Budget card focus and pencil animation
+
+Previous budget-card correction 3c6a6dab passed Godot CI and Pages. Added card ray picking, animated overhead camera focus and restoration, and sequential pencil drawing. Updated integration checks; new CI and Pages pending.

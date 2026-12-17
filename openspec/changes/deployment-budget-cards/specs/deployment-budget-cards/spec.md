@@ -13,3 +13,6 @@ The game SHALL show separate landscape cards for player and enemy during alterna
 - **WHEN** either side confirms a wave
 - **THEN** its marks are retained in the corresponding column, including on save/load.
 - **AND** enemy predeployed points do not count as a wave.
+
+### Requirement: Focus and animated pencil marks
+Tapping either budget card SHALL animate the camera into a readable overhead view. Tapping outside SHALL restore the previous board view, without changing deployment. AI and gameplay input remain suspended while focused. Newly spent points SHALL draw progressively, one stroke per point; existing marks SHALL remain static, refunds remove surplus marks and loaded sessions SHALL not replay historical strokes.

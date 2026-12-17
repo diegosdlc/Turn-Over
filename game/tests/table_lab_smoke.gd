@@ -118,6 +118,20 @@ func _run() -> void:
 	if player_budget.data.budget != Deploy.limit(menu.state) or player_budget.data.quota != Deploy.quota(menu.state,"player"):
 		fail("Budget card uses authoritative limits")
 		return
+	# Focus the physical budget card and restore the exact board camera.
+	var budget_before: Vector3 = menu_board.camera.position
+	var budget_zoom: float = menu_board.camera.size
+	var budget_point: Vector2 = menu_board.camera.unproject_position(player_budget.global_position+Vector3.UP*0.037)/Vector2(menu_board.view.size)*menu_board.size
+	menu_board.tap_cell(budget_point)
+	await wait_transition(menu_board)
+	if menu_board.focused_budget != player_budget or not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-90,0,0)):
+		fail("Budget card focuses via table picking")
+		return
+	menu_board.tap_cell(Vector2(1,1))
+	await wait_transition(menu_board)
+	if menu_board.focused_budget != null or not menu_board.camera.position.is_equal_approx(budget_before) or not is_equal_approx(menu_board.camera.size,budget_zoom):
+		fail("Budget focus restores board camera")
+		return
 	var deck = menu_board.deck
 	var deck_point: Vector2 = menu_board.camera.unproject_position(deck.to_global(Vector3(0,0.185,0)))/Vector2(menu_board.view.size)*menu_board.size
 	if not deck.visible or deck.cards.size() != 5 or not menu_board.deck_at(deck_point):
@@ -265,6 +279,14 @@ func _run() -> void:
 	var active_budget = menu_board.budget_cards[0 if menu.state.deploymentTurn == "enemy" else 1]
 	if active_budget.marks[menu.state.deploymentRound-1] != roundi(Deploy.spent(menu.state,menu.state.deploymentTurn,true)):
 		fail("Budget tally follows live placed points")
+		return
+	var wave_index: int = menu.state.deploymentRound-1
+	if active_budget.drawn[wave_index] >= float(active_budget.marks[wave_index]):
+		fail("New tally starts with progressive drawing")
+		return
+	await create_timer(float(active_budget.marks[wave_index])*active_budget.STROKE_SECONDS+0.15).timeout
+	if not is_equal_approx(active_budget.drawn[wave_index],float(active_budget.marks[wave_index])):
+		fail("New tally animation reaches authoritative cost")
 		return
 	await create_timer(0.5).timeout
 	var expected: Dictionary = menu.state.snapshot()

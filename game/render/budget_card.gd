@@ -14,6 +14,10 @@ var state
 var data: Dictionary = {}
 var signature := ""
 var marks: Array[int] = [0,0,0]
+var drawn: Array[float] = [0.0,0.0,0.0]
+var strokes: Array = [[],[],[]]
+var ink_tween: Tween
+const STROKE_SECONDS := 0.13
 
 func _ready() -> void:
 	var box := BoxMesh.new()
@@ -54,11 +58,18 @@ func has_deployment() -> bool:
 	return state != null and Deploy.alternating(state)
 
 func sync(value) -> void:
+	var new_state: bool = state != value
 	state = value
+	if new_state and ink_tween != null and ink_tween.is_running():
+		ink_tween.kill()
 	if not has_deployment():
 		hide()
 		data.clear()
 		signature = ""
+		marks = [0,0,0]
+		drawn = [0.0,0.0,0.0]
+		if ink_tween != null and ink_tween.is_running():
+			ink_tween.kill()
 		return
 	var waves: Array = []
 	for round in range(1,4):
@@ -70,9 +81,17 @@ func sync(value) -> void:
 		return
 	data = {"mission":str(state.level.get("id","")).get_slice("-",1).to_int(),"budget":total,"quota":quota,"waves":waves,"initial":Deploy.initial_enemy_points(state) if team == "enemy" else 0.0,"language":book.language}
 	var key := JSON.stringify(data)
-	if signature != key:
+	if signature != key or new_state:
 		signature = key
+		if ink_tween != null and ink_tween.is_running():
+			ink_tween.kill()
+		for i in 3:
+			var points = waves[i]
+			marks[i] = -1 if points == null else roundi(float(points))
+			if new_state or marks[i] < drawn[i]:
+				drawn[i] = float(maxi(0,marks[i]))
 		redraw()
+		animate_ink()
 
 func panel(at: Vector2,extent: Vector2,fill: Color,stroke: Color,border: int=0,radius: int=0) -> void:
 	var control := Panel.new()
@@ -99,7 +118,7 @@ func label(value: String,at: Vector2,extent: Vector2,font_size: int,color: Color
 	node.add_theme_color_override("font_color",color)
 	canvas.add_child(node)
 
-func line(a: Vector2,b: Vector2,color: Color,width: float) -> void:
+func line(a: Vector2,b: Vector2,color: Color,width: float) -> Line2D:
 	var stroke := Line2D.new()
 	stroke.points = PackedVector2Array([a,b])
 	stroke.default_color = color
@@ -108,16 +127,17 @@ func line(a: Vector2,b: Vector2,color: Color,width: float) -> void:
 	stroke.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	stroke.end_cap_mode = Line2D.LINE_CAP_ROUND
 	canvas.add_child(stroke)
+	return stroke
 
 func number(value: float) -> String:
 	return str(int(value)) if is_equal_approx(value,roundf(value)) else "%.2f" % value
 
-func tally(at: Vector2,extent: Vector2,count: int) -> void:
+func tally(at: Vector2,extent: Vector2,count: int,round_index: int) -> void:
 	# Four near-vertical pencil strokes and a diagonal fifth. Scale groups
 	# to the available rectangle, so even larger future budgets remain bounded.
 	if count <= 0:
 		return
-	var groups := ceili(float(count)/5.0)
+	var groups := ceili(float(maxi(count,ceili(float(data.quota))))/5.0)
 	var columns := mini(groups,3)
 	var rows := ceili(float(groups)/float(columns))
 	var cell := Vector2(extent.x/columns,extent.y/rows)
@@ -125,13 +145,45 @@ func tally(at: Vector2,extent: Vector2,count: int) -> void:
 	for group in groups:
 		var base := at+Vector2(float(group%columns)*cell.x+cell.x*0.5,float(floori(float(group)/columns))*cell.y+cell.y*0.5)
 		var n := mini(5,count-group*5)
-		for i in mini(n,4):
+		for i in clampi(n,0,4):
 			var x := (float(i)-1.5)*12.0
-			line(base+Vector2(x-4,24+(i%2))*scale_factor,base+Vector2(x+4,-24+(i%3))*scale_factor,INK,4.0*scale_factor)
+			add_ink(round_index,base+Vector2(x+4,-24+(i%3))*scale_factor,base+Vector2(x-4,24+(i%2))*scale_factor,4.0*scale_factor)
 		if n == 5:
-			line(base+Vector2(-30,13)*scale_factor,base+Vector2(29,-14)*scale_factor,INK,4.5*scale_factor)
+			add_ink(round_index,base+Vector2(-30,13)*scale_factor,base+Vector2(29,-14)*scale_factor,4.5*scale_factor)
+
+func add_ink(round_index: int,a: Vector2,b: Vector2,width: float) -> void:
+	var stroke := line(a,b,INK,width)
+	strokes[round_index].append({"node":stroke,"a":a,"b":b})
+
+func update_ink(value: float,round_index: int) -> void:
+	drawn[round_index] = value
+	for i in strokes[round_index].size():
+		var entry: Dictionary = strokes[round_index][i]
+		var stroke: Line2D = entry.node
+		var fraction := clampf(value-float(i),0.0,1.0)
+		var a: Vector2 = entry.a
+		var b: Vector2 = entry.b
+		stroke.visible = fraction > 0.0
+		stroke.set_point_position(1,a.lerp(b,fraction))
+	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func animate_ink() -> void:
+	for i in 3:
+		update_ink(drawn[i],i)
+	var active := false
+	for i in 3:
+		if float(marks[i]) > drawn[i]:
+			active = true
+	if not active:
+		return
+	ink_tween = create_tween().set_parallel(true)
+	for i in 3:
+		var target := float(marks[i])
+		if target > drawn[i]:
+			ink_tween.tween_method(update_ink.bind(i),drawn[i],target,(target-drawn[i])*STROKE_SECONDS)
 
 func redraw() -> void:
+	strokes = [[],[],[]]
 	for child in canvas.get_children():
 		canvas.remove_child(child)
 		child.queue_free()
@@ -158,5 +210,5 @@ func redraw() -> void:
 			# Historical per-wave allocation is absent in pre-ledger saves.
 			label("—",Vector2(x+10,435),Vector2(252,140),36)
 		else:
-			tally(Vector2(x+12,437),Vector2(248,138),marks[i])
+			tally(Vector2(x+12,437),Vector2(248,138),marks[i],i)
 	surface.render_target_update_mode = SubViewport.UPDATE_ONCE

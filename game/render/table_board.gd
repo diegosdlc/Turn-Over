@@ -9,6 +9,7 @@ signal empty_table_pressed
 signal zoom_changed(factor: float)
 signal camera_changed
 signal book_focus_changed(active: bool)
+signal budget_focus_changed(active: bool)
 signal start_menu_pressed(action: String)
 signal return_menu_pressed
 
@@ -37,6 +38,7 @@ var camera: Camera3D
 var book: Node3D
 var deck: Node3D
 var budget_cards: Array[Node3D] = []
+var focused_budget: Node3D
 var book_home: Transform3D
 var start_intro_active := false
 var start_intro_tween: Tween
@@ -156,13 +158,18 @@ func fit_camera() -> void:
 	var aspect = float(view.size.x)/float(view.size.y)
 	if book_transition and not start_intro_active:
 		return
+	if is_instance_valid(focused_budget):
+		camera.position = budget_camera_position(focused_budget)
+		camera.rotation_degrees = Vector3(-90,0,0)
+		camera.size = budget_camera_size()
+		return
 	if book_focused or start_menu:
 		apply_book_camera(book_focused)
 		return
 	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))/zoom_factor
 
 func set_zoom_factor(factor: float) -> void:
-	if start_menu or book_focused or book_transition or (is_instance_valid(deck) and deck.is_open()):
+	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or (is_instance_valid(deck) and deck.is_open()):
 		return
 	var next := clampf(factor, MIN_ZOOM, MAX_ZOOM)
 	if is_equal_approx(next, zoom_factor):
@@ -176,7 +183,7 @@ func adjust_zoom(direction: float) -> void:
 	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
 
 func set_pan_offset(offset: Vector2) -> void:
-	if start_menu or book_focused or book_transition or (is_instance_valid(deck) and deck.is_open()):
+	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or (is_instance_valid(deck) and deck.is_open()):
 		return
 	var next := offset.clamp(-PAN_LIMIT,PAN_LIMIT)
 	if next.is_equal_approx(pan_offset):
@@ -529,9 +536,9 @@ func project_reserve(id: String) -> Vector2:
 
 func begin_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
-	if start_menu or book_focused or book_transition or deck.is_open():
+	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or deck.is_open():
 		return
-	if is_animating() or coin_at(local) or deck_at(local):
+	if is_animating() or coin_at(local) or deck_at(local) or is_instance_valid(budget_at(local)):
 		return
 	var id := deployment_piece_at(local)
 	if id.is_empty() or not deployment_info.get(id,{}).get("editable",false):
@@ -601,7 +608,7 @@ func begin_camera_transition() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 
 func toggle_book() -> void:
-	if not initialized or book_transition or book.busy or deck.is_open():
+	if not initialized or book_transition or book.busy or deck.is_open() or is_instance_valid(focused_budget):
 		return
 	clear_piece_drag()
 	book_transition = true
@@ -633,6 +640,59 @@ func toggle_book() -> void:
 		camera_changed.emit()
 	)
 
+func budget_at(local: Vector2) -> Node3D:
+	if not initialized or not Rect2(Vector2.ZERO,size).has_point(local):
+		return null
+	var uv := local/size*Vector2(view.size)
+	for card in budget_cards:
+		if not card.visible:
+			continue
+		var point = Plane(Vector3.UP,card.global_position.y+0.037).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+		if point != null:
+			var p: Vector3 = card.to_local(point)
+			if absf(p.x) <= 1.5 and absf(p.z) <= 1.0:
+				return card
+	return null
+
+func budget_camera_size() -> float:
+	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
+	return maxf(2.7,3.8/maxf(0.1,aspect))
+
+func budget_camera_position(card: Node3D) -> Vector3:
+	return card.global_position+Vector3.UP*8.0
+
+func toggle_budget_focus(card: Node3D = null) -> void:
+	if not initialized or start_menu or book_focused or book_transition or deck.is_open():
+		return
+	var closing := is_instance_valid(focused_budget)
+	if not closing and (not is_instance_valid(card) or not card.visible):
+		return
+	clear_piece_drag()
+	book_transition = true
+	begin_camera_transition()
+	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if closing:
+		book_camera_tween.tween_property(camera,"position",saved_camera_position,0.48)
+		book_camera_tween.tween_property(camera,"rotation_degrees",saved_camera_rotation,0.48)
+		book_camera_tween.tween_property(camera,"size",saved_camera_size,0.48)
+	else:
+		saved_camera_position = camera.position
+		saved_camera_rotation = camera.rotation_degrees
+		saved_camera_size = camera.size
+		focused_budget = card
+		budget_focus_changed.emit(true)
+		book_camera_tween.tween_property(camera,"position",budget_camera_position(card),0.48)
+		book_camera_tween.tween_property(camera,"rotation_degrees",Vector3(-90,0,0),0.48)
+		book_camera_tween.tween_property(camera,"size",budget_camera_size(),0.48)
+	book_camera_tween.finished.connect(func():
+		book_transition = false
+		if closing:
+			focused_budget = null
+			budget_focus_changed.emit(false)
+		fit_camera()
+		camera_changed.emit()
+	)
+
 func update_budget_visibility() -> void:
 	for card in budget_cards:
 		card.visible = not start_menu and not book_focused and card.has_deployment()
@@ -654,6 +714,10 @@ func tap_cell(local: Vector2) -> void:
 	if deck.is_open():
 		return
 	if book_transition or (book_focused and book.busy):
+		return
+	if is_instance_valid(focused_budget):
+		if budget_at(local) != focused_budget:
+			toggle_budget_focus()
 		return
 	if Rect2(Vector2.ZERO,size).has_point(local) and initialized:
 		var uv := local/size*Vector2(view.size)
@@ -681,6 +745,10 @@ func tap_cell(local: Vector2) -> void:
 			return
 		if point != null:
 			toggle_book()
+			return
+		var budget := budget_at(local)
+		if is_instance_valid(budget):
+			toggle_budget_focus(budget)
 			return
 		var pile := deck_pile_at(local)
 		if not start_menu and not pile.is_empty():
