@@ -282,3 +282,5 @@
 "deck.previous","Carta anterior.","Anterior","Previous","Cartas 3D"
 "deck.next","Carta siguiente.","Siguiente","Next","Cartas 3D"
 "deck.close","Cerrar la carta y volver a la partida.","Cerrar","Close","Cartas 3D"
+"deck.rotate","Ayuda impresa en el anverso.","Arrastra para girar","Drag to rotate","Cartas 3D"
+"deck.flip","Ayuda impresa en el reverso.","Toca para volver al anverso","Tap to return to the front","Cartas 3D"

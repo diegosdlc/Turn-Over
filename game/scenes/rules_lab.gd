@@ -83,7 +83,14 @@ func _ready() -> void:
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
 	board_3d.book.difficulty_changed.connect(change_difficulty)
-	board_3d.deck.open_changed.connect(func(_active): position_attack_menu())
+	board_3d.deck.open_changed.connect(func(active):
+		notebook_button.disabled = active
+		faction.disabled = active
+		mission.disabled = active
+		restart.disabled = active
+		next_button.disabled = active
+		position_attack_menu()
+	)
 	board_3d.camera_changed.connect(on_camera_changed)
 	notebook_button.pressed.connect(func(): board_3d.toggle_book())
 	board_3d.book_focus_changed.connect(func(active):

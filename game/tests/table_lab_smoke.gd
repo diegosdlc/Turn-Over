@@ -116,8 +116,9 @@ func _run() -> void:
 	if not deck.visible or deck.cards.size() != 5 or not menu_board.deck_at(deck_point):
 		fail("Physical tutorial deck is present and pickable")
 		return
+	var resting: Transform3D = deck.card_model.global_transform
 	menu_board.tap_cell(deck_point)
-	if not deck.is_open() or deck.index != 0 or deck.heading.text != "Objetivo de la misión":
+	if not deck.is_open() or not deck.travelling or deck.index != 0 or deck.heading.text != "Objetivo de la misión":
 		fail("Tutorial welcome card opens")
 		return
 	var before_card: Dictionary = menu.state.snapshot()
@@ -128,12 +129,31 @@ func _run() -> void:
 		return
 	await process_frame
 	menu.manual_opponent = true
+	await create_timer(0.55).timeout
+	if deck.travelling or deck.card_model.global_transform.is_equal_approx(resting) or not deck.card_model.global_transform.is_equal_approx(deck.reading_transform()):
+		fail("Physical card travels to the camera")
+		return
+	var center: Vector2 = menu_board.camera.unproject_position(deck.card_model.global_position)/Vector2(menu_board.view.size)*menu_board.size
+	var before_rotation: Basis = deck.card_model.global_transform.basis
+	deck.pointer_down(-1,center)
+	deck.pointer_move(-1,center+Vector2(260,30))
+	deck.pointer_up(-1,center+Vector2(260,30))
+	if deck.card_model.global_transform.basis.is_equal_approx(before_rotation) or not deck.is_open():
+		fail("Dragging rotates the physical card without dismissing it")
+		return
 	menu_board.tap_cell(menu_board.project_cell(54))
 	deck.change_card(1)
 	if menu.state.snapshot() != before_card or deck.index != 1:
 		fail("Reading tutorial does not change encounter")
 		return
 	deck.close_card()
+	if not deck.is_open() or not deck.travelling:
+		fail("Card return retains input lock")
+		return
+	await create_timer(0.55).timeout
+	if deck.is_open() or not deck.card_model.global_transform.is_equal_approx(resting):
+		fail("Physical card returns to its stack")
+		return
 	var path: String = menu.save_path
 	# Change the deployment before returning; verify the exact state survives.
 	var return_fixture_placed := false

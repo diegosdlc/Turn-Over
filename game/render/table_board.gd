@@ -157,7 +157,7 @@ func fit_camera() -> void:
 	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))/zoom_factor
 
 func set_zoom_factor(factor: float) -> void:
-	if start_menu or book_focused or book_transition:
+	if start_menu or book_focused or book_transition or (is_instance_valid(deck) and deck.is_open()):
 		return
 	var next := clampf(factor, MIN_ZOOM, MAX_ZOOM)
 	if is_equal_approx(next, zoom_factor):
@@ -171,7 +171,7 @@ func adjust_zoom(direction: float) -> void:
 	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
 
 func set_pan_offset(offset: Vector2) -> void:
-	if start_menu or book_focused or book_transition:
+	if start_menu or book_focused or book_transition or (is_instance_valid(deck) and deck.is_open()):
 		return
 	var next := offset.clamp(-PAN_LIMIT,PAN_LIMIT)
 	if next.is_equal_approx(pan_offset):
@@ -689,7 +689,28 @@ func tap_cell(local: Vector2) -> void:
 # Read raw touch before Control's mouse emulation. Track gestures even when a
 # finger leaves the board; UI buttons outside the board retain mouse emulation.
 func _input(event: InputEvent) -> void:
-	if not initialized or not is_visible_in_tree() or deck.is_open():
+	if not initialized or not is_visible_in_tree():
+		return
+	if deck.is_open():
+		var local: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag else Vector2.ZERO
+		if event is InputEventScreenTouch:
+			if event.pressed:
+				deck.pointer_down(event.index,local)
+			else:
+				deck.pointer_up(event.index,local,event.canceled)
+		elif event is InputEventScreenDrag:
+			deck.pointer_move(event.index,local)
+		elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				deck.pointer_down(-1,local)
+			else:
+				deck.pointer_up(-1,local)
+		elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+			deck.pointer_move(-1,local)
+		elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			deck.close_card()
+		if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventKey:
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		# Initial touch over an overlay belongs to the GUI, not the table.
@@ -758,6 +779,8 @@ func _notification(what: int) -> void:
 		touches.clear()
 		clear_piece_drag()
 		mouse_button = 0
+		if is_instance_valid(deck):
+			deck.cancel_pointer()
 
 func on_gui_input(event: InputEvent) -> void:
 	if deck.is_open():
