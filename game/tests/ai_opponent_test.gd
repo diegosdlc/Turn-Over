@@ -3,7 +3,7 @@ const State = preload("res://core/combat_state.gd")
 const Content = preload("res://content/campaign_content.gd")
 const AI = preload("res://core/ai_opponent.gd")
 const Moves = preload("res://core/movement_rules.gd")
-const Engine = preload("res://core/turn_engine.gd")
+const EngineRules = preload("res://core/turn_engine.gd")
 const Deploy = preload("res://core/deployment.gd")
 const EnemyDeploy = preload("res://core/enemy_deployment.gd")
 
@@ -72,7 +72,7 @@ func _run() -> void:
 		var cancelled = await cancel_search.choose(s,cfg,self,func():return false,48)
 		if not require(cancelled==null and cancel_search.cancelled and s.snapshot()==before,"Cancelled search"):
 			return
-		if not require(Engine.play(s,action)!=null and s.combatActionsCompleted==1,"Real action application "+id):
+		if not require(EngineRules.play(s,action)!=null and s.combatActionsCompleted==1,"Real action application "+id):
 			return
 	print("PASS: AI profiles, difficulty, deployment, four objectives and isolated deterministic bounded searches")
 	quit(0)

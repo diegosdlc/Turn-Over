@@ -2,7 +2,7 @@ extends RefCounted
 ## Pure enemy decision search. The live state is never mutated.
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
-const Engine = preload("res://core/turn_engine.gd")
+const EngineRules = preload("res://core/turn_engine.gd")
 const Victory = preload("res://core/victory.gd")
 const VALUES = {"pawn":100,"knight":320,"bishop":320,"rook":500,"queen":900,"king":1000}
 const DEFAULT = {"material":1.0,"captured":0.65,"mobility":2.0,"space":4.0,"objective":1.0,"prisoner_safety":0.8,"rescue_potential":0.55,"pursuit":0.0,"threat":0.0,"king_safety":0.0,"survival_target":1350.0,"own_force":95.0,"destroy_bonus":140.0,"center_control":0.0,"development":0.0,"quiet_king":0.0}
@@ -227,7 +227,7 @@ func minimax(s,depth: int,alpha: float,beta: float) -> float:
 		if not (await checkpoint()):
 			return 0.0
 		var next = s.fork()
-		if Engine.play(next,action) == null:
+		if EngineRules.play(next,action) == null:
 			continue
 		var score: float = await minimax(next,depth-1,alpha,beta)
 		if stopped or cancelled:
@@ -284,7 +284,7 @@ func choose(live,settings: Dictionary,scene_tree: SceneTree,still_valid: Callabl
 				break
 			var action: Dictionary = actions[i]
 			var next = root.fork()
-			if Engine.play(next,action) == null:
+			if EngineRules.play(next,action) == null:
 				continue
 			# Legacy root pruning: fail-low scores are bounds, never exact candidates.
 			var alpha := -INF
