@@ -230,6 +230,7 @@ func enter_game(action: String) -> void:
 		selected = null
 		pending = []
 		message = ""
+		prepare_tutorial_deck()
 		refresh()
 	else:
 		mission.select(0)
@@ -254,6 +255,7 @@ func return_to_menu() -> void:
 	message = ""
 	attack_menu.hide()
 	state = null
+	board_3d.deck.clear_cards()
 	for control in hud:
 		control.hide()
 	board_3d.return_to_start_menu(true)
@@ -280,12 +282,28 @@ func reset_lab() -> void:
 		return
 	var definition = content.build(LEVEL_IDS[mission.selected],FACTIONS[faction.selected],carried,false)
 	state = State.new(definition)
+	prepare_tutorial_deck()
 	selected = null
 	pending = []
 	message = ""
 	refresh()
 
+func prepare_tutorial_deck() -> void:
+	var id: String = state.level.id
+	var cards: Array = [{"title":"ui.welcome.eyebrow","body":"welcome."+id.replace("-","_")}]
+	if id == "tutorial-01":
+		cards.append_array([
+			{"title":"notebook.rules.deploy.title","body":"notebook.rules.deploy.budget"},
+			{"title":"notebook.rules.deploy.title","body":"notebook.rules.deploy.area"},
+			{"title":"notebook.rules.movement.title","body":"notebook.rules.movement.body"},
+			{"title":"notebook.rules.capture.title","body":"notebook.rules.capture.body"}
+		])
+	var rules: Dictionary = state.rules()
+	board_3d.deck.set_cards(cards,{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
+	board_3d.deck.visible = not board_3d.start_menu and not board_3d.book_focused
+
 func reset_synthetic() -> void:
+	board_3d.deck.clear_cards()
 	var kind = ["elimination","escort-king","capture-king","survive"][mission.selected]
 	var units = [piece("p-king","player","king",3,6,true),piece("p-queen","player","queen",4,6,true),piece("p-rook","player","rook",1,5),piece("p-bishop","player","bishop",5,5,true),piece("p-knight","player","knight",6,6),piece("p-pawn","player","pawn",2,4),piece("e-king","enemy","king",4,1,true),piece("e-queen","enemy","queen",3,1,true),piece("e-rook","enemy","rook",1,2,true),piece("e-bishop","enemy","bishop",5,2),piece("e-knight","enemy","knight",6,1),piece("e-pawn","enemy","pawn",2,3,true)]
 	if kind == "escort-king":

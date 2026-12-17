@@ -273,3 +273,7 @@
 "book.start.mission","Post-it bloqueado en la portada de inicio.","MISIÓN","MISSION","Inicio 3D"
 "book.start.save_error","Aviso de error de autoguardado.","No se pudo guardar la partida","Could not save game","Inicio 3D"
 "book.return.coin","Moneda de retorno al menú principal del libro 3D.","Menú\nprincipal","Main\nmenu","Libro 3D"
+"deck.title","Nombre del mazo de mensajes.","TUTORIAL","TUTORIAL","Cartas 3D"
+"deck.previous","Carta anterior.","Anterior","Previous","Cartas 3D"
+"deck.next","Carta siguiente.","Siguiente","Next","Cartas 3D"
+"deck.close","Cerrar la carta y volver a la partida.","Cerrar","Close","Cartas 3D"

@@ -110,6 +110,22 @@ func _run() -> void:
 	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
 		fail("New game camera transition")
 		return
+	var deck = menu_board.deck
+	var deck_point: Vector2 = menu_board.camera.unproject_position(deck.to_global(Vector3(0,0.185,0)))/Vector2(menu_board.view.size)*menu_board.size
+	if not deck.visible or deck.cards.size() != 5 or not menu_board.deck_at(deck_point):
+		fail("Physical tutorial deck is present and pickable")
+		return
+	menu_board.tap_cell(deck_point)
+	if not deck.is_open() or deck.index != 0 or deck.heading.text != "Objetivo de la misión":
+		fail("Tutorial welcome card opens")
+		return
+	var before_card: Dictionary = menu.state.snapshot()
+	menu_board.tap_cell(menu_board.project_cell(54))
+	deck.change_card(1)
+	if menu.state.snapshot() != before_card or deck.index != 1:
+		fail("Reading tutorial does not change encounter")
+		return
+	deck.close_card()
 	var path: String = menu.save_path
 	# Change the deployment before returning; verify the exact state survives.
 	var return_fixture_placed := false

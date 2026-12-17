@@ -35,6 +35,7 @@ var view: SubViewport
 var world: Node3D
 var camera: Camera3D
 var book: Node3D
+var deck: Node3D
 var book_home: Transform3D
 var start_intro_active := false
 var start_intro_tween: Tween
@@ -111,6 +112,8 @@ func _ready() -> void:
 	camera = world.get_node("Camera3D")
 	book = world.get_node("TableProps/Left/Notebook")
 	book_home = book.global_transform
+	deck = world.get_node("TableProps/Left/MessageDeck")
+	deck.setup(self,book)
 	return_anchor = world.get_node("TableProps/Left/MenuReturnAnchor")
 	return_home = return_anchor.position
 	return_rim = book.menu_disc(return_anchor,Vector3.ZERO,RETURN_RADIUS,0.13,Color("#81786b"))
@@ -518,9 +521,9 @@ func project_reserve(id: String) -> Vector2:
 
 func begin_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
-	if start_menu or book_focused or book_transition:
+	if start_menu or book_focused or book_transition or deck.is_open():
 		return
-	if is_animating() or coin_at(local):
+	if is_animating() or coin_at(local) or deck_at(local):
 		return
 	var id := deployment_piece_at(local)
 	if id.is_empty() or not deployment_info.get(id,{}).get("editable",false):
@@ -612,6 +615,7 @@ func toggle_book() -> void:
 		book_camera_tween.tween_property(camera,"rotation_degrees",saved_camera_rotation,0.48)
 		book_camera_tween.tween_property(camera,"size",saved_camera_size,0.48)
 	update_return_style()
+	deck.visible = not book_focused and not start_menu and not deck.cards.is_empty()
 	book_focus_changed.emit(book_focused)
 	book_camera_tween.finished.connect(func():
 		book_transition = false
@@ -620,7 +624,15 @@ func toggle_book() -> void:
 		camera_changed.emit()
 	)
 
+func deck_at(local: Vector2) -> bool:
+	if not initialized or not deck.visible or size.x <= 0 or size.y <= 0:
+		return false
+	var uv := local/size*Vector2(view.size)
+	return deck.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+
 func tap_cell(local: Vector2) -> void:
+	if deck.is_open():
+		return
 	if book_transition or (book_focused and book.busy):
 		return
 	if Rect2(Vector2.ZERO,size).has_point(local) and initialized:
@@ -650,6 +662,9 @@ func tap_cell(local: Vector2) -> void:
 		if point != null:
 			toggle_book()
 			return
+		if not start_menu and deck_at(local):
+			deck.open_card()
+			return
 	if start_menu or not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
 		return
 	if coin_at(local):
@@ -674,7 +689,7 @@ func tap_cell(local: Vector2) -> void:
 # Read raw touch before Control's mouse emulation. Track gestures even when a
 # finger leaves the board; UI buttons outside the board retain mouse emulation.
 func _input(event: InputEvent) -> void:
-	if not initialized or not is_visible_in_tree():
+	if not initialized or not is_visible_in_tree() or deck.is_open():
 		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		# Initial touch over an overlay belongs to the GUI, not the table.
@@ -745,6 +760,9 @@ func _notification(what: int) -> void:
 		mouse_button = 0
 
 func on_gui_input(event: InputEvent) -> void:
+	if deck.is_open():
+		accept_event()
+		return
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		accept_event()
 		return
@@ -869,6 +887,7 @@ func leave_start_menu(deployment: bool) -> void:
 	await animate_start_coins(false)
 	book.set_start_menu(false)
 	start_menu = false
+	deck.visible = not deck.cards.is_empty()
 	await animate_return_coin(true)
 	begin_camera_transition()
 	zoom_factor = 0.70 if deployment else 1.0
