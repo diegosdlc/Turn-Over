@@ -175,8 +175,15 @@ func _run() -> void:
 	await create_timer(0.55).timeout
 	for data in deck.cards:
 		for language in ["es","en"]:
-			if not deck.text_fits(data[language],deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MIN):
-				fail("Localized card body exceeds readable text area")
+			if not deck.text_fits(data[language],deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MAX):
+				fail("Authored tutorial card must fit at full font size")
+				return
+	# Every authored tutorial/mission message must fit at full size in both languages.
+	for key in ["deck.welcome.tutorial_01","deck.welcome.tutorial_02","deck.welcome.tutorial_03","deck.welcome.tutorial_04","deck.tutorial.budget","deck.tutorial.area","deck.tutorial.movement","deck.tutorial.capture"]:
+		for language in ["es","en"]:
+			var copy: String = deck.localized(key,language,true).replace("{row}","8").replace("{rounds}","999")
+			if copy.length()>140 or not deck.text_fits(copy,deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MAX):
+				fail("Authored card must be concise and fit at full font size: "+key)
 				return
 	var long_copy: String = "Texto de prueba para comprobar que la carta conserva todo el contenido. ".repeat(40).strip_edges()
 	var parts: Array[String] = deck.split_body(long_copy)

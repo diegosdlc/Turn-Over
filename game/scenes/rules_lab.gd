@@ -321,13 +321,13 @@ func reset_lab() -> void:
 
 func prepare_tutorial_deck() -> void:
 	var id: String = state.level.id
-	var cards: Array = [{"title":"ui.welcome.eyebrow","body":"welcome."+id.replace("-","_")}]
+	var cards: Array = [{"title":"ui.welcome.eyebrow","body":"deck.welcome."+id.replace("-","_")}]
 	if id == "tutorial-01":
 		cards.append_array([
-			{"title":"notebook.rules.deploy.title","body":"notebook.rules.deploy.budget"},
-			{"title":"notebook.rules.deploy.title","body":"notebook.rules.deploy.area"},
-			{"title":"notebook.rules.movement.title","body":"notebook.rules.movement.body"},
-			{"title":"notebook.rules.capture.title","body":"notebook.rules.capture.body"}
+			{"title":"notebook.rules.deploy.title","body":"deck.tutorial.budget"},
+			{"title":"notebook.rules.deploy.title","body":"deck.tutorial.area"},
+			{"title":"notebook.rules.movement.title","body":"deck.tutorial.movement"},
+			{"title":"notebook.rules.capture.title","body":"deck.tutorial.capture"}
 		])
 	var rules: Dictionary = state.rules()
 	board_3d.deck.set_cards(cards,{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})

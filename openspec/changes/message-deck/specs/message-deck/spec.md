@@ -26,3 +26,6 @@ The game SHALL expose two physical stacks of distinct message cards beside the n
 #### Scenario: Encounter isolation
 - **WHEN** the player opens, rotates or closes a card
 - **THEN** neither board input nor automatic enemy actions can change encounter state until the card lands.
+
+### Requirement: Concise authored messages
+Each built-in tutorial or mission message SHALL use dedicated localized card copy, at most 140 characters per body, fitting one physical card at the default font size in both languages. Detailed rules SHALL remain in the notebook. Automatic splitting is only a defensive fallback for unexpected oversized content.
