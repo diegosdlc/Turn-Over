@@ -212,7 +212,7 @@ static func begin(s) -> bool:
 	var selected = s.unit_by_id(s.selectedId)
 	if s.phase != "deployment" or (selected != null and selected.inReserve) or not complete(s):
 		return false
-	record_wave(s,team)
+	record_wave(s,str(s.level.deployment.get("team","player")))
 	s.phase = "play"
 	s.currentTurn = "player"
 	s.roundsElapsed = 0
