@@ -1,8 +1,10 @@
 extends RefCounted
-## Canonical staged CSVs; no duplicate editable balance. AI values are not used in manual play.
+## Canonical staged CSVs; no duplicate editable balance.
 const SPECIAL = {"green":"bishop","red":"rook","yellow":"knight"}
 const PIECES = {"king":["Rey","♚","king","royal"],"queen":["Reina","♛","queen","royal"],"bishop":["Alfil","♝","diagonal","bishop"],"knight":["Caballo","♞","knight","knight"],"rook":["Torre","♜","orthogonal","rook"],"pawn":["Peón","♟","pawn","pawn"]}
 const HEADERS = {"pieces":"piece_type,base,evolved","levels":"level_id,kind,name,name_key,victory,next_level_id,point_limit,target_row,survive_rounds,ai_depth,ai_randomness,ai_think_delay_ms,mission_king_x,mission_king_y,encroachment_start_action,ai_aggression,ai_profile","enemy-formations":"level_id,unit_id,piece_type,faction,facing,evolution_stage,x,y","obstacles":"level_id,obstacle_id,x,y,type,blocking,asset,scale,y_offset","player-presets":"level_id,unit_id,piece_type,faction,facing,evolution_stage"}
+const AI_HEADER = "profile_id,material,captured,mobility,space,objective,prisoner_safety,rescue_potential,pursuit,threat,king_safety,survival_target,own_force,destroy_bonus,center_control,development,quiet_king"
+var ai_profiles: Dictionary = {}
 var costs: Dictionary = {}
 var levels: Dictionary = {}
 var enemies: Dictionary = {}
@@ -23,7 +25,7 @@ func rows(table: String) -> Array:
 	var header = f.get_csv_line()
 	if not header.is_empty():
 		header[0] = header[0].trim_prefix("\ufeff")
-	if ",".join(header) != HEADERS[table]:
+	if ",".join(header) != (AI_HEADER if table == "ai-profiles" else HEADERS[table]):
 		fail("Cabecera incorrecta: "+table)
 		return []
 	var result = []
@@ -64,6 +66,7 @@ func has_id(items: Array,id: String) -> bool:
 func load_all() -> bool:
 	error = ""
 	costs.clear()
+	ai_profiles.clear()
 	levels.clear()
 	enemies.clear()
 	walls.clear()
@@ -74,6 +77,20 @@ func load_all() -> bool:
 		costs[r.piece_type] = {"base":float(r.base),"evolved":float(r.evolved)}
 	if not error.is_empty() or costs.size() != PIECES.size():
 		return fail("Catálogo de costes incompleto")
+	for profile in rows("ai-profiles"):
+		var id: String = profile.profile_id
+		if id.is_empty() or ai_profiles.has(id):
+			return fail("Perfil IA duplicado o vacío: "+id)
+		var weights := {}
+		for key in profile:
+			if key == "profile_id":
+				continue
+			if not decimal(profile[key],0,2000):
+				return fail("Peso IA inválido: "+id+"/"+key)
+			weights[key] = float(profile[key])
+		ai_profiles[id] = weights
+	if not error.is_empty() or ai_profiles.is_empty():
+		return fail("Catálogo de perfiles IA incompleto")
 	for r in rows("levels"):
 		if r.level_id.is_empty() or levels.has(r.level_id) or r.kind not in ["campaign","lab"] or r.victory not in ["elimination","escort-king","capture-king","survive"] or not integer(r.point_limit,3) or int(r.point_limit)%3 != 0:
 			return fail("Nivel inválido: "+r.level_id)
@@ -85,6 +102,8 @@ func load_all() -> bool:
 				return fail("Rey de misión inválido: "+r.level_id)
 		elif not r.mission_king_x.is_empty() or not r.mission_king_y.is_empty():
 			return fail("Rey de misión inesperado")
+		if not integer(r.ai_depth,1,20) or not decimal(r.ai_randomness,0,1) or not integer(r.ai_think_delay_ms,0,10000) or not decimal(r.ai_aggression,0,5) or not ai_profiles.has(r.ai_profile):
+			return fail("Configuración IA inválida: "+r.level_id)
 		levels[r.level_id] = r
 		if r.kind == "campaign":
 			enemies[r.level_id] = []
@@ -166,6 +185,12 @@ func preset_band(id: String,faction: String) -> Array:
 		result.append(piece(r.unit_id,"player",type,faction if r.faction == "player" else r.faction,r.facing,r.evolution_stage))
 	return result
 
+func ai_config(id: String) -> Dictionary:
+	if not levels.has(id):
+		return {}
+	var r: Dictionary = levels[id]
+	return {"depth":int(r.ai_depth),"randomness":float(r.ai_randomness),"thinkDelayMs":int(r.ai_think_delay_ms),"aggression":float(r.ai_aggression),"profileId":r.ai_profile,"profile":ai_profiles[r.ai_profile].duplicate(true),"searchBudgetMs":4000}
+
 func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -> Dictionary:
 	if not enemies.has(id) or not SPECIAL.has(faction):
 		return {}
@@ -188,4 +213,4 @@ func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -
 		rules["targetRow"] = int(r.target_row)
 	if not r.survive_rounds.is_empty():
 		rules["surviveRounds"] = int(r.survive_rounds)
-	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":enemies[id][0].faction},"deployment":{"team":"player","mode":"alternating","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":walls[id].duplicate(true),"pieceCosts":costs.duplicate(true)}
+	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":enemies[id][0].faction},"deployment":{"team":"player","mode":"alternating","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":walls[id].duplicate(true),"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}

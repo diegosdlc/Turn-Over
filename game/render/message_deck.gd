@@ -1,5 +1,6 @@
 extends Node3D
 ## Reusable localized message queue. The tabletop prop opens a readable card.
+signal open_changed(active: bool)
 const INK := Color("#49392c")
 const PAPER := Color("#ebd8b0")
 const WIDTH := 1.25
@@ -132,11 +133,14 @@ func open_card() -> void:
 		return
 	fit_reader()
 	redraw()
-	overlay.show()
+	if not overlay.visible:
+		overlay.show()
+		open_changed.emit(true)
 
 func close_card() -> void:
-	if is_instance_valid(overlay):
+	if is_instance_valid(overlay) and overlay.visible:
 		overlay.hide()
+		open_changed.emit(false)
 
 func change_card(direction: int) -> void:
 	if cards.is_empty():

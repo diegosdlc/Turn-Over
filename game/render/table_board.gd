@@ -593,7 +593,7 @@ func begin_camera_transition() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 
 func toggle_book() -> void:
-	if not initialized or book_transition or book.busy:
+	if not initialized or book_transition or book.busy or deck.is_open():
 		return
 	clear_piece_drag()
 	book_transition = true

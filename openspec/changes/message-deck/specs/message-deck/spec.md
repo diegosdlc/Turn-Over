@@ -18,3 +18,4 @@ The game SHALL expose a physical deck next to the notebook during campaign encou
 - **WHEN** the player opens, navigates or closes the reader
 - **THEN** table input cannot move pieces or confirm deployment while it is open
 - **AND** closing returns to the encounter without changing its state.
+- **AND** an automatic opponent SHALL not deploy or execute an action while a message is open; it may resume after closing.

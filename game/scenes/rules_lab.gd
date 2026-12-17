@@ -1,5 +1,5 @@
 extends Control
-## Temporary manual two-sided rules laboratory, not production campaign UI.
+## Campaign controller. Manual two-sided input is restricted to QA fixtures.
 const TableBoard = preload("res://render/table_board.gd")
 var board_3d: SubViewportContainer
 var notebook_button: Button
@@ -10,9 +10,17 @@ const Content = preload("res://content/campaign_content.gd")
 const Deploy = preload("res://core/deployment.gd")
 const Campaign = preload("res://core/campaign.gd")
 const Session = preload("res://systems/session_store.gd")
+const AI = preload("res://core/ai_opponent.gd")
+const EnemyDeploy = preload("res://core/enemy_deployment.gd")
 @export var skip_start_menu := false
+@export var manual_opponent := false
+var ai_busy := false
+var ai_generation := 0
+var ai_difficulty := "normal"
+var ai_failed_state = null
 var save_path := Session.PATH
 var qa_fixture := false
+var qa_ai_fixture := false
 var hud: Array[Control] = []
 var menu_save: Dictionary = {}
 const LEVEL_IDS = ["tutorial-01","tutorial-02","tutorial-03","tutorial-04"]
@@ -74,6 +82,8 @@ func _ready() -> void:
 	settings.add_child(notebook_button)
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
+	board_3d.book.difficulty_changed.connect(change_difficulty)
+	board_3d.deck.open_changed.connect(func(_active): position_attack_menu())
 	board_3d.camera_changed.connect(on_camera_changed)
 	notebook_button.pressed.connect(func(): board_3d.toggle_book())
 	board_3d.book_focus_changed.connect(func(active):
@@ -113,7 +123,8 @@ func _ready() -> void:
 	create_attack_menu()
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
 	hud.assign([settings,top,status,next_button,carry_label])
-	qa_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'")
+	qa_ai_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'ai'")
+	qa_fixture = qa_ai_fixture or (OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"))
 	if qa_fixture:
 		reset_synthetic()
 	elif skip_start_menu:
@@ -174,7 +185,7 @@ func on_camera_changed() -> void:
 func position_attack_menu() -> void:
 	if attack_menu == null:
 		return
-	if board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
+	if board_3d.deck.is_open() or board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
 		attack_menu.hide()
 		return
 	var action: Dictionary = pending[0]
@@ -215,7 +226,17 @@ func enter_game(action: String) -> void:
 		control.show()
 	if action == "load":
 		var saved := menu_save
-		state = State.new(saved.level,saved.match_seed)
+		invalidate_ai()
+		var saved_level: Dictionary = saved.level.duplicate(true)
+		# Pre-AI save files retain their complete original board, but acquire the canonical AI config.
+		if not saved_level.has("ai"):
+			saved_level["ai"] = content.ai_config(saved_level.id)
+		ai_difficulty = str(saved_level.get("difficulty","normal"))
+		if not AI.DIFFICULTIES.has(ai_difficulty):
+			ai_difficulty = "normal"
+		saved_level["difficulty"] = ai_difficulty
+		board_3d.book.set_difficulty(ai_difficulty)
+		state = State.new(saved_level,saved.match_seed)
 		state.restore(saved.snapshot)
 		state.deploymentMode = saved.deployment.mode
 		state.deploymentRound = saved.deployment.round
@@ -254,6 +275,7 @@ func return_to_menu() -> void:
 	state.selectedId = null
 	message = ""
 	attack_menu.hide()
+	invalidate_ai()
 	state = null
 	board_3d.deck.clear_cards()
 	for control in hud:
@@ -281,6 +303,8 @@ func reset_lab() -> void:
 		status.text = "Error de CSV: "+content.error
 		return
 	var definition = content.build(LEVEL_IDS[mission.selected],FACTIONS[faction.selected],carried,false)
+	invalidate_ai()
+	definition["difficulty"] = ai_difficulty
 	state = State.new(definition)
 	prepare_tutorial_deck()
 	selected = null
@@ -310,15 +334,18 @@ func reset_synthetic() -> void:
 		var escort = piece("mission","player","king",2,7)
 		escort["missionKing"] = true
 		units.append(escort)
+	invalidate_ai()
 	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":10},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true}]},123)
 	selected = null
 	pending = []
 	message = ""
+	if qa_ai_fixture:
+		state.level["ai"] = content.ai_config(LEVEL_IDS[mission.selected])
 	EngineRules.resolve(state)
 	refresh()
 
 func press_cell(i: int) -> void:
-	if state.finished:
+	if state == null or state.finished or automatic_enemy_turn():
 		return
 	if not pending.is_empty():
 		cancel_attack()
@@ -362,7 +389,7 @@ func enemy_wave_ids() -> Array:
 func deployment_editable(u: Variant, wave_ids: Variant = null) -> bool:
 	if state == null or state.phase != "deployment" or u == null or u.get("missionKing",false) or u.get("captured",false) or u.get("destroyed",false):
 		return false
-	if u.team != state.deploymentTurn or Deploy.committed(state,u):
+	if u.team != state.deploymentTurn or Deploy.committed(state,u) or (u.team == "enemy" and auto_enabled()):
 		return false
 	if u.team == "enemy":
 		var ids: Array = enemy_wave_ids() if wave_ids == null else wave_ids
@@ -380,6 +407,8 @@ func deployment_visual_info() -> Dictionary:
 	return result
 
 func select_reserve_piece(id: String) -> void:
+	if state == null or automatic_enemy_turn():
+		return
 	var u = state.unit_by_id(id)
 	if not deployment_editable(u) or not u.inReserve:
 		message = "Pieza no disponible en esta oleada o sin puntos suficientes."
@@ -391,6 +420,8 @@ func select_reserve_piece(id: String) -> void:
 	refresh()
 
 func press_reserve_zone(team: String) -> void:
+	if state == null or automatic_enemy_turn():
+		return
 	var u = state.unit_by_id(selected)
 	if deployment_editable(u) and not u.inReserve and u.team == team:
 		return_reserve()
@@ -400,6 +431,8 @@ func press_reserve_zone(team: String) -> void:
 		refresh()
 
 func drop_deployment_piece(id: String,index: int,reserve_team: String) -> void:
+	if state == null or automatic_enemy_turn():
+		return
 	var u = state.unit_by_id(id)
 	if not deployment_editable(u):
 		return
@@ -416,6 +449,8 @@ func drop_deployment_piece(id: String,index: int,reserve_team: String) -> void:
 	refresh()
 
 func return_reserve() -> void:
+	if state == null or automatic_enemy_turn():
+		return
 	if deployment_editable(state.unit_by_id(selected)) and Deploy.reserve(state,state.unit_by_id(selected),true):
 		selected = null
 		state.selectedId = null
@@ -430,12 +465,12 @@ func enemy_wave_ready() -> bool:
 	return true
 
 func can_confirm_wave() -> bool:
-	if state == null or state.phase != "deployment" or state.finished:
+	if state == null or state.phase != "deployment" or state.finished or automatic_enemy_turn():
 		return false
 	return enemy_wave_ready() if state.deploymentTurn == "enemy" else Deploy.can_finish(state)
 
 func confirm_coin() -> void:
-	if state == null or state.phase != "deployment":
+	if state == null or state.phase != "deployment" or automatic_enemy_turn():
 		return
 	if not can_confirm_wave():
 		message = "Completa el despliegue o deselecciona la pieza antes de confirmar."
@@ -476,10 +511,100 @@ func update_deployment_ui() -> void:
 		carry_label.text = "Campaña completada."
 
 func choose(kind: String) -> void:
+	if board_3d.deck.is_open() or automatic_enemy_turn():
+		return
 	for a in pending:
 		if a.kind == kind:
 			execute(a)
 			return
+
+func auto_enabled() -> bool:
+	return not manual_opponent and (not qa_fixture or qa_ai_fixture) and not skip_start_menu and state != null and state.level.has("ai")
+
+func automatic_enemy_turn() -> bool:
+	if not auto_enabled() or state.finished:
+		return false
+	return state.deploymentTurn == "enemy" if state.phase == "deployment" else state.currentTurn == "enemy"
+
+func invalidate_ai() -> void:
+	ai_generation += 1
+	ai_failed_state = null
+	if is_instance_valid(board_3d):
+		board_3d.set_ai_thinking(false)
+
+func change_difficulty(value: String) -> void:
+	if not AI.DIFFICULTIES.has(value):
+		return
+	ai_difficulty = value
+	invalidate_ai()
+	if state != null:
+		state.level["difficulty"] = value
+		refresh()
+
+func can_run_ai() -> bool:
+	return automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not board_3d.deck.is_open() and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
+
+func _process(_delta: float) -> void:
+	if not ai_busy and can_run_ai():
+		run_enemy_turn()
+
+func run_enemy_turn() -> void:
+	ai_busy = true
+	var current = state
+	var ticket := ai_generation
+	var action_count: int = current.combatActionsCompleted
+	var wave: int = current.deploymentRound
+	var phase: String = current.phase
+	var still_valid := func():
+		return is_inside_tree() and state == current and ai_generation == ticket and automatic_enemy_turn() and current.phase == phase and current.combatActionsCompleted == action_count and current.deploymentRound == wave and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not board_3d.deck.is_open()
+	if phase == "deployment":
+		# Placement uses the same quota and legal cells as manual deployment.
+		var ready: bool = EnemyDeploy.place_wave(current)
+		if ready:
+			Deploy.finish_enemy(current)
+			selected = null
+			current.selectedId = null
+			message = ""
+		else:
+			ai_failed_state = current
+			message = "No se pudo completar el despliegue rival."
+		ai_busy = false
+		refresh()
+		return
+	# Resolve immobility using the engine before asking the search for an action.
+	var resolution: Dictionary = EngineRules.resolve(current)
+	if resolution.status != "ready" or current.currentTurn != "enemy":
+		ai_busy = false
+		refresh()
+		return
+	var cfg := AI.effective(current.level.ai,ai_difficulty)
+	board_3d.set_ai_thinking(true)
+	status.text += " · "+board_3d.book.tr_book("ai.thinking")
+	call_deferred("report_table_after_layout")
+	var started := Time.get_ticks_msec()
+	var search = AI.new()
+	var action = await search.choose(current,cfg,get_tree(),still_valid)
+	var left := int(cfg.get("thinkDelayMs",0)) - (Time.get_ticks_msec()-started)
+	# Delay is a minimum total thinking time, not an extra delay after a slow search.
+	while left > 0 and still_valid.call():
+		await get_tree().process_frame
+		left = int(cfg.get("thinkDelayMs",0))-(Time.get_ticks_msec()-started)
+	var accept: bool = still_valid.call()
+	ai_busy = false
+	board_3d.set_ai_thinking(false)
+	if not accept:
+		if state != null and not board_3d.start_menu:
+			refresh()
+		return
+	if action == null or not Moves.legal_actions(current).has(action):
+		# A cancelled/failed computation can never invent a move.
+		var legal := Moves.legal_actions(current)
+		if legal.is_empty():
+			EngineRules.resolve(current)
+			refresh()
+			return
+		action = legal[0]
+	execute(action)
 
 func execute(action: Dictionary) -> void:
 	var result = EngineRules.play(state,action)
@@ -601,4 +726,7 @@ func report_table_web() -> void:
 	data["level_id"] = state.level.get("id","")
 	data["deployment_turn"] = state.deploymentTurn
 	data["deployment_round"] = state.deploymentRound
+	data["ai_enabled"] = auto_enabled()
+	data["ai_busy"] = ai_busy
+	data["difficulty"] = ai_difficulty
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)

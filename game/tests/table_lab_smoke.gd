@@ -7,6 +7,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var menu = Lab.instantiate()
+	menu.manual_opponent = true
 	menu.save_path = "user://turn-over-start-menu-test.save"
 	if FileAccess.file_exists(menu.save_path):
 		DirAccess.remove_absolute(menu.save_path)
@@ -120,6 +121,13 @@ func _run() -> void:
 		fail("Tutorial welcome card opens")
 		return
 	var before_card: Dictionary = menu.state.snapshot()
+	# Even an automatic opponent must wait while a message is open.
+	menu.manual_opponent = false
+	if not menu.automatic_enemy_turn() or menu.can_run_ai():
+		fail("Open message blocks automatic enemy turn")
+		return
+	await process_frame
+	menu.manual_opponent = true
 	menu_board.tap_cell(menu_board.project_cell(54))
 	deck.change_card(1)
 	if menu.state.snapshot() != before_card or deck.index != 1:
@@ -194,6 +202,7 @@ func _run() -> void:
 	menu.queue_free()
 	await process_frame
 	var resumed = Lab.instantiate()
+	resumed.manual_opponent = true
 	resumed.save_path = path
 	root.add_child(resumed)
 	await process_frame
