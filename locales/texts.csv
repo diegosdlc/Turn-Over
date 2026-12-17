@@ -273,3 +273,8 @@
 "book.start.mission","Post-it bloqueado en la portada de inicio.","MISIÓN","MISSION","Inicio 3D"
 "book.start.save_error","Aviso de error de autoguardado.","No se pudo guardar la partida","Could not save game","Inicio 3D"
 "book.return.coin","Moneda de retorno al menú principal del libro 3D.","Menú\nprincipal","Main\nmenu","Libro 3D"
+"ai.difficulty.easy","Dificultad del rival: fácil.","Fácil","Easy","Ajustes"
+"ai.difficulty.normal","Dificultad del rival: balance de misión.","Normal","Normal","Ajustes"
+"ai.difficulty.hard","Dificultad del rival: difícil.","Difícil","Hard","Ajustes"
+"ai.difficulty.hint","Ayuda para seleccionar dificultad.","Toca para cambiar. Cada misión conserva su perfil táctico.","Tap to change. Each mission keeps its tactical profile.","Ajustes"
+"ai.thinking","Indicador de cálculo de IA.","El rival está pensando…","Opponent is thinking…","Partida"

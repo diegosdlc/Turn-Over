@@ -56,6 +56,9 @@ func _run() -> void:
 		var level = content.build(f.id,f.faction,[],f.usePreset)
 		var projected = level.duplicate(true)
 		projected.erase("pieceCosts")
+		# Compare the legacy board contract; the Godot-specific AI configuration is tested separately.
+		projected.erase("ai")
+		projected.erase("difficulty")
 		if not check(f.id+" level content",projected,f.level):
 			return
 		var s = State.new(level,123)
@@ -74,6 +77,7 @@ func _run() -> void:
 				return
 			count += 1
 	var lab = Lab.instantiate()
+	lab.manual_opponent = true
 	# Exercise the real entry flow without touching the player's autosave.
 	lab.save_path = "user://turn-over-deployment-parity-test.save"
 	if FileAccess.file_exists(lab.save_path):

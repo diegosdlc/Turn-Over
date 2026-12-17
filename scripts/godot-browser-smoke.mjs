@@ -40,9 +40,10 @@ try {
   const closed = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(closed.menu_points.new,closed);
   await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='tutorial-01' && window.turnOverTableLab.phase==='deployment',null,{timeout:90000});
+  await page.waitForFunction(()=>window.turnOverTableLab?.deployment_turn==='player' && window.turnOverTableLab?.deployment_round===1 && window.turnOverTableLab?.ai_enabled===true,null,{timeout:15000});
   const campaign = await page.evaluate(()=>window.turnOverTableLab);
   assert.ok(Object.keys(campaign.reserves).length>0);
-  assert.equal(campaign.coin.confirmable,false);
+  assert.equal(campaign.difficulty,'normal');
   await mkdir('testing-artifacts',{recursive:true});
   await page.screenshot({path:'testing-artifacts/godot-campaign-start.png'});
   // Zoom out, prove the return coin is inert, then open the notebook to enable it.
@@ -179,6 +180,22 @@ try {
   await page.screenshot({path:'testing-artifacts/godot-table-3d.png'});
   assert.deepEqual(errors,[]);
   console.log('PASS: 3D table actual canvas selection and legal knight movement');
+  // Same real 3D combat fixture, but enable the actual production enemy controller.
+  const aiUrl = new URL(gameUrl);
+  aiUrl.searchParams.set('qa','ai');
+  await page.goto(aiUrl.toString());
+  await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='godot-rules-lab' && window.turnOverTableLab.ai_enabled===true,null,{timeout:90000});
+  let aiLab = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(aiLab.points[54],aiLab);
+  await page.waitForFunction(()=>window.turnOverTableLab?.selected==='p-knight');
+  aiLab = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(aiLab.points[39],aiLab);
+  await page.waitForFunction(()=>window.turnOverTableLab?.actions===1 && window.turnOverTableLab.turn==='enemy',null,{timeout:10000});
+  await page.waitForFunction(()=>window.turnOverTableLab?.actions===2 && window.turnOverTableLab.turn==='player',null,{timeout:20000});
+  assert.equal(await page.evaluate(()=>window.turnOverTableLab.ai_busy),false);
+  await page.screenshot({path:'testing-artifacts/godot-ai-combat.png'});
+  assert.deepEqual(errors,[]);
+  console.log('PASS: production opponent responds automatically to real canvas move');
 } catch (error) {
   console.log('Last diagnostics:',JSON.stringify(await page.evaluate(()=>({lab:window.turnOverTableLab}))));
   throw error;
