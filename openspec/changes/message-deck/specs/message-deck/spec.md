@@ -29,3 +29,10 @@ The game SHALL expose two physical stacks of distinct message cards beside the n
 
 ### Requirement: Concise authored messages
 Each built-in tutorial or mission message SHALL use dedicated localized card copy, at most 140 characters per body, fitting one physical card at the default font size in both languages. Detailed rules SHALL remain in the notebook. Automatic splitting is only a defensive fallback for unexpected oversized content.
+
+### Requirement: Navigate physical cards
+- **WHEN** a player taps an available printed previous or next arrow
+- **THEN** the current physical card SHALL travel to the read stack and the adjacent physical card in original message order SHALL travel to the foreground without unlocking encounter input.
+- **AND** arrows SHALL be disabled at the respective boundaries, without wrapping.
+- **WHEN** the player taps outside the foreground card
+- **THEN** the reader SHALL dismiss and the current card SHALL return to the read pile. There SHALL be no printed dismiss button.

@@ -711,8 +711,6 @@ func _input(event: InputEvent) -> void:
 				deck.pointer_up(-1,local)
 		elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
 			deck.pointer_move(-1,local)
-		elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			deck.close_card()
 		if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventKey:
 			get_viewport().set_input_as_handled()
 		return

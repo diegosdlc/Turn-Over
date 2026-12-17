@@ -134,6 +134,9 @@ func _run() -> void:
 	if deck.travelling or deck.card_model.global_transform.is_equal_approx(resting) or not deck.card_model.global_transform.is_equal_approx(deck.reading_transform()):
 		fail("Physical card travels to the camera")
 		return
+	if deck.can_navigate(-1) or not deck.can_navigate(1):
+		fail("First card has only forward navigation")
+		return
 	var center: Vector2 = menu_board.camera.unproject_position(deck.card_model.global_position)/Vector2(menu_board.view.size)*menu_board.size
 	var before_rotation: Basis = deck.card_model.global_transform.basis
 	deck.pointer_down(-1,center)
@@ -173,6 +176,34 @@ func _run() -> void:
 		return
 	deck.close_card()
 	await create_timer(0.55).timeout
+	# Printed arrows draw distinct adjacent models without dismissing the reader.
+	var third: Node3D = deck.pending_cards[0]
+	deck.open_card()
+	await create_timer(0.55).timeout
+	var prev_point: Vector2 = menu_board.camera.unproject_position(third.to_global(Vector3(-deck.WIDTH*0.25,-deck.DEPTH*0.425,0)))/Vector2(menu_board.view.size)*menu_board.size
+	deck.pointer_down(-1,prev_point)
+	deck.pointer_up(-1,prev_point)
+	if not deck.is_open() or not deck.travelling:
+		fail("Previous arrow starts physical card exchange")
+		return
+	await create_timer(0.95).timeout
+	if not deck.is_open() or deck.travelling or deck.card_model != next_card or deck.read_cards.size() != 3:
+		fail("Previous arrow retrieves preceding read card and keeps reader open")
+		return
+	var forward_point: Vector2 = menu_board.camera.unproject_position(next_card.to_global(Vector3(deck.WIDTH*0.25,-deck.DEPTH*0.425,0)))/Vector2(menu_board.view.size)*menu_board.size
+	deck.pointer_down(-1,forward_point)
+	deck.pointer_up(-1,forward_point)
+	await create_timer(0.95).timeout
+	if deck.card_model != third or deck.travelling or menu.state.snapshot() != before_card:
+		fail("Next arrow returns to adjacent physical card without game input")
+		return
+	var outside := Vector2(1,1)
+	deck.pointer_down(-1,outside)
+	deck.pointer_up(-1,outside)
+	await create_timer(0.55).timeout
+	if deck.is_open() or deck.read_cards.size() != 3 or deck.pending_cards.size() != 2:
+		fail("Tap outside dismisses the card into the read pile")
+		return
 	for data in deck.cards:
 		for language in ["es","en"]:
 			if not deck.text_fits(data[language],deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MAX):
