@@ -9,21 +9,23 @@ const DEPTH := 1.7
 const THICKNESS := 0.035
 const FACE_SIZE := Vector2(640,870)
 const TRAVEL := 0.42
-const HOME := Vector3(0.048,0.162,0)
+const READ_OFFSET := Vector3(0,0,2.0)
+const BODY_AREA := Vector2(538,520)
+const BODY_MIN := 26
+const BODY_MAX := 34
 var cards: Array = []
 var substitutions: Dictionary = {}
-var index := 0
+var pending_cards: Array[Node3D] = []
+var read_cards: Array[Node3D] = []
+var source_pile := ""
+var pile_labels: Array[Label3D] = []
 var book: Node3D
 var board: SubViewportContainer
 var card_model: Node3D
-var home_transform: Transform3D
 var face_view: SubViewport
 var back_view: SubViewport
 var heading: Label
 var body: Label
-var counter: Label
-var previous: Label
-var following: Label
 var dismiss: Label
 var hint: Label
 var back_title: Label
@@ -40,24 +42,30 @@ var pointer_dragged := false
 var pointer_on_card := false
 
 func _ready() -> void:
-	for i in 4:
-		var layer := paper_box(Vector3(WIDTH,THICKNESS,DEPTH),PAPER.darkened(0.20-0.025*i))
-		layer.position = Vector3(0.012*i,0.018+0.036*i,0)
-		layer.rotation_degrees.y = float(i-2)*1.5
-		add_child(layer)
-	card_model = Node3D.new()
-	card_model.name = "PhysicalCard"
-	add_child(card_model)
-	card_model.position = HOME
-	card_model.rotation_degrees.x = -90
-	home_transform = card_model.transform
-	card_model.add_child(paper_box(Vector3(WIDTH,DEPTH,THICKNESS),PAPER.darkened(0.12)))
 	face_view = make_face()
 	back_view = make_face()
-	make_quad(face_view,false)
-	make_quad(back_view,true)
 	build_front()
 	build_back()
+	for offset in [Vector3.ZERO,READ_OFFSET]:
+		var label := Label3D.new()
+		label.position = offset+Vector3(0,0.01,DEPTH*0.5+0.12)
+		label.rotation_degrees.x = -90
+		label.font_size = 32
+		label.pixel_size = 0.006
+		label.modulate = INK
+		add_child(label)
+		pile_labels.append(label)
+
+func create_card(data: Dictionary) -> Node3D:
+	var model := Node3D.new()
+	model.name = "PhysicalCard"
+	model.set_meta("message",data)
+	add_child(model)
+	model.add_child(paper_box(Vector3(WIDTH,DEPTH,THICKNESS),PAPER.darkened(0.12)))
+	make_quad(model,face_view,false)
+	make_quad(model,back_view,true)
+	model.get_node("Front").hide()
+	return model
 
 func paper_box(dimensions: Vector3,color: Color) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
@@ -79,7 +87,7 @@ func make_face() -> SubViewport:
 	add_child(surface)
 	return surface
 
-func make_quad(surface: SubViewport,reverse: bool) -> void:
+func make_quad(model: Node3D,surface: SubViewport,reverse: bool) -> void:
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2(WIDTH,DEPTH)
 	var material := StandardMaterial3D.new()
@@ -91,7 +99,7 @@ func make_quad(surface: SubViewport,reverse: bool) -> void:
 	face.mesh = mesh
 	face.material_override = material
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	card_model.add_child(face)
+	model.add_child(face)
 	face.position.z = (-1.0 if reverse else 1.0)*(THICKNESS*0.5+0.001)
 	if reverse:
 		face.rotation_degrees.y = 180
@@ -108,6 +116,9 @@ func label_at(surface: SubViewport,at: Vector2,extent: Vector2,font_size: int,ce
 	label.position = at
 	label.size = extent
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.clip_text = true
+	label.clip_contents = true
+	label.add_theme_constant_override("line_spacing",3)
 	label.add_theme_font_size_override("font_size",font_size)
 	label.add_theme_color_override("font_color",INK)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if center else HORIZONTAL_ALIGNMENT_LEFT
@@ -124,13 +135,10 @@ func build_front() -> void:
 	border(face_view)
 	heading = label_at(face_view,Vector2(43,38),Vector2(554,112),38)
 	rect(face_view,Vector2(64,160),Vector2(512,4),RED)
-	body = label_at(face_view,Vector2(51,184),Vector2(538,490),30,false)
-	counter = label_at(face_view,Vector2(200,678),Vector2(240,48),25)
-	hint = label_at(face_view,Vector2(30,725),Vector2(580,48),24)
+	body = label_at(face_view,Vector2(51,184),BODY_AREA,BODY_MAX,false)
+	hint = label_at(face_view,Vector2(43,725),Vector2(554,48),24)
 	rect(face_view,Vector2(36,780),Vector2(568,3),RED)
-	previous = label_at(face_view,Vector2(30,790),Vector2(190,54),27)
-	dismiss = label_at(face_view,Vector2(220,790),Vector2(200,54),27)
-	following = label_at(face_view,Vector2(420,790),Vector2(190,54),27)
+	dismiss = label_at(face_view,Vector2(43,790),Vector2(554,54),30)
 
 func build_back() -> void:
 	border(back_view)
@@ -144,12 +152,108 @@ func setup(owner_board: SubViewportContainer,notebook: Node3D) -> void:
 	book = notebook
 	book.language_changed.connect(redraw)
 
+# Measure shaped, wrapped text with the same font and spacing as its actual label.
+func text_fits(value: String,area: Vector2,font: Font,font_size: int) -> bool:
+	var paragraph := TextParagraph.new()
+	paragraph.width = area.x-8.0
+	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	paragraph.add_string(value,font,font_size)
+	var height := 0.0
+	for i in paragraph.get_line_count():
+		var extent := paragraph.get_line_size(i)
+		if extent.x > area.x-4.0:
+			return false
+		height += extent.y+3.0
+	return height <= area.y-8.0
+
+func fit_label(label: Label,value: String,maximum: int,minimum: int=12) -> bool:
+	var font := label.get_theme_font("font")
+	var chosen := maximum
+	while chosen > minimum and not text_fits(value,label.size,font,chosen):
+		chosen -= 1
+	label.add_theme_font_size_override("font_size",chosen)
+	label.text = value
+	return text_fits(value,label.size,font,chosen)
+
+func localized(key: String,language: String,plain_text: bool=false) -> String:
+	var value: String = str(book.texts.get(key,{}).get(language,key))
+	if plain_text:
+		var regex := RegEx.new()
+		regex.compile("<[^>]+>")
+		value = regex.sub(value.replace("</p>","\n\n").replace("<li>","• ").replace("</li>","\n"),"",true).strip_edges()
+	for key_param in substitutions:
+		value = value.replace("{"+str(key_param)+"}",str(substitutions[key_param]))
+	return value
+
+# Oversized content becomes additional physical cards, never clipped microprint.
+func split_body(value: String) -> Array[String]:
+	var result: Array[String] = []
+	var remaining := value.strip_edges()
+	var font := body.get_theme_font("font")
+	while not remaining.is_empty():
+		if text_fits(remaining,BODY_AREA,font,BODY_MIN):
+			result.append(remaining)
+			break
+		var low := 1
+		var high := remaining.length()
+		while low < high:
+			var middle := floori(float(low+high+1)*0.5)
+			if text_fits(remaining.left(middle),BODY_AREA,font,BODY_MIN):
+				low = middle
+			else:
+				high = middle-1
+		var length := low
+		var prefix := remaining.left(length)
+		var boundary := maxi(prefix.rfind(" "),prefix.rfind("\n"))
+		if boundary > 0:
+			length = boundary
+		result.append(remaining.left(length).strip_edges())
+		remaining = remaining.substr(length).strip_edges()
+	if result.is_empty():
+		result.append("")
+	return result
+
+# Keep physical card identity stable when switching languages. If one translation
+# needs more cards, split the other translation's largest chunks to match.
+func balance_parts(parts: Array[String],count: int) -> Array[String]:
+	while parts.size() < count:
+		var longest := 0
+		for i in parts.size():
+			if parts[i].length() > parts[longest].length():
+				longest = i
+		var value := parts[longest]
+		if value.length() < 2:
+			parts.append("")
+			continue
+		var middle := floori(float(value.length())*0.5)
+		var boundary := value.rfind(" ",middle)
+		if boundary > 0:
+			middle = boundary
+		parts[longest] = value.left(middle).strip_edges()
+		parts.insert(longest+1,value.substr(middle).strip_edges())
+	return parts
+
 func set_cards(value: Array,params: Dictionary = {}) -> void:
 	reset_card()
-	cards = value.duplicate(true)
+	for model in pending_cards+read_cards:
+		remove_child(model)
+		model.queue_free()
+	pending_cards.clear()
+	read_cards.clear()
+	cards.clear()
 	substitutions = params.duplicate(true)
-	index = 0
+	for source in value:
+		var es := split_body(localized(source.body,"es",true))
+		var en := split_body(localized(source.body,"en",true))
+		var count := maxi(es.size(),en.size())
+		es = balance_parts(es,count)
+		en = balance_parts(en,count)
+		for i in count:
+			var data := {"title":source.title,"es":es[i],"en":en[i]}
+			cards.append(data)
+			pending_cards.append(create_card(data))
 	visible = not cards.is_empty()
+	layout_piles()
 	redraw()
 
 func clear_cards() -> void:
@@ -158,13 +262,44 @@ func clear_cards() -> void:
 func is_open() -> bool:
 	return opened
 
-func hit(origin: Vector3,direction: Vector3) -> bool:
-	if not visible or cards.is_empty():
-		return false
+func pile_transform(pile: String,level: int) -> Transform3D:
+	var offset := READ_OFFSET if pile == "read" else Vector3.ZERO
+	var at := offset+Vector3(0.012*level,THICKNESS*0.5+THICKNESS*level,0)
+	# Face down on the table; the common back is visible, the message is revealed on draw.
+	return Transform3D(Basis.from_euler(Vector3(PI*0.5,0,0)),at)
+
+func layout_piles() -> void:
+	for pile in ["pending","read"]:
+		var items: Array[Node3D] = pending_cards if pile == "pending" else read_cards
+		var level := 0
+		for i in range(items.size()-1,-1,-1):
+			var model := items[i]
+			if opened and model == card_model:
+				continue
+			model.transform = pile_transform(pile,level)
+			model.get_node("Front").hide()
+			level += 1
+		var label := pile_labels[0 if pile == "pending" else 1]
+		label.text = "%s · %d" % [book.tr_book("deck.pending" if pile == "pending" else "deck.read"),level]
+		label.visible = not cards.is_empty()
+
+func stack_at(origin: Vector3,direction: Vector3) -> String:
+	if not visible or opened:
+		return ""
 	var local_origin := to_local(origin)
 	var local_direction := global_transform.basis.inverse()*direction
-	var point = Plane(Vector3.UP,0.185).intersects_ray(local_origin,local_direction)
-	return point != null and absf(point.x) <= WIDTH*0.5+0.08 and absf(point.z) <= DEPTH*0.5+0.08
+	for pile in ["pending","read"]:
+		var items: Array[Node3D] = pending_cards if pile == "pending" else read_cards
+		if items.is_empty():
+			continue
+		var offset := READ_OFFSET if pile == "read" else Vector3.ZERO
+		var point = Plane(Vector3.UP,THICKNESS*items.size()).intersects_ray(local_origin,local_direction)
+		if point != null and absf(point.x-offset.x-0.012*(items.size()-1)) <= WIDTH*0.5+0.08 and absf(point.z-offset.z) <= DEPTH*0.5+0.08:
+			return pile
+	return ""
+
+func hit(origin: Vector3,direction: Vector3) -> bool:
+	return not stack_at(origin,direction).is_empty()
 
 func reading_transform() -> Transform3D:
 	var camera: Camera3D = board.camera
@@ -179,14 +314,21 @@ func _process(_delta: float) -> void:
 	if opened and not travelling:
 		card_model.global_transform = reading_transform()
 
-func open_card() -> void:
-	if opened or not visible or cards.is_empty():
+func open_card(pile: String = "pending") -> void:
+	if opened or not visible:
 		return
+	var items: Array[Node3D] = pending_cards if pile == "pending" else read_cards
+	if items.is_empty():
+		return
+	card_model = items[0]
+	source_pile = pile
 	opened = true
 	travelling = true
 	yaw = 0.0
 	pitch = 0.0
 	redraw()
+	card_model.get_node("Front").show()
+	layout_piles()
 	open_changed.emit(true)
 	var start := card_model.global_transform
 	motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
@@ -199,10 +341,21 @@ func close_card() -> void:
 	travelling = true
 	cancel_pointer()
 	var start := card_model.global_transform
-	var target := global_transform*home_transform
+	# A new card lands on top of the read pile. A reviewed card goes to its
+	# bottom, so repeated draws can revisit every already-read message.
+	var target := global_transform*pile_transform("read",read_cards.size() if source_pile == "pending" else 0)
 	motion = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	motion.tween_method(func(weight: float): card_model.global_transform = start.interpolate_with(target,weight),0.0,1.0,TRAVEL)
-	motion.finished.connect(reset_card)
+	motion.finished.connect(finish_read)
+
+func finish_read() -> void:
+	if source_pile == "pending":
+		pending_cards.erase(card_model)
+		read_cards.push_front(card_model)
+	else:
+		read_cards.erase(card_model)
+		read_cards.push_back(card_model)
+	reset_card()
 
 func reset_card() -> void:
 	if motion != null and motion.is_running():
@@ -211,17 +364,14 @@ func reset_card() -> void:
 	opened = false
 	travelling = false
 	cancel_pointer()
-	card_model.transform = home_transform
+	if is_instance_valid(card_model):
+		card_model.get_node("Front").hide()
+	card_model = null
+	source_pile = ""
+	if is_instance_valid(book):
+		layout_piles()
 	if was_open:
 		open_changed.emit(false)
-
-func change_card(direction: int) -> void:
-	if not opened or travelling or cards.is_empty():
-		return
-	index = clampi(index+direction,0,cards.size()-1)
-	yaw = 0.0
-	pitch = 0.0
-	redraw()
 
 func face_point(local: Vector2) -> Variant:
 	if board.size.x <= 0 or board.size.y <= 0:
@@ -276,28 +426,19 @@ func pointer_up(id: int,local: Vector2,cancelled: bool = false) -> void:
 		yaw = 0.0
 		pitch = 0.0
 	elif point.y < -DEPTH*0.39:
-		if point.x < -WIDTH*0.17:
-			change_card(-1)
-		elif point.x > WIDTH*0.17:
-			change_card(1)
-		else:
-			close_card()
+		close_card()
 
 func redraw() -> void:
-	if not is_instance_valid(book) or cards.is_empty():
+	if not is_instance_valid(book):
 		return
-	var card: Dictionary = cards[index]
-	heading.text = book.tr_book(card.title)
-	var copy: String = book.plain(card.body)
-	for key in substitutions:
-		copy = copy.replace("{"+str(key)+"}",str(substitutions[key]))
-	body.text = copy
-	counter.text = "%d / %d" % [index+1,cards.size()]
-	previous.text = "‹ "+book.tr_book("deck.previous") if index>0 else "—"
-	following.text = book.tr_book("deck.next")+" ›" if index<cards.size()-1 else "—"
-	dismiss.text = book.tr_book("deck.close")
-	hint.text = book.tr_book("deck.rotate")
-	back_title.text = "TURN\nOVER"
-	back_hint.text = book.tr_book("deck.flip")
+	layout_piles()
+	fit_label(back_title,"TURN\nOVER",56)
+	fit_label(back_hint,book.tr_book("deck.flip"),29)
+	if is_instance_valid(card_model):
+		var card: Dictionary = card_model.get_meta("message")
+		fit_label(heading,book.tr_book(card.title),38)
+		fit_label(body,str(card.get(book.language,card.es)),BODY_MAX,BODY_MIN)
+		fit_label(dismiss,book.tr_book("deck.finish" if source_pile == "pending" else "deck.close"),30)
+		fit_label(hint,book.tr_book("deck.rotate"),24)
 	face_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	back_view.render_target_update_mode = SubViewport.UPDATE_ONCE

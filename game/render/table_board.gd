@@ -624,11 +624,14 @@ func toggle_book() -> void:
 		camera_changed.emit()
 	)
 
-func deck_at(local: Vector2) -> bool:
+func deck_pile_at(local: Vector2) -> String:
 	if not initialized or not deck.visible or size.x <= 0 or size.y <= 0:
-		return false
+		return ""
 	var uv := local/size*Vector2(view.size)
-	return deck.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+	return deck.stack_at(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+
+func deck_at(local: Vector2) -> bool:
+	return not deck_pile_at(local).is_empty()
 
 func tap_cell(local: Vector2) -> void:
 	if deck.is_open():
@@ -662,8 +665,9 @@ func tap_cell(local: Vector2) -> void:
 		if point != null:
 			toggle_book()
 			return
-		if not start_menu and deck_at(local):
-			deck.open_card()
+		var pile := deck_pile_at(local)
+		if not start_menu and not pile.is_empty():
+			deck.open_card(pile)
 			return
 	if start_menu or not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
 		return

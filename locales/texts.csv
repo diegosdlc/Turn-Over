@@ -284,3 +284,6 @@
 "deck.close","Cerrar la carta y volver a la partida.","Cerrar","Close","Cartas 3D"
 "deck.rotate","Ayuda impresa en el anverso.","Arrastra para girar","Drag to rotate","Cartas 3D"
 "deck.flip","Ayuda impresa en el reverso.","Toca para volver al anverso","Tap to return to the front","Cartas 3D"
+"deck.pending","Identificador del mazo de cartas pendientes.","Pendientes","Unread","Cartas 3D"
+"deck.read","Identificador del mazo de cartas ya leídas.","Leídas","Read","Cartas 3D"
+"deck.finish","Acción que mueve la carta al mazo de leídas.","Leída","Done","Cartas 3D"

@@ -116,9 +116,10 @@ func _run() -> void:
 	if not deck.visible or deck.cards.size() != 5 or not menu_board.deck_at(deck_point):
 		fail("Physical tutorial deck is present and pickable")
 		return
-	var resting: Transform3D = deck.card_model.global_transform
+	var first_card: Node3D = deck.pending_cards[0]
+	var resting: Transform3D = first_card.global_transform
 	menu_board.tap_cell(deck_point)
-	if not deck.is_open() or not deck.travelling or deck.index != 0 or deck.heading.text != "Objetivo de la misión":
+	if not deck.is_open() or not deck.travelling or deck.card_model != first_card or deck.heading.text != "Objetivo de la misión":
 		fail("Tutorial welcome card opens")
 		return
 	var before_card: Dictionary = menu.state.snapshot()
@@ -142,8 +143,7 @@ func _run() -> void:
 		fail("Dragging rotates the physical card without dismissing it")
 		return
 	menu_board.tap_cell(menu_board.project_cell(54))
-	deck.change_card(1)
-	if menu.state.snapshot() != before_card or deck.index != 1:
+	if menu.state.snapshot() != before_card or deck.pending_cards.size() != 5:
 		fail("Reading tutorial does not change encounter")
 		return
 	deck.close_card()
@@ -151,9 +151,42 @@ func _run() -> void:
 		fail("Card return retains input lock")
 		return
 	await create_timer(0.55).timeout
-	if deck.is_open() or not deck.card_model.global_transform.is_equal_approx(resting):
-		fail("Physical card returns to its stack")
+	if deck.is_open() or deck.read_cards.size() != 1 or deck.read_cards[0] != first_card or deck.pending_cards.size() != 4 or first_card.global_transform.is_equal_approx(resting):
+		fail("Read card moves to a separate physical pile")
 		return
+	var read_point: Vector2 = menu_board.camera.unproject_position(first_card.global_position)/Vector2(menu_board.view.size)*menu_board.size
+	if menu_board.deck_pile_at(read_point) != "read":
+		fail("Read pile is independently pickable")
+		return
+	menu_board.tap_cell(read_point)
+	await create_timer(0.55).timeout
+	if deck.card_model != first_card:
+		fail("Read pile retrieves the same card")
+		return
+	deck.close_card()
+	await create_timer(0.55).timeout
+	var next_card: Node3D = deck.pending_cards[0]
+	deck.open_card()
+	await create_timer(0.55).timeout
+	if deck.card_model != next_card or next_card == first_card:
+		fail("Next message is a distinct physical card")
+		return
+	deck.close_card()
+	await create_timer(0.55).timeout
+	for data in deck.cards:
+		for language in ["es","en"]:
+			if not deck.text_fits(data[language],deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MIN):
+				fail("Localized card body exceeds readable text area")
+				return
+	var long_copy: String = "Texto de prueba para comprobar que la carta conserva todo el contenido. ".repeat(40).strip_edges()
+	var parts: Array[String] = deck.split_body(long_copy)
+	if parts.size() < 2 or " ".join(parts) != long_copy:
+		fail("Long content splits into complete physical cards without loss")
+		return
+	for part in parts:
+		if not deck.text_fits(part,deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MIN):
+			fail("Split content remains within the card frame")
+			return
 	var path: String = menu.save_path
 	# Change the deployment before returning; verify the exact state survives.
 	var return_fixture_placed := false

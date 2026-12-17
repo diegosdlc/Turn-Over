@@ -1,8 +1,7 @@
 # Tasks
 
-- [x] Add physical deck and two-sided card mesh with localized texture.
-- [x] Animate the card between the stack and camera foreground.
-- [x] Add mouse/touch rotation, navigation and dismissal.
-- [x] Connect campaign lifecycle, AI lock and existing message keys.
-- [x] Add headless smoke assertions for travel, rotation and return.
-- [ ] Verify updated Godot/browser CI and visual framing on mobile.
+- [x] Use distinct physical card models and unread/read stacks.
+- [x] Animate the card to foreground and read pile; allow review.
+- [x] Measure and fit localized text, split oversized content.
+- [x] Update smoke coverage for distinct cards, read stack and long text.
+- [ ] Verify updated Godot/browser CI and mobile framing.
