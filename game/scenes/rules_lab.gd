@@ -342,6 +342,8 @@ func prepare_tutorial_deck() -> void:
 	var rules: Dictionary = state.rules()
 	board_3d.deck.set_cards(cards,{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
 	board_3d.deck.visible = not board_3d.start_menu and not board_3d.book_focused
+	if board_3d.deck.visible:
+		board_3d.deck.play_entry()
 
 func reset_synthetic() -> void:
 	board_3d.deck.clear_cards()

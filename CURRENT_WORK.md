@@ -261,3 +261,7 @@ Added two physical landscape budget cards on the right of the board. Live points
 ### Budget card focus and pencil animation
 
 Previous budget-card correction 3c6a6dab passed Godot CI and Pages. Added card ray picking, animated overhead camera focus and restoration, and sequential pencil drawing. Updated integration checks; new CI and Pages pending.
+
+### Physical deck arrival and retained deployment ledgers
+
+Removed floating pending/read labels and added staggered deck entrance. Both budget cards remain during combat with immutable starting budgets and final per-wave marks; added integration assertions. CI and Pages pending for this change.

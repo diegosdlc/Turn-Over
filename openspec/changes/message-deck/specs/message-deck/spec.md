@@ -37,3 +37,6 @@ Each built-in tutorial or mission message SHALL use dedicated localized card cop
 - **AND** both arrows SHALL be visibly drawn as contrasting vector artwork within the card frame, independently of font glyph availability.
 - **WHEN** the player taps outside the foreground card
 - **THEN** the reader SHALL dismiss and the current card SHALL return to the read pile. There SHALL be no printed dismiss button.
+
+### Requirement: Physical deck arrival
+On entering or resetting an encounter the message deck SHALL arrive through a staggered physical animation. Cards SHALL be pickable only after settling. Neither pile SHALL display a floating unread/read label or count.

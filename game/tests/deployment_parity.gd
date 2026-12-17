@@ -131,6 +131,60 @@ func _run() -> void:
 		push_error("No eligible reserve pieces available in the opening wave")
 		quit(1)
 		return
+	# Exercise all real deployment waves; the original ledgers stay visible
+	# when combat starts and after a casualty, including a reconstructed view.
+	var EnemyDeploy = preload("res://core/enemy_deployment.gd")
+	for round in 3:
+		if not EnemyDeploy.place_wave(lab.state) or not Deploy.finish_enemy(lab.state):
+			push_error("Budget combat fixture: enemy deployment")
+			quit(1)
+			return
+		if round == 0:
+			var placed := false
+			for unit in Deploy.roster(lab.state,"player"):
+				for y in 8:
+					for x in 8:
+						if Deploy.place(lab.state,unit,x,y):
+							placed = true
+							break
+					if placed:
+						break
+				if placed:
+					break
+			if not placed:
+				push_error("Budget combat fixture: player placement")
+				quit(1)
+				return
+		if round < 2 and not Deploy.advance(lab.state):
+			push_error("Budget combat fixture: advance")
+			quit(1)
+			return
+	lab.refresh()
+	var before_cards: Array = []
+	for card in board.budget_cards:
+		before_cards.append(card.data.duplicate(true))
+	if not Deploy.begin(lab.state):
+		push_error("Budget combat fixture: begin")
+		quit(1)
+		return
+	lab.refresh()
+	for unit in lab.state.units:
+		if unit.team == "enemy":
+			unit.destroyed = true
+			break
+	lab.refresh()
+	for i in 2:
+		var card = board.budget_cards[i]
+		var previous: Dictionary = before_cards[i]
+		if not card.visible or card.data != previous:
+			push_error("Budget card changed or disappeared in combat")
+			quit(1)
+			return
+		card.sync(lab.state.fork())
+		if card.data != previous:
+			push_error("Budget card cannot reconstruct original budget in combat")
+			quit(1)
+			return
 	# Direct mission selection starts a fresh band at that mission; victory carries it forward.
 	lab.mission.select(1)
 	lab.start_new()

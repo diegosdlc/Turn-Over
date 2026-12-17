@@ -631,6 +631,8 @@ func toggle_book() -> void:
 		book_camera_tween.tween_property(camera,"size",saved_camera_size,0.48)
 	update_return_style()
 	deck.visible = not book_focused and not start_menu and not deck.cards.is_empty()
+	if deck.visible:
+		deck.play_entry()
 	update_budget_visibility()
 	book_focus_changed.emit(book_focused)
 	book_camera_tween.finished.connect(func():
@@ -1010,6 +1012,9 @@ func leave_start_menu(deployment: bool) -> void:
 	book_camera_tween.tween_property(camera,"rotation_degrees",authored_camera_rotation,0.95)
 	book_camera_tween.tween_property(camera,"size",target_size,0.95)
 	await book_camera_tween.finished
+	deck.play_entry()
+	if deck.entering:
+		await deck.entry_motion.finished
 	book_transition = false
 	update_return_style()
 	fit_camera()

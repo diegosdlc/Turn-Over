@@ -133,6 +133,9 @@ func _run() -> void:
 		fail("Budget focus restores board camera")
 		return
 	var deck = menu_board.deck
+	if deck.entering or deck.entry_pending or deck.get_children().any(func(child): return child is Label3D):
+		fail("Deck arrival settles without floating pile labels")
+		return
 	var deck_point: Vector2 = menu_board.camera.unproject_position(deck.to_global(Vector3(0,0.185,0)))/Vector2(menu_board.view.size)*menu_board.size
 	if not deck.visible or deck.cards.size() != 5 or not menu_board.deck_at(deck_point):
 		fail("Physical tutorial deck is present and pickable")

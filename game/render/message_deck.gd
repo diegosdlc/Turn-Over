@@ -19,7 +19,11 @@ var ordered_cards: Array[Node3D] = []
 var pending_cards: Array[Node3D] = []
 var read_cards: Array[Node3D] = []
 var source_pile := ""
-var pile_labels: Array[Label3D] = []
+var entry_motion: Tween
+var entering := false
+var entry_pending := false
+const ENTRY_SECONDS := 0.46
+const ENTRY_STAGGER := 0.055
 var book: Node3D
 var board: SubViewportContainer
 var card_model: Node3D
@@ -48,15 +52,6 @@ func _ready() -> void:
 	back_view = make_face()
 	build_front()
 	build_back()
-	for offset in [Vector3.ZERO,READ_OFFSET]:
-		var label := Label3D.new()
-		label.position = offset+Vector3(0,0.01,DEPTH*0.5+0.12)
-		label.rotation_degrees.x = -90
-		label.font_size = 32
-		label.pixel_size = 0.006
-		label.modulate = INK
-		add_child(label)
-		pile_labels.append(label)
 
 func create_card(data: Dictionary) -> Node3D:
 	var model := Node3D.new()
@@ -262,6 +257,7 @@ func balance_parts(parts: Array[String],count: int) -> Array[String]:
 	return parts
 
 func set_cards(value: Array,params: Dictionary = {}) -> void:
+	cancel_entry()
 	reset_card()
 	for model in pending_cards+read_cards:
 		remove_child(model)
@@ -286,6 +282,40 @@ func set_cards(value: Array,params: Dictionary = {}) -> void:
 	visible = not cards.is_empty()
 	layout_piles()
 	redraw()
+	entry_pending = not cards.is_empty()
+	# Stage the new pile invisibly until the gameplay camera is ready.
+	for model in ordered_cards:
+		model.hide()
+
+func cancel_entry() -> void:
+	if entry_motion != null and entry_motion.is_running():
+		entry_motion.kill()
+	entering = false
+	entry_pending = false
+	for model in ordered_cards:
+		model.show()
+
+func play_entry() -> void:
+	if not entry_pending or not visible or cards.is_empty():
+		return
+	entry_pending = false
+	entering = true
+	entry_motion = create_tween().set_parallel(true)
+	# Bottom card lands first. Each subsequent card slides in from the left
+	# and settles onto the physical stack with a small rotation.
+	for i in ordered_cards.size():
+		var model := ordered_cards[ordered_cards.size()-1-i]
+		var target := model.transform
+		var departure := target
+		departure.origin += Vector3(-3.4,1.3,0.65)
+		departure.basis = Basis(Vector3.UP,0.28+float(i%3)*0.07)*target.basis
+		model.transform = departure
+		model.show()
+		entry_motion.tween_property(model,"transform",target,ENTRY_SECONDS).set_delay(float(i)*ENTRY_STAGGER).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	entry_motion.finished.connect(func():
+		entering = false
+		layout_piles()
+	)
 
 func clear_cards() -> void:
 	set_cards([])
@@ -300,6 +330,8 @@ func pile_transform(pile: String,level: int) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(PI*0.5,0,0)),at)
 
 func layout_piles() -> void:
+	if entering:
+		return
 	for pile in ["pending","read"]:
 		var items: Array[Node3D] = pending_cards if pile == "pending" else read_cards
 		var level := 0
@@ -310,12 +342,9 @@ func layout_piles() -> void:
 			model.transform = pile_transform(pile,level)
 			model.get_node("Front").hide()
 			level += 1
-		var label := pile_labels[0 if pile == "pending" else 1]
-		label.text = "%s · %d" % [book.tr_book("deck.pending" if pile == "pending" else "deck.read"),level]
-		label.visible = not cards.is_empty()
 
 func stack_at(origin: Vector3,direction: Vector3) -> String:
-	if not visible or opened:
+	if not visible or opened or entering or entry_pending:
 		return ""
 	var local_origin := to_local(origin)
 	var local_direction := global_transform.basis.inverse()*direction
@@ -346,7 +375,7 @@ func _process(_delta: float) -> void:
 		card_model.global_transform = reading_transform()
 
 func open_card(pile: String = "pending") -> void:
-	if opened or not visible:
+	if opened or not visible or entering or entry_pending:
 		return
 	var items: Array[Node3D] = pending_cards if pile == "pending" else read_cards
 	if items.is_empty():

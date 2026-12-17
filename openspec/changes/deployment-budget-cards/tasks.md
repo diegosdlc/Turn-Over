@@ -6,3 +6,5 @@
 - [ ] Verify CI, Pages deployment and mobile framing.
 
 - [x] Add physical budget focus, progressive tally strokes and headless checks.
+
+- [x] Retain immutable deployment ledgers throughout combat and test combat reconstruction.

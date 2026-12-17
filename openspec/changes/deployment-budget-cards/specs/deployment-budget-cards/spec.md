@@ -16,3 +16,6 @@ The game SHALL show separate landscape cards for player and enemy during alterna
 
 ### Requirement: Focus and animated pencil marks
 Tapping either budget card SHALL animate the camera into a readable overhead view. Tapping outside SHALL restore the previous board view, without changing deployment. AI and gameplay input remain suspended while focused. Newly spent points SHALL draw progressively, one stroke per point; existing marks SHALL remain static, refunds remove surplus marks and loaded sessions SHALL not replay historical strokes.
+
+### Requirement: Persistent deployment ledger in combat
+When combat begins, both budget cards SHALL remain on the table and remain focusable. Their original mission budgets, wave limits and final tally marks SHALL remain unchanged by combat events and SHALL be reconstructible when loading a combat save.

@@ -1,6 +1,7 @@
 extends Node3D
 ## Printed landscape deployment ledger. Only the pencil marks are handwritten.
 const Deploy = preload("res://core/deployment.gd")
+const State = preload("res://core/combat_state.gd")
 const FACE := Vector2(960,640)
 const PAPER := Color("#ebd8b0")
 const INK := Color("#49392c")
@@ -13,6 +14,9 @@ var book: Node3D
 var state
 var data: Dictionary = {}
 var signature := ""
+var mission_budget := 0.0
+var wave_quota := 0.0
+var initial_points := 0.0
 var marks: Array[int] = [0,0,0]
 var drawn: Array[float] = [0.0,0.0,0.0]
 var strokes: Array = [[],[],[]]
@@ -55,7 +59,7 @@ func setup(notebook: Node3D) -> void:
 	book.language_changed.connect(func(): signature = ""; sync(state))
 
 func has_deployment() -> bool:
-	return state != null and Deploy.alternating(state)
+	return state != null and state.deploymentMode == "alternating" and state.level.get("deployment") is Dictionary
 
 func sync(value) -> void:
 	var new_state: bool = state != value
@@ -74,12 +78,17 @@ func sync(value) -> void:
 	var waves: Array = []
 	for round in range(1,4):
 		waves.append(Deploy.wave_spent(state,team,round))
-	var total: float = Deploy.team_budget(state,team)
-	var quota: float = Deploy.quota(state,team)
-	if not is_finite(total) or not is_finite(quota):
+	# Derive immutable mission limits from the initial encounter, not from
+	# surviving or evolved combat pieces. This also works for combat saves.
+	if new_state or data.is_empty():
+		var initial = State.new(state.level,state.matchSeed)
+		mission_budget = Deploy.team_budget(initial,team)
+		wave_quota = Deploy.quota(initial,team)
+		initial_points = Deploy.initial_enemy_points(initial) if team == "enemy" else 0.0
+	if not is_finite(mission_budget) or not is_finite(wave_quota):
 		hide()
 		return
-	data = {"mission":str(state.level.get("id","")).get_slice("-",1).to_int(),"budget":total,"quota":quota,"waves":waves,"initial":Deploy.initial_enemy_points(state) if team == "enemy" else 0.0,"language":book.language}
+	data = {"mission":str(state.level.get("id","")).get_slice("-",1).to_int(),"budget":mission_budget,"quota":wave_quota,"waves":waves,"initial":initial_points,"language":book.language}
 	var key := JSON.stringify(data)
 	if signature != key or new_state:
 		signature = key
