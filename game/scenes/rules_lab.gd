@@ -200,7 +200,7 @@ func on_camera_changed() -> void:
 func position_attack_menu() -> void:
 	if attack_menu == null:
 		return
-	if board_3d.deck.is_open() or board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
+	if board_3d.deck.is_open() or is_instance_valid(board_3d.focused_budget) or board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
 		attack_menu.hide()
 		return
 	var action: Dictionary = pending[0]
@@ -530,7 +530,7 @@ func update_deployment_ui() -> void:
 		carry_label.text = "Campaña completada."
 
 func choose(kind: String) -> void:
-	if board_3d.deck.is_open() or automatic_enemy_turn():
+	if board_3d.deck.is_open() or is_instance_valid(board_3d.focused_budget) or automatic_enemy_turn():
 		return
 	for a in pending:
 		if a.kind == kind:

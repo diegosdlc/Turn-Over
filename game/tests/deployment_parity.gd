@@ -133,9 +133,9 @@ func _run() -> void:
 		return
 	# Exercise all real deployment waves; the original ledgers stay visible
 	# when combat starts and after a casualty, including a reconstructed view.
-	var EnemyDeploy = preload("res://core/enemy_deployment.gd")
+	var enemy_deploy = preload("res://core/enemy_deployment.gd")
 	for round in 3:
-		if not EnemyDeploy.place_wave(lab.state) or not Deploy.finish_enemy(lab.state):
+		if not enemy_deploy.place_wave(lab.state) or not Deploy.finish_enemy(lab.state):
 			push_error("Budget combat fixture: enemy deployment")
 			quit(1)
 			return
@@ -190,6 +190,10 @@ func _run() -> void:
 	lab.start_new()
 	if lab.state.level.id != "tutorial-02" or lab.state.phase != "deployment" or not lab.carried.is_empty():
 		push_error("Direct mission selection does not start the selected campaign encounter")
+		quit(1)
+		return
+	if not board.deck.entering or board.deck.entry_pending:
+		push_error("New mission starts physical message deck arrival")
 		quit(1)
 		return
 	var expected_band: Array = preload("res://core/campaign.gd").next_band(lab.state.units,lab.state.level.id)
