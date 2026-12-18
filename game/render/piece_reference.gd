@@ -94,6 +94,7 @@ func draw_face(surface: SubViewport,stage: String) -> void:
 		var suffix := "+" if stage == "evolved" else ""
 		fit_label(name_label,book.tr_book("ui.unit."+kind)+suffix,35,24)
 		var number := label_at(surface,Vector2(x,y+54),Vector2(284,100),68)
+		number.name = "Cost_"+kind
 		number.add_theme_color_override("font_color",accent)
 		fit_label(number,cost_text(costs.get(kind,{}).get(stage)),68,30)
 	rect(surface,Vector2(42,508),Vector2(876,3),accent)

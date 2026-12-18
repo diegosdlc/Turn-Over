@@ -108,6 +108,20 @@ func _run() -> void:
 		push_error("Manual deployment UI did not finish populating physical reserves and budget")
 		quit(1)
 		return
+	var reference = board.piece_reference
+	if not reference.visible or not reference.has_reference() or reference.card_width <= reference.card_depth:
+		push_error("Missing landscape piece reference")
+		quit(1)
+		return
+	for kind in ["pawn","bishop","knight","rook","queen","king"]:
+		for stage in ["base","evolved"]:
+			var surface: SubViewport = reference.face_view if stage == "base" else reference.back_view
+			var label: Label = surface.get_node_or_null("Cost_"+kind)
+			var expected: float = float(lab.state.level.pieceCosts[kind][stage])
+			if label == null or not label.text.is_valid_float() or not is_equal_approx(label.text.to_float(),expected):
+				push_error("Incorrect printed reference cost: "+kind+" "+stage)
+				quit(1)
+				return
 	var editable_count := 0
 	for u in lab.state.units:
 		if not u.inReserve:
@@ -116,9 +130,8 @@ func _run() -> void:
 			push_error("Missing physical reserve: "+u.id)
 			quit(1)
 			return
-		var label: Label3D = board.piece_nodes[u.id].get_node_or_null("ReserveCost")
-		if label == null or not label.visible or label.text != "%.2f pts" % Deploy.cost(lab.state,u):
-			push_error("Missing or incorrect reserve cost: "+u.id)
+		if board.piece_nodes[u.id].has_node("ReserveCost"):
+			push_error("Unexpected floating reserve cost: "+u.id)
 			quit(1)
 			return
 		if board.deployment_info[u.id].editable:
