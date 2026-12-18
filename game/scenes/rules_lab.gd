@@ -726,6 +726,8 @@ func report_table_web() -> void:
 		var dimensions := get_viewport().get_visible_rect().size
 		var menu_data := {"ready":true,"start_menu":true,"width":dimensions.x,"height":dimensions.y,"menu_points":menu_points,"load_enabled":not menu_save.is_empty(),"options_open":board_3d.book_focused}
 		menu_data["speaker"] = speaker_diagnostics()
+		menu_data["book_zoom"] = board_3d.book_zoom_factor
+		menu_data["book_pan"] = [board_3d.book_pan_offset.x,board_3d.book_pan_offset.y]
 		menu_data["book_open"] = board_3d.book_focused
 		menu_data["book_section"] = board_3d.book.section
 		menu_data["book_page"] = board_3d.book.page
@@ -762,6 +764,8 @@ func report_table_web() -> void:
 	for id in board_3d.reserve_positions:
 		var point: Vector2 = bounds.position+board_3d.project_reserve(id)
 		reserves[id] = {"point":[point.x,point.y],"editable":board_3d.deployment_info.get(id,{}).get("editable",false)}
+	data["book_zoom"] = board_3d.book_zoom_factor
+	data["book_pan"] = [board_3d.book_pan_offset.x,board_3d.book_pan_offset.y]
 	data["speaker"] = speaker_diagnostics()
 	data["reserves"] = reserves
 	var coin_point: Vector2 = bounds.position+board_3d.project_coin()

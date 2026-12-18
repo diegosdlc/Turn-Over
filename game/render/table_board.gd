@@ -55,6 +55,12 @@ var saved_camera_size := 0.0
 # framing so gameplay zoom/pan can be restored without changing its projection.
 const BOOK_ROTATION := Vector3(-65,0,0)
 const BOOK_DISTANCE := 10.5
+const BOOK_MIN_ZOOM := 1.0
+const BOOK_MAX_ZOOM := 2.0
+const BOOK_ZOOM_STEP := 0.15
+const BOOK_PAN_LIMIT := Vector2(4.0,3.8)
+var book_zoom_factor := BOOK_MIN_ZOOM
+var book_pan_offset := Vector2.ZERO
 const RETURN_RADIUS := 0.53
 var return_available := false
 var return_anchor: Node3D
@@ -207,6 +213,9 @@ func ground_at(local: Vector2) -> Variant:
 	return Plane(Vector3.UP,SURFACE).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 
 func pan_between(previous: Vector2,current: Vector2) -> void:
+	if book_focused:
+		update_book_view(book_zoom_factor,previous,current)
+		return
 	var a = ground_at(previous)
 	var b = ground_at(current)
 	if a != null and b != null:
@@ -216,6 +225,9 @@ func pinch_between(previous_a: Vector2,previous_b: Vector2,current_a: Vector2,cu
 	var old_distance := previous_a.distance_to(previous_b)
 	var new_distance := current_a.distance_to(current_b)
 	if old_distance < 1.0 or new_distance < 1.0:
+		return
+	if book_focused:
+		update_book_view(book_zoom_factor*new_distance/old_distance,(previous_a+previous_b)*0.5,(current_a+current_b)*0.5)
 		return
 	var before = ground_at((previous_a+previous_b)*0.5)
 	set_zoom_factor(zoom_factor*new_distance/old_distance)
@@ -625,12 +637,48 @@ func coin_at(local: Vector2) -> bool:
 	var hit = Plane(Vector3.UP,center.y).intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 	return hit != null and Vector2(hit.x-center.x,hit.z-center.z).length() <= turn_coin.RADIUS+0.15
 
+# The reading camera has its own zoom and page-plane pan. Never modify table
+# zoom/pan while a book is open, including wheel, touch and trackpad gestures.
+func book_plane_at(local: Vector2) -> Variant:
+	if not initialized or size.x <= 0 or size.y <= 0:
+		return null
+	var uv := local/size*Vector2(view.size)
+	var plane := Plane(book_home.basis.y.normalized(),book_home*Vector3(0,0.245,0))
+	var hit = plane.intersects_ray(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+	return null if hit == null else book_home.affine_inverse()*hit
+
+func update_book_view(factor: float,previous_anchor: Vector2,current_anchor: Vector2) -> void:
+	if not initialized or not book_focused or book_transition or book.busy or deck.is_open():
+		return
+	var next := clampf(factor,BOOK_MIN_ZOOM,BOOK_MAX_ZOOM)
+	if is_equal_approx(next,book_zoom_factor) and (is_equal_approx(next,BOOK_MIN_ZOOM) or previous_anchor.is_equal_approx(current_anchor)):
+		return
+	var before = book_plane_at(previous_anchor)
+	book_zoom_factor = next
+	if is_equal_approx(next,BOOK_MIN_ZOOM):
+		book_pan_offset = Vector2.ZERO
+	else:
+		# Adjust the focal point so the page under the cursor/fingers stays there.
+		apply_book_camera(true)
+		var after = book_plane_at(current_anchor)
+		if before != null and after != null:
+			book_pan_offset += Vector2(before.x-after.x,before.z-after.z)
+		# Bounds grow with magnification; at the original scale no panning is needed.
+		var limit := BOOK_PAN_LIMIT*(1.0-1.0/book_zoom_factor)
+		book_pan_offset = book_pan_offset.clamp(-limit,limit)
+	apply_book_camera(true)
+	camera_changed.emit()
+
+func reset_book_view() -> void:
+	book_zoom_factor = BOOK_MIN_ZOOM
+	book_pan_offset = Vector2.ZERO
+
 func reading_size() -> float:
 	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
-	return maxf(7.2,8.4/maxf(0.1,aspect))
+	return maxf(7.2,8.4/maxf(0.1,aspect))/book_zoom_factor
 
 func book_camera_center(reading: bool) -> Vector3:
-	return book_home * (Vector3(0.6,0.245,0.35) if reading else Vector3(1.65,0.29,0.75))
+	return book_home * (Vector3(0.6+book_pan_offset.x,0.245,0.35+book_pan_offset.y) if reading else Vector3(1.65,0.29,0.75))
 
 func book_camera_position(reading: bool) -> Vector3:
 	var basis := Basis.from_euler(BOOK_ROTATION*PI/180.0)
@@ -659,6 +707,7 @@ func toggle_book() -> void:
 		saved_camera_position = camera.position
 		saved_camera_rotation = camera.rotation_degrees
 		saved_camera_size = camera.size
+		reset_book_view()
 		book_focused = true
 		book.set_open(true)
 		book_camera_tween.tween_property(camera,"position",book_camera_position(true),0.48)
@@ -666,6 +715,7 @@ func toggle_book() -> void:
 		book_camera_tween.tween_property(camera,"size",reading_size(),0.48)
 	else:
 		book_focused = false
+		reset_book_view()
 		book.set_open(false)
 		book_camera_tween.tween_property(camera,"position",saved_camera_position,0.48)
 		book_camera_tween.tween_property(camera,"rotation_degrees",saved_camera_rotation,0.48)
@@ -923,9 +973,17 @@ func on_gui_input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		accept_event()
 		return
+	if event is InputEventMagnifyGesture and book_focused:
+		update_book_view(book_zoom_factor*event.factor,event.position,event.position)
+		accept_event()
+		return
 	if event is InputEventMouseButton:
 		if event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-			adjust_zoom(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			var direction := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+			if book_focused:
+				update_book_view(book_zoom_factor+BOOK_ZOOM_STEP*direction,event.position,event.position)
+			else:
+				adjust_zoom(direction)
 			accept_event()
 			return
 		if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE]:
@@ -1110,6 +1168,7 @@ func return_to_start_menu(loadable: bool) -> void:
 	await animate_return_coin(false)
 	start_menu = true
 	book_focused = false
+	reset_book_view()
 	book.set_open(false)
 	book.set_state(null)
 	book_focus_changed.emit(false)

@@ -91,6 +91,41 @@ func _run() -> void:
 	if not menu_board.book_focused or menu_board.book.section != "rules" or not menu_board.book.targets.has("rules") or not menu_board.book.targets.has("options") or menu_board.book.targets.has("mission"):
 		fail("Basic rules available in start notebook")
 		return
+	# Zoom the open start-menu book around the pointer, not the table.
+	var reading_position: Vector3 = menu_board.camera.position
+	var reading_span: float = menu_board.camera.size
+	var reading_fov: float = menu_board.camera.fov
+	var reading_anchor: Vector2 = menu_board.size*0.5+Vector2(45,0)
+	var anchor_before: Vector3 = menu_board.book_plane_at(reading_anchor)
+	menu_board.update_book_view(1.45,reading_anchor,reading_anchor)
+	var anchor_after: Vector3 = menu_board.book_plane_at(reading_anchor)
+	if not is_equal_approx(menu_board.book_zoom_factor,1.45) or not is_equal_approx(menu_board.camera.size,reading_span/1.45) or menu_board.camera.fov >= reading_fov or not anchor_before.is_equal_approx(anchor_after) or not is_equal_approx(menu_board.zoom_factor,1.0) or not menu_board.pan_offset.is_zero_approx():
+		fail("Anchored reading zoom leaves board camera state unchanged")
+		return
+	var prior_book_pan: Vector2 = menu_board.book_pan_offset
+	menu_board.pan_between(reading_anchor,reading_anchor+Vector2(80,30))
+	if menu_board.book_pan_offset.is_equal_approx(prior_book_pan) or menu_board.book.page != 0:
+		fail("Panning the magnified book does not turn a page")
+		return
+	menu_board.update_book_view(50.0,reading_anchor,reading_anchor)
+	if not is_equal_approx(menu_board.book_zoom_factor,2.0):
+		fail("Reading zoom upper limit")
+		return
+	root.size = Vector2i(390,844)
+	await process_frame
+	await process_frame
+	await process_frame
+	if not is_equal_approx(menu_board.book_zoom_factor,2.0) or not is_equal_approx(menu_board.camera.size,menu_board.reading_size()):
+		fail("Portrait resize preserves book magnification")
+		return
+	root.size = initial_window
+	await process_frame
+	await process_frame
+	await process_frame
+	menu_board.update_book_view(0.1,reading_anchor,reading_anchor)
+	if not is_equal_approx(menu_board.book_zoom_factor,1.0) or not menu_board.book_pan_offset.is_zero_approx() or not menu_board.camera.position.is_equal_approx(reading_position) or not is_equal_approx(menu_board.camera.fov,reading_fov):
+		fail("Reading zoom-out restores full spread")
+		return
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
 	if not menu_board.book_focused or not menu_board.book.music_enabled or menu_board.book.music.stream_paused or not menu_board.speaker.global_position.is_equal_approx(speaker_home):
 		fail("Speaker works in reading view without closing the notebook")
@@ -105,6 +140,10 @@ func _run() -> void:
 		return
 	if menu_board.book.turn_front.material_override.albedo_texture != first_ink or menu_board.book.turn_back.material_override.albedo_texture != second_ink or menu_board.book.turn_under_right.material_override.albedo_texture != second_ink or menu_board.book.turn_under_left.material_override.albedo_texture != first_ink:
 		fail("Forward turn uses the old front, new back and mixed spread")
+		return
+	menu_board.update_book_view(1.6,reading_anchor,reading_anchor)
+	if not is_equal_approx(menu_board.book_zoom_factor,1.0):
+		fail("Reading zoom is blocked while a page turns")
 		return
 	menu_board.toggle_book()
 	if not menu_board.book_focused:
@@ -546,11 +585,27 @@ func _run() -> void:
 	if not board.book_focused or not book.opened or book.busy or book.page_count() < 2 or board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE or book.reading_tabs.get_child_count() != 6:
 		fail("Notebook opens and focuses")
 		return
+	# Raw multi-touch in a campaign magnifies the book, never the board.
+	var page_center: Vector2 = book_point(board,Vector2(640,420))
+	first.pressed = true
+	second.pressed = true
+	board.handle_touch(first,page_center-Vector2(40,0))
+	board.handle_touch(second,page_center+Vector2(40,0))
+	board.handle_touch(drag,page_center+Vector2(65,0))
+	second.pressed = false
+	first.pressed = false
+	board.handle_touch(second,page_center+Vector2(65,0))
+	board.handle_touch(first,page_center-Vector2(40,0))
+	if board.book_zoom_factor <= 1.0 or not board.book_focused or book.page != 0 or lab.selected != null or not board.touches.is_empty() or not is_equal_approx(board.zoom_factor,0.8) or not board.pan_offset.is_equal_approx(Vector2(-1,1)):
+		fail("Book pinch is isolated from gameplay, page selection and board zoom")
+		return
+	board.update_book_view(1.3,page_center,page_center)
 	board.tap_cell(book_point(board,Vector2(850,600)))
 	await create_timer(0.85).timeout
-	if book.page != 1:
-		fail("Notebook page navigation")
+	if book.page != 1 or not is_equal_approx(board.book_zoom_factor,1.3):
+		fail("Notebook page navigation preserves reading zoom")
 		return
+	board.update_book_view(1.0,page_center,page_center)
 	board.tap_cell(book_point(board,Vector2(250,600)))
 	await create_timer(0.85).timeout
 	if book.page != 0:
@@ -568,8 +623,12 @@ func _run() -> void:
 	if book.language != "en" or book.tr_book("book.tab.rules") != "BASIC RULES":
 		fail("Notebook language control")
 		return
+	board.update_book_view(1.15,page_center,page_center)
 	board.tap_cell(book_point(board,Vector2(640,-65)))
 	await create_timer(0.65).timeout
+	if not is_equal_approx(board.book_zoom_factor,1.0) or not board.book_pan_offset.is_zero_approx():
+		fail("Closing the book resets its magnification")
+		return
 	if board.book_focused or book.opened or board.camera.projection != Camera3D.PROJECTION_ORTHOGONAL or not board.camera.position.is_equal_approx(before_book_position) or not is_equal_approx(board.camera.size,before_book_size) or lab.state.combatActionsCompleted != 0 or lab.selected != null:
 		fail("Notebook close restores camera without game action")
 		return

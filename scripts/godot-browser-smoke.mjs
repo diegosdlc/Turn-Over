@@ -44,6 +44,43 @@ try {
   await page.waitForFunction(()=>window.turnOverTableLab?.book_open===true && window.turnOverTableLab.book_section==='rules');
   const reading = await page.evaluate(()=>window.turnOverTableLab);
   await page.screenshot({path:'testing-artifacts/godot-main-menu-rules.png'});
+  // Reading zoom uses the actual canvas wheel and drag; normal book taps stay active.
+  const readingCanvas = await page.locator('canvas').boundingBox();
+  const readingCenter = {x:readingCanvas.x+readingCanvas.width/2,y:readingCanvas.y+readingCanvas.height/2};
+  await page.mouse.move(readingCenter.x,readingCenter.y);
+  for (let i=0;i<3;i++) {
+    await page.mouse.wheel(0,-120);
+    await page.waitForTimeout(100);
+  }
+  await page.waitForFunction(()=>window.turnOverTableLab?.book_zoom>1.2 && window.turnOverTableLab.book_open);
+  await page.mouse.down();
+  await page.mouse.move(readingCenter.x+55,readingCenter.y+25,{steps:5});
+  await page.mouse.up();
+  await page.waitForFunction(()=>Math.hypot(...window.turnOverTableLab.book_pan)>0.1);
+  assert.equal(await page.evaluate(()=>window.turnOverTableLab.book_page),0);
+  await page.screenshot({path:'testing-artifacts/godot-reading-zoom.png'});
+  for (let i=0;i<7;i++) {
+    await page.mouse.wheel(0,120);
+    await page.waitForTimeout(75);
+  }
+  await page.waitForFunction(()=>Math.abs(window.turnOverTableLab?.book_zoom-1)<0.001 && Math.hypot(...window.turnOverTableLab.book_pan)<0.001);
+  // Real touch pinch in the notebook (not browser page zoom or gameplay zoom).
+  const readingCdp = await page.context().newCDPSession(page);
+  await readingCdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+  const readTouch = (id,x,y) => ({id,x,y});
+  await readingCdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[readTouch(0,readingCenter.x-35,readingCenter.y),readTouch(1,readingCenter.x+35,readingCenter.y)]});
+  await readingCdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[readTouch(0,readingCenter.x-55,readingCenter.y),readTouch(1,readingCenter.x+55,readingCenter.y)]});
+  await readingCdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(()=>window.turnOverTableLab?.book_zoom>1.15 && window.turnOverTableLab.book_open);
+  assert.equal(await page.evaluate(()=>window.turnOverTableLab.book_page),0);
+  await readingCdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+  await readingCdp.detach();
+  await page.mouse.move(readingCenter.x,readingCenter.y);
+  for (let i=0;i<7;i++) {
+    await page.mouse.wheel(0,120);
+    await page.waitForTimeout(75);
+  }
+  await page.waitForFunction(()=>Math.abs(window.turnOverTableLab?.book_zoom-1)<0.001 && Math.hypot(...window.turnOverTableLab.book_pan)<0.001);
   await clickLogical(reading.speaker.points.mute,reading);
   await page.waitForFunction(()=>window.turnOverTableLab?.speaker?.enabled===true && window.turnOverTableLab.book_open===true);
   audio = await page.evaluate(()=>window.turnOverTableLab);
