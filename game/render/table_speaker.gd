@@ -4,7 +4,8 @@ const HALF_WIDTH := 1.17
 const HALF_DEPTH := 0.54
 const FACE_Y := 0.335
 var book: Node3D
-@onready var sound_symbol: Label3D = $SoundSymbol
+@onready var sound_mark: Node3D = $SoundMark
+@onready var mute_mark: Node3D = $MuteMark
 @onready var lights: Node3D = $Levels
 
 func setup(notebook: Node3D) -> void:
@@ -13,8 +14,8 @@ func setup(notebook: Node3D) -> void:
 	update_state()
 
 func update_state() -> void:
-	sound_symbol.text = "♪" if book.music_enabled else "×"
-	sound_symbol.modulate = Color("#e8c984") if book.music_enabled else Color("#cba8a0")
+	sound_mark.visible = book.music_enabled
+	mute_mark.visible = not book.music_enabled
 	for i in lights.get_child_count():
 		var lamp := lights.get_child(i) as MeshInstance3D
 		if lamp.material_override == null:

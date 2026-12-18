@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://render/table_speaker.gd" id="1"]
 
@@ -59,6 +59,41 @@ size = Vector3(0.48, 0.065, 0.48)
 material = SubResource("Brass")
 size = Vector3(0.14, 0.022, 0.075)
 
+[sub_resource type="StandardMaterial3D" id="Ink"]
+albedo_color = Color(0.18, 0.12, 0.08, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="SoundInk"]
+albedo_color = Color(0.91, 0.77, 0.48, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="MuteInk"]
+albedo_color = Color(0.80, 0.66, 0.62, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="KeyMark"]
+material = SubResource("Ink")
+size = Vector3(0.23, 0.012, 0.045)
+
+[sub_resource type="BoxMesh" id="MuteStroke"]
+material = SubResource("MuteInk")
+size = Vector3(0.25, 0.012, 0.046)
+
+[sub_resource type="CylinderMesh" id="NoteHead"]
+material = SubResource("SoundInk")
+top_radius = 0.073
+bottom_radius = 0.073
+height = 0.012
+radial_segments = 16
+
+[sub_resource type="BoxMesh" id="NoteStem"]
+material = SubResource("SoundInk")
+size = Vector3(0.041, 0.012, 0.235)
+
+[sub_resource type="BoxMesh" id="NoteFlag"]
+material = SubResource("SoundInk")
+size = Vector3(0.125, 0.012, 0.045)
+
 [node name="Speaker" type="Node3D"]
 script = ExtResource("1")
 
@@ -82,13 +117,33 @@ mesh = SubResource("Driver")
 position = Vector3(-0.56, 0.35, 0)
 mesh = SubResource("DustCap")
 
-[node name="SoundSymbol" type="Label3D" parent="."]
-position = Vector3(-0.56, 0.365, 0)
-rotation_degrees = Vector3(-90, 0, 0)
-pixel_size = 0.009
-font_size = 34
-outline_size = 0
-text = "×"
+[node name="SoundMark" type="Node3D" parent="."]
+position = Vector3(-0.56, 0.37, 0)
+visible = false
+
+[node name="Head" type="MeshInstance3D" parent="SoundMark"]
+position = Vector3(-0.055, 0, 0.08)
+mesh = SubResource("NoteHead")
+
+[node name="Stem" type="MeshInstance3D" parent="SoundMark"]
+position = Vector3(0.01, 0, -0.035)
+mesh = SubResource("NoteStem")
+
+[node name="Flag" type="MeshInstance3D" parent="SoundMark"]
+position = Vector3(0.06, 0, -0.135)
+rotation_degrees = Vector3(0, -16, 0)
+mesh = SubResource("NoteFlag")
+
+[node name="MuteMark" type="Node3D" parent="."]
+position = Vector3(-0.56, 0.37, 0)
+
+[node name="StrokeA" type="MeshInstance3D" parent="MuteMark"]
+rotation_degrees = Vector3(0, 45, 0)
+mesh = SubResource("MuteStroke")
+
+[node name="StrokeB" type="MeshInstance3D" parent="MuteMark"]
+rotation_degrees = Vector3(0, -45, 0)
+mesh = SubResource("MuteStroke")
 
 [node name="DownButton" type="MeshInstance3D" parent="."]
 position = Vector3(0.32, 0.30, 0.12)
@@ -98,23 +153,18 @@ mesh = SubResource("Key")
 position = Vector3(0.89, 0.30, 0.12)
 mesh = SubResource("Key")
 
-[node name="DownLabel" type="Label3D" parent="."]
-position = Vector3(0.32, 0.337, 0.12)
-rotation_degrees = Vector3(-90, 0, 0)
-modulate = Color(0.18, 0.12, 0.08, 1)
-pixel_size = 0.012
-font_size = 30
-outline_size = 0
-text = "−"
+[node name="DownMark" type="MeshInstance3D" parent="."]
+position = Vector3(0.32, 0.34, 0.12)
+mesh = SubResource("KeyMark")
 
-[node name="UpLabel" type="Label3D" parent="."]
-position = Vector3(0.89, 0.337, 0.12)
-rotation_degrees = Vector3(-90, 0, 0)
-modulate = Color(0.18, 0.12, 0.08, 1)
-pixel_size = 0.012
-font_size = 30
-outline_size = 0
-text = "+"
+[node name="UpMarkHorizontal" type="MeshInstance3D" parent="."]
+position = Vector3(0.89, 0.34, 0.12)
+mesh = SubResource("KeyMark")
+
+[node name="UpMarkVertical" type="MeshInstance3D" parent="."]
+position = Vector3(0.89, 0.34, 0.12)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("KeyMark")
 
 [node name="Levels" type="Node3D" parent="."]
 

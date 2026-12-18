@@ -1,3 +1,5 @@
 # Design
 
 A reusable, editable low-poly speaker scene lives at `TableProps/Left/Speaker`, independent of the notebook's opening and entry animations. Its visible cone toggles mute, the two engraved keys decrease/increase a five-step volume level, and the five status lamps plus music/cross symbol indicate the current state. The existing notebook AudioStreamPlayer remains the only player: the setting starts off, the default non-muted level preserves the former -16 dB gain, mute pauses the track, and raising the level from zero resumes it. Settings are session-local. The speaker uses world-ray picking before book or gameplay picking, consumes the tap, and respects modal/transition input locks. The restored menu and reading pitch is -65°; the board projection and framing are untouched. Retain the previous aspect-ratio fit and verify the speaker together with the notebook/coins in landscape and portrait.
+
+All three control marks and the on/off music icon use primitive meshes rather than font glyphs, ensuring they render without font fallback on WebGL.

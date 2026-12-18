@@ -71,7 +71,7 @@ func _run() -> void:
 		fail("Speaker sits separately above the notebook")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
-	if not menu_board.book.music_enabled or not menu_board.book.music.playing or menu_board.book.music_level != 3 or menu_board.speaker.sound_symbol.text != "♪":
+	if not menu_board.book.music_enabled or not menu_board.book.music.playing or menu_board.book.music_level != 3 or not menu_board.speaker.sound_mark.visible or menu_board.speaker.mute_mark.visible:
 		fail("Speaker unmutes the shared music controller")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("up"))
@@ -80,7 +80,7 @@ func _run() -> void:
 		return
 	menu_board.tap_cell(menu_board.project_speaker("down"))
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
-	if menu_board.book.music_enabled or not menu_board.book.music.stream_paused or menu_board.book.music_level != 3 or menu_board.speaker.sound_symbol.text != "×" or menu_board.book_focused or menu.state != null:
+	if menu_board.book.music_enabled or not menu_board.book.music.stream_paused or menu_board.book.music_level != 3 or not menu_board.speaker.mute_mark.visible or menu_board.speaker.sound_mark.visible or menu_board.book_focused or menu.state != null:
 		fail("Mute preserves volume and does not activate the menu")
 		return
 	# A tap on the leather cover itself opens basic rules.
@@ -133,7 +133,7 @@ func _run() -> void:
 	menu_board.book.change_page(1)
 	await create_timer(0.75).timeout
 	menu_board.tap_cell(book_point(menu_board,Vector2(780,203)))
-	if not menu_board.book.music_enabled or menu_board.speaker.sound_symbol.text != "♪":
+	if not menu_board.book.music_enabled or not menu_board.speaker.sound_mark.visible or menu_board.speaker.mute_mark.visible:
 		fail("Notebook music control updates the speaker")
 		return
 	for i in 3:
