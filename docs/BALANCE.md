@@ -1,6 +1,6 @@
 # Balance editable de Turn Over
 
-Los números y la composición de los **cuatro niveles de campaña** están externalizados a CSV, siguiendo el mismo criterio que `locales/texts.csv`. Los CSV de `balance/` son la **única fuente de verdad de ejecución**; este documento es una guía, no un archivo de datos. Un sexto archivo define exclusivamente el roster de las pruebas temporales.
+Los números y la composición de los **niveles de campaña** están externalizados a CSV, siguiendo el mismo criterio que `locales/texts.csv`. Los CSV de `balance/` son la **única fuente de verdad de ejecución**; este documento es una guía, no un archivo de datos. Un sexto archivo define exclusivamente el roster de las pruebas temporales.
 
 | Archivo | Qué se edita |
 | --- | --- |
@@ -116,3 +116,7 @@ Los valores son números finitos entre **0 y 2000**. El parser valida la cabecer
 ## Determinismo de IA (QA-005)
 
 `ai_randomness=0` elimina el margen de puntuación y el desempate aleatorio. La partida normal mantiene el límite temporal; la simulación puede elegir un límite por nodos y semilla reproducible. Véase [DETERMINISM.md](DETERMINISM.md).
+
+## Ampliación de campaña
+
+Las cuatro misiones iniciales son el contenido original, no un límite del catálogo. Para incorporar un nuevo encuentro, añadir su configuración y filas de formación/preset/obstáculos con el mismo ID, y actualizar el `next_level_id` del predecesor. El último nivel tiene ese campo vacío. El validador deriva el orden por referencias y rechaza enlaces incorrectos, ciclos o islas. Ver [pasos de integración Godot](../game/README.md#añadir-niveles-de-campaña-sin-modificar-código). La secuencia y selección reales se generan a partir de ese catálogo, sin añadir constantes de niveles al código.

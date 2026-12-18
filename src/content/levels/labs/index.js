@@ -4,9 +4,7 @@ import { BALANCE } from '../../balance.js?v=20261130-ai-position-1';
 // The former mechanics-lab selector is temporarily a campaign playtest picker.
 // Entries are the real campaign level factories, not duplicated test scenarios.
 export const CAMPAIGN_TEST_LEVEL_IDS = Object.freeze(
-  Object.values(BALANCE.levelDefinitions)
-    .filter(level => level.kind === 'campaign')
-    .map(level => level.id)
+  [...BALANCE.campaignIds]
 );
 
 export function listMechanicLabs() {

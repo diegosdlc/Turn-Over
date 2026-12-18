@@ -52,3 +52,11 @@ OpenSpec, GitHub, Node tests del legado; Godot headless y export templates fijad
 
 ## 10. Trazabilidad OpenSpec
 [Propuesta de migración](../openspec/changes/godot-migration/proposal.md), [diseño](../openspec/changes/godot-migration/design.md), [tareas](../openspec/changes/godot-migration/tasks.md), [requisitos](../openspec/changes/godot-migration/specs/godot-migration/spec.md). Los contratos detallados actuales permanecen en docs/; OpenSpec se incorpora progresivamente, sin afirmar que todo el legado esté ya especificado.
+
+## 11. Campaña extensible — TD-006
+
+La definición canónica de cada encuentro sigue en los CSV de `balance/`. `game/core/campaign.gd` valida la topología lineal de `level_id`/ `next_level_id`, y `game/content/campaign_content.gd` construye la definición y expone el catálogo ordenado. El controlador no enumera niveles: consulta el catálogo para el selector, inicio, progresión, reanudación y guardado. No se modifica la lógica de combate o IA para introducir contenido nuevo.
+
+Un nivel adicional se integra añadiendo sus filas de configuración y conectando su predecesor. Se rechazan cadenas incompletas, ciclos, múltiples raíces y referencias a niveles que no sean de campaña. Los guardados conservan los IDs y el estado del encuentro; al reanudar se resuelve su sucesor actual. El editor futuro podrá generar estas configuraciones sin cambiar el motor. La ramificación narrativa requerirá ampliar el contrato; no se implementa todavía.
+
+OpenSpec: [campaña extensible](../openspec/changes/extensible-campaign/proposal.md), [diseño](../openspec/changes/extensible-campaign/design.md), [requisitos](../openspec/changes/extensible-campaign/specs/campaign-catalogue/spec.md), [tareas](../openspec/changes/extensible-campaign/tasks.md).

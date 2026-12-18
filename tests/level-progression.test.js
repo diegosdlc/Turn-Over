@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { PIECES } from '../src/content/bands.js';
+import { BALANCE } from '../src/content/balance.js';
 import { getLevel, getNextLevel } from '../src/content/levels/index.js';
 import { buildNextPlayerBand } from '../src/core/campaign.js';
 import { isEvolved } from '../src/core/evolution.js';
@@ -27,10 +28,10 @@ function piece(pieceType, overrides = {}) {
   };
 }
 
-test('level 1 links to level 2', () => {
+test('level 1 links to its configured successor', () => {
   const first = getLevel('tutorial-01', { playerFactionId: 'red' });
-  assert.equal(first.nextLevelId, 'tutorial-02');
-  assert.equal(getNextLevel(first).id, 'tutorial-02');
+  assert.equal(first.nextLevelId, BALANCE.levelDefinitions[first.id].nextLevelId);
+  assert.equal(getNextLevel(first)?.id ?? null, first.nextLevelId);
 });
 
 test('the next band keeps survivors and recruits, drops losses and evolves eligible pieces', () => {

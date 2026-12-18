@@ -1,5 +1,6 @@
 extends RefCounted
 ## Canonical staged CSVs; no duplicate editable balance.
+const Campaign = preload("res://core/campaign.gd")
 const SPECIAL = {"green":"bishop","red":"rook","yellow":"knight"}
 const PIECES = {"king":["Rey","♚","king","royal"],"queen":["Reina","♛","queen","royal"],"bishop":["Alfil","♝","diagonal","bishop"],"knight":["Caballo","♞","knight","knight"],"rook":["Torre","♜","orthogonal","rook"],"pawn":["Peón","♟","pawn","pawn"]}
 const HEADERS = {"pieces":"piece_type,base,evolved","levels":"level_id,kind,name,name_key,victory,next_level_id,point_limit,target_row,survive_rounds,ai_depth,ai_randomness,ai_think_delay_ms,mission_king_x,mission_king_y,encroachment_start_action,ai_aggression,ai_profile","enemy-formations":"level_id,unit_id,piece_type,faction,facing,evolution_stage,x,y","obstacles":"level_id,obstacle_id,x,y,type,blocking,asset,scale,y_offset","player-presets":"level_id,unit_id,piece_type,faction,facing,evolution_stage"}
@@ -11,6 +12,7 @@ var enemies: Dictionary = {}
 var walls: Dictionary = {}
 var presets: Dictionary = {}
 var error = ""
+var campaign_ids: Array[String] = []
 
 func fail(message: String) -> bool:
 	error = message
@@ -68,6 +70,7 @@ func load_all() -> bool:
 	costs.clear()
 	ai_profiles.clear()
 	levels.clear()
+	campaign_ids.clear()
 	enemies.clear()
 	walls.clear()
 	presets.clear()
@@ -109,12 +112,11 @@ func load_all() -> bool:
 			enemies[r.level_id] = []
 			walls[r.level_id] = []
 			presets[r.level_id] = []
-	if not error.is_empty() or enemies.size() != 4:
-		return fail("Se requieren cuatro niveles de campaña")
-	for id in enemies:
-		var next = levels[id].next_level_id
-		if not next.is_empty() and not enemies.has(next):
-			return fail("Siguiente nivel inválido: "+id)
+	if not error.is_empty():
+		return false
+	var topology := Campaign.topology(levels)
+	if topology.has("error"):
+		return fail(topology.error)
 	for r in rows("enemy-formations"):
 		if not enemies.has(r.level_id) or not PIECES.has(r.piece_type) or not SPECIAL.has(r.faction) or r.facing not in ["north","south"] or r.evolution_stage not in ["base","evolved"] or r.unit_id.is_empty() or not coord(r) or int(r.y)>1:
 			return fail("Formación rival inválida")
@@ -164,7 +166,18 @@ func load_all() -> bool:
 				affordable += 1
 		if affordable < 3:
 			return fail("Reserva de prueba insuficiente: "+id)
+	campaign_ids.assign(topology.order)
 	return true
+
+## Membership and progression are resolved by stable ID, never by row/index.
+func is_campaign_level(id: Variant) -> bool:
+	return id is String and campaign_ids.has(id)
+
+func next_campaign_level(id: Variant) -> Variant:
+	if not is_campaign_level(id):
+		return null
+	var next: String = levels[id].next_level_id
+	return null if next.is_empty() else next
 
 static func piece(id: String,team: String,type: String,faction: String,facing: String,stage: String,x: int=0,y: int=7) -> Dictionary:
 	var p = PIECES[type]
@@ -192,7 +205,7 @@ func ai_config(id: String) -> Dictionary:
 	return {"depth":int(r.ai_depth),"randomness":float(r.ai_randomness),"thinkDelayMs":int(r.ai_think_delay_ms),"aggression":float(r.ai_aggression),"profileId":r.ai_profile,"profile":ai_profiles[r.ai_profile].duplicate(true),"searchBudgetMs":4000}
 
 func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -> Dictionary:
-	if not enemies.has(id) or not SPECIAL.has(faction):
+	if not is_campaign_level(id) or not SPECIAL.has(faction):
 		return {}
 	var r = levels[id]
 	var band = []
@@ -202,7 +215,7 @@ func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -
 	elif use_preset:
 		band = preset_band(id,faction)
 	else:
-		band = starting_band(faction,id != "tutorial-01")
+		band = starting_band(faction,id != campaign_ids[0])
 	if not r.mission_king_x.is_empty():
 		var mission = piece(id+"-mission-king","player","king",faction,"north","base",int(r.mission_king_x),int(r.mission_king_y))
 		mission.merge({"missionKing":true,"evolutionProfile":null,"evolutionStage":null},true)

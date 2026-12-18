@@ -1,14 +1,14 @@
 extends SceneTree
 
-const Levels = preload("res://content/spike_levels.gd")
+const Content = preload("res://content/campaign_content.gd")
 const Store = preload("res://systems/spike_store.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	var rows := Levels.read_levels()
-	if rows.size() != 4 or rows[0]["level_id"] != "tutorial-01" or rows[3]["victory"] != "survive":
+	var content = Content.new()
+	if not content.load_all() or content.campaign_ids.is_empty():
 		_fail("Canonical CSV campaign")
 		return
 	var path := "user://turn-over-migration-spike-test.json"

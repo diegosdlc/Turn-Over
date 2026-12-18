@@ -1,4 +1,7 @@
 import { t } from '../../i18n/index.js';
+import { BALANCE } from '../balance.js?v=20261130-ai-position-1';
+import { createTutorialEncounter } from './tutorial-01.js?v=20261130-ai-position-1';
+import { defaultEvolvedBand } from './tutorial-02.js?v=20261130-ai-position-1';
 import { listMechanicLabs } from './labs/index.js?v=20261130-ai-position-1';
 import { createTutorial01, tutorial01 } from './tutorial-01.js?v=20261130-ai-position-1';
 import { createTutorial02, tutorial02 } from './tutorial-02.js?v=20261130-ai-position-1';
@@ -31,12 +34,21 @@ const LEVEL_FACTORIES = new Map([
 
 export function getLevel(levelId, options = {}) {
   const createLevel = LEVEL_FACTORIES.get(levelId);
-  return createLevel ? createLevel(options) : null;
+  if (createLevel) return createLevel(options);
+  if (!BALANCE.campaignIds.includes(levelId)) return null;
+  const { playerFactionId = 'green', playerBand = null } = options;
+  return createTutorialEncounter({
+    id: levelId,
+    playerFactionId,
+    playerBand: playerBand?.length ? playerBand :
+      (levelId === BALANCE.campaignIds[0] ? null : defaultEvolvedBand(playerFactionId))
+  });
 }
 
 export function listLevels() {
   return [
-    ...LEVEL_FACTORIES.keys()
+    ...BALANCE.campaignIds,
+    ...SCENARIOS.map(level => level.id)
   ].map(levelId => getLevel(levelId));
 }
 

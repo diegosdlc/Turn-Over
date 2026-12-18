@@ -142,12 +142,25 @@ export function parseBalanceTables({ pieces, levels, enemies, obstacles, playerP
     levelPointLimits[id] = limit;
   }
   const campaign = Object.values(levelDefinitions).filter(level => level.kind === 'campaign');
-  if (campaign.length !== 4) throw new Error('La campaña requiere exactamente cuatro niveles.');
+  // Keep the legacy parity reader compatible with added CSV campaign levels.
+  if (!campaign.length) throw new Error('La campaña necesita al menos un nivel.');
+  const incoming = new Map(campaign.map(level => [level.id, 0]));
   for (const level of campaign) {
-    if (level.nextLevelId && levelDefinitions[level.nextLevelId]?.kind !== 'campaign') {
-      throw new Error('Siguiente nivel inválido: ' + level.id);
-    }
+    if (!level.nextLevelId) continue;
+    if (!incoming.has(level.nextLevelId)) throw new Error('Siguiente nivel inválido: ' + level.id);
+    incoming.set(level.nextLevelId, incoming.get(level.nextLevelId) + 1);
+    if (incoming.get(level.nextLevelId) > 1) throw new Error('Varios predecesores para ' + level.nextLevelId);
   }
+  const roots = [...incoming].filter(([, count]) => count === 0).map(([id]) => id);
+  if (roots.length !== 1) throw new Error('La campaña debe tener un único nivel inicial (sin ciclos ni islas).');
+  const campaignIds = [];
+  const visited = new Set();
+  for (let id = roots[0]; id; id = levelDefinitions[id].nextLevelId) {
+    if (visited.has(id)) throw new Error('Ciclo en campaña: ' + id);
+    visited.add(id);
+    campaignIds.push(id);
+  }
+  if (campaignIds.length !== campaign.length) throw new Error('Niveles de campaña desconectados o cíclicos.');
 
   const enemyFormations = Object.fromEntries(campaign.map(level => [level.id, []]));
   const occupied = new Map();
@@ -240,7 +253,7 @@ export function parseBalanceTables({ pieces, levels, enemies, obstacles, playerP
     }
   }
 
-  return freezeDeep({ pieceCosts, levelPointLimits, levelDefinitions, enemyFormations, levelObstacles, playerPresetBands, aiProfiles: tacticalProfiles });
+  return freezeDeep({ campaignIds, pieceCosts, levelPointLimits, levelDefinitions, enemyFormations, levelObstacles, playerPresetBands, aiProfiles: tacticalProfiles });
 }
 
 async function loadBalance() {

@@ -86,7 +86,7 @@ Detailed contracts:
 21. Base pawns may evolve immediately at the opposite edge; other between-level evolution requires participation and survival in a victorious encounter.
 22. Campaign transitions preserve the complete player roster: participating survivors may evolve, reserve pieces carry forward unchanged, new prisoners join without evolving, and losses are removed.
 23. **Budgeted deployment chooses the encounter lineup from the carried roster.** Placed pieces consume points; reserve pieces are inactive and consume zero. The lineup may not exceed the level limit.
-24. Base/evolved piece costs, four campaign level budgets/objectives, rival formations and obstacles are balance data, not hard-coded rule constants. The four CSV tables in `balance/` are the runtime source of truth.
+24. Base/evolved piece costs, campaign level budgets/objectives, rival formations and obstacles are balance data, not hard-coded rule constants. The six CSV tables in `balance/` are the source of truth.
 25. The intended level limit is equivalent to the enemy band's point value; the balance layer warns when an explicit level limit diverges from the calculated enemy value.
 26. Session schema 7 persists survival `roundsElapsed` and alternating deployment state. Existing schema-6 saves load with missing counters defaulting to zero; in-progress deployment stays classic.
 
@@ -159,13 +159,13 @@ At the end of a project change:
 
 For hosted browser smoke, use the Ubuntu 24.04 runner's preinstalled runtime libraries and pinned Playwright Chromium without unrelated apt updates; retry transient npm/browser downloads and require a successful browser launch and full smoke test.
 
-## Four-level production campaign
+## Extensible production campaign
 
-The campaign consists of `tutorial-01` (elimination/destruction), `tutorial-02` (escort-king), `tutorial-03` (capture-king) and `tutorial-04` (survive), in that order. Independent `scenario-*` development fixtures remain available, but retired mechanics labs are no longer registered. The game loads four CSVs in `balance/` at runtime: costs, level budgets/objectives, rival formations and obstacles. Keep CSV IDs stable to preserve progression and session compatibility. 
+The original campaign contains `tutorial-01` (elimination/destruction), `tutorial-02` (escort-king), `tutorial-03` (capture-king) and `tutorial-04` (survive). New levels use the same CSV contract and are discovered by stable ID and `next_level_id`; the catalogue validates one connected linear chain and derives ordering/entry from links, not row order. No fixed count or production ID list. The runtime starts from the validated root, builds selected levels and resolves the successor of a saved encounter from the current catalogue. Keep CSV IDs stable to preserve progression and session compatibility. Independent synthetic QA fixtures remain separate. See [integration instructions](game/README.md#añadir-niveles-de-campaña-sin-modificar-código). 
 
 ## Mission king rules
 
-Only escort (`tutorial-02`) instantiates an extra `missionKing: true`, placed from `mission_king_x/y` in `balance/levels.csv`. It is player-controlled, predeployed, locked, free and never carried/evolved. Survival (`tutorial-04`) has no extra mission king and any active player unit can survive its configured rounds. Losing the ordinary king does not cause defeat. Notebook mission copy is derived from level victory rules and localized through `locales/texts.csv`.
+Every campaign escort mission (including `tutorial-02`) instantiates an extra `missionKing: true`, placed from `mission_king_x/y` in `balance/levels.csv`. It is player-controlled, predeployed, locked, free and never carried/evolved. Survival (`tutorial-04`) has no extra mission king and any active player unit can survive its configured rounds. Losing the ordinary king does not cause defeat. Notebook mission copy is derived from level victory rules and localized through `locales/texts.csv`.
 
 ## Arena encroachment
 After completed combat action #10 (configurable per campaign level in `balance/levels.csv`) each subsequent action causes one new permanent wall, unless standard victory has already occurred. Candidate walls must preserve legal actions for both sides, geometric connectivity between teams and an escort route. If both sides can move and none is valid the player loses and the current level restarts. If either side already lacks legal actions, defer new warnings and let the normal skip/draw lifecycle run; resume warnings when both can move. Dynamic obstacles and RNG seed live in `GameState` and session saves; AI resolves seeded closure exactly at every searched ply within its time budget. See `docs/BALANCE.md`.
@@ -181,7 +181,7 @@ In `capture-king`, player wins if enemy king is captured/destroyed; enemy wins o
 
 ## Temporary campaign playtest selector (PR #22 extension, 2026-11-11)
 
-- The former mechanics labs are retired from the registry. The notebook settings dropdown lists the four real campaign levels.
+- The former mechanics labs are retired from the registry. The legacy notebook settings dropdown lists the real campaign catalogue in link order.
 - `?level=tutorial-XX&lab=1` starts an isolated test run, using `balance/player-presets.csv` for the carried player band; normal campaign mode and `?level=tutorial-XX` still use real progression/session state.
 - `player` faction and `special` piece placeholders resolve dynamically to the selected playable faction, while recruit factions remain as configured.
 - The selected test roster remains in reserve for the standard budgeted three-wave deployment. Test results must not clear, overwrite or advance normal save/progression data.

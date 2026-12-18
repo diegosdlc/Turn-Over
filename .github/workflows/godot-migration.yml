@@ -58,6 +58,7 @@ jobs:
         run: |
           bash scripts/godot-strict.sh import godot --headless --path game --editor --import
           bash scripts/godot-strict.sh smoke godot --headless --path game --script res://tests/smoke_test.gd
+          bash scripts/godot-strict.sh campaign godot --headless --path game --script res://tests/campaign_catalogue_test.gd
           bash scripts/godot-strict.sh combat godot --headless --path game --script res://tests/combat_parity.gd
           bash scripts/godot-strict.sh deployment godot --headless --path game --script res://tests/deployment_parity.gd
           bash scripts/godot-strict.sh table godot --headless --path game --script res://tests/table_lab_smoke.gd

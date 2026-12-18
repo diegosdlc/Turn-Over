@@ -23,7 +23,8 @@ var qa_fixture := false
 var qa_ai_fixture := false
 var hud: Array[Control] = []
 var menu_save: Dictionary = {}
-const LEVEL_IDS = ["tutorial-01","tutorial-02","tutorial-03","tutorial-04"]
+const SYNTHETIC_VICTORIES = ["elimination","escort-king","capture-king","survive"]
+const OBJECTIVE_LABELS = ["Destrucción","Escolta","Captura","Supervivencia"]
 const FACTIONS = ["green","red","yellow"]
 const PROFILES = {"king":"king","queen":"queen","rook":"orthogonal","bishop":"diagonal","knight":"knight","pawn":"pawn"}
 
@@ -67,8 +68,15 @@ func _ready() -> void:
 	var top = HBoxContainer.new()
 	col.add_child(top)
 	mission = OptionButton.new()
-	for name in ["Destrucción","Escolta","Captura","Supervivencia"]:
-		mission.add_item(name)
+	# Campaign items follow validated links, not CSV row order or objective type.
+	qa_ai_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'ai'")
+	qa_fixture = qa_ai_fixture or (OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"))
+	if qa_fixture:
+		for label in OBJECTIVE_LABELS:
+			mission.add_item(label)
+	else:
+		for id in content.campaign_ids:
+			mission.add_item(content.levels[id].name)
 	mission.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mission.item_selected.connect(func(_i): start_new())
 	top.add_child(mission)
@@ -138,8 +146,6 @@ func _ready() -> void:
 	create_attack_menu()
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
 	hud.assign([settings,top,status,next_button,carry_label])
-	qa_ai_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'ai'")
-	qa_fixture = qa_ai_fixture or (OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"))
 	if qa_fixture:
 		reset_synthetic()
 	elif skip_start_menu:
@@ -148,7 +154,7 @@ func _ready() -> void:
 		for control in hud:
 			control.hide()
 		menu_save = Session.read(save_path)
-		if not menu_save.is_empty() and not LEVEL_IDS.has(menu_save.level.id):
+		if not menu_save.is_empty() and not content.is_campaign_level(menu_save.level.id):
 			menu_save = {}
 		board_3d.show_start_menu(not menu_save.is_empty())
 		call_deferred("report_table_after_layout")
@@ -243,6 +249,8 @@ func enter_game(action: String) -> void:
 		var saved := menu_save
 		invalidate_ai()
 		var saved_level: Dictionary = saved.level.duplicate(true)
+		# Preserve the encounter snapshot, but resolve progression from the current catalogue.
+		saved_level["nextLevelId"] = content.next_campaign_level(saved_level.id)
 		# Pre-AI save files retain their complete original board, but acquire the canonical AI config.
 		if not saved_level.has("ai"):
 			saved_level["ai"] = content.ai_config(saved_level.id)
@@ -262,7 +270,7 @@ func enter_game(action: String) -> void:
 		state.selectedId = null
 		carried = saved.carried
 		prior_band = saved.prior_band
-		mission.select(LEVEL_IDS.find(saved.level.id))
+		mission.select(content.campaign_ids.find(saved.level.id))
 		faction.select(saved.faction)
 		selected = null
 		pending = []
@@ -305,21 +313,26 @@ func start_new() -> void:
 	reset_lab()
 
 func next_level() -> void:
-	if not state.finished or state.turnResult.winner != "player" or not LEVEL_IDS.has(state.level.get("id")):
+	if state == null or not state.finished or state.turnResult == null or state.turnResult.winner != "player" or not content.is_campaign_level(state.level.get("id")):
 		return
-	var next = state.level.get("nextLevelId")
+	var next = content.next_campaign_level(state.level.get("id"))
 	if next == null:
 		return
 	carried = Campaign.next_band(state.units,state.level.id)
 	prior_band = carried.duplicate(true)
-	mission.select(LEVEL_IDS.find(next))
+	mission.select(content.campaign_ids.find(next))
 	reset_lab()
 
 func reset_lab() -> void:
 	if not content_ok:
 		status.text = "Error de CSV: "+content.error
 		return
-	var definition = content.build(LEVEL_IDS[mission.selected],FACTIONS[faction.selected],carried,false)
+	if qa_fixture:
+		reset_synthetic()
+		return
+	if mission.selected < 0 or mission.selected >= content.campaign_ids.size():
+		return
+	var definition = content.build(content.campaign_ids[mission.selected],FACTIONS[faction.selected],carried,false)
 	invalidate_ai()
 	definition["difficulty"] = ai_difficulty
 	state = State.new(definition)
@@ -331,7 +344,11 @@ func reset_lab() -> void:
 
 func prepare_tutorial_deck() -> void:
 	var id: String = state.level.id
-	var cards: Array = [{"title":"ui.welcome.eyebrow","body":"deck.welcome."+id.replace("-","_")}]
+	var welcome_key = "deck.welcome."+id.replace("-","_")
+	if not board_3d.book.texts.has(welcome_key):
+		# Generic objective copy for newly authored missions without custom narrative.
+		welcome_key = "deck.objective."+str(state.rules().victory)
+	var cards: Array = [{"title":"ui.welcome.eyebrow","body":welcome_key}]
 	if id == "tutorial-01":
 		cards.append_array([
 			{"title":"notebook.rules.deploy.title","body":"deck.tutorial.budget"},
@@ -347,7 +364,7 @@ func prepare_tutorial_deck() -> void:
 
 func reset_synthetic() -> void:
 	board_3d.deck.clear_cards()
-	var kind = ["elimination","escort-king","capture-king","survive"][mission.selected]
+	var kind = SYNTHETIC_VICTORIES[mission.selected]
 	var units = [piece("p-king","player","king",3,6,true),piece("p-queen","player","queen",4,6,true),piece("p-rook","player","rook",1,5),piece("p-bishop","player","bishop",5,5,true),piece("p-knight","player","knight",6,6),piece("p-pawn","player","pawn",2,4),piece("e-king","enemy","king",4,1,true),piece("e-queen","enemy","queen",3,1,true),piece("e-rook","enemy","rook",1,2,true),piece("e-bishop","enemy","bishop",5,2),piece("e-knight","enemy","knight",6,1),piece("e-pawn","enemy","pawn",2,3,true)]
 	if kind == "escort-king":
 		var escort = piece("mission","player","king",2,7)
@@ -359,7 +376,13 @@ func reset_synthetic() -> void:
 	pending = []
 	message = ""
 	if qa_ai_fixture:
-		state.level["ai"] = content.ai_config(LEVEL_IDS[mission.selected])
+		# This is a QA fixture; use a campaign profile with the same objective.
+		for id in content.campaign_ids:
+			if content.levels[id].victory == kind:
+				state.level["ai"] = content.ai_config(id)
+				break
+		if not state.level.has("ai") and not content.campaign_ids.is_empty():
+			state.level["ai"] = content.ai_config(content.campaign_ids[0])
 	EngineRules.resolve(state)
 	refresh()
 
@@ -519,14 +542,14 @@ func finish_wave() -> void:
 
 func update_deployment_ui() -> void:
 	board_3d.set_coin_confirmable(can_confirm_wave())
-	next_button.visible = LEVEL_IDS.has(state.level.get("id")) and state.finished and state.turnResult != null and state.turnResult.winner == "player" and state.level.get("nextLevelId") != null
+	next_button.visible = content.is_campaign_level(state.level.get("id")) and state.finished and state.turnResult != null and state.turnResult.winner == "player" and content.next_campaign_level(state.level.get("id")) != null
 	carry_label.text = ""
 	if not prior_band.is_empty():
 		var names = []
 		for u in prior_band:
 			names.append(u.pieceType+("+" if u.evolutionStage == "evolved" else ""))
 		carry_label.text = "Banda heredada: "+", ".join(names)
-	if state.finished and LEVEL_IDS.has(state.level.get("id")) and state.turnResult.winner == "player" and state.level.get("nextLevelId") == null:
+	if state.finished and content.is_campaign_level(state.level.get("id")) and state.turnResult.winner == "player" and content.next_campaign_level(state.level.get("id")) == null:
 		carry_label.text = "Campaña completada."
 
 func choose(kind: String) -> void:
@@ -668,7 +691,7 @@ func refresh() -> void:
 	if not message.is_empty():
 		status.text += "\n"+message
 	update_deployment_ui()
-	if not qa_fixture and not skip_start_menu and LEVEL_IDS.has(state.level.get("id")):
+	if not qa_fixture and not skip_start_menu and content.is_campaign_level(state.level.get("id")):
 		if not Session.write(state,carried,prior_band,faction.selected,save_path):
 			status.text += " · "+board_3d.book.tr_book("book.start.save_error")
 	call_deferred("report_table_after_layout")

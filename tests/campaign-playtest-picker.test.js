@@ -17,8 +17,8 @@ const sources = Object.fromEntries(Object.entries({
 }).map(([key, path]) => [key, readFileSync(new URL(path, import.meta.url), 'utf8')]));
 const campaign = ['tutorial-01', 'tutorial-02', 'tutorial-03', 'tutorial-04'];
 
-test('the reused lab dropdown lists exactly the four real campaign levels', () => {
-  assert.deepEqual(listMechanicLabs().map(level => level.id), campaign);
+test('the reused lab dropdown lists all real campaign levels in link order', () => {
+  assert.deepEqual(listMechanicLabs().map(level => level.id), BALANCE.campaignIds);
   assert.ok(campaign.every(id => getLevel(id)?.deployment?.mode === 'alternating'));
   assert.equal(getLevel('deployment-budget-lab'), null);
   assert.equal(getLevel('facing-lab'), null);

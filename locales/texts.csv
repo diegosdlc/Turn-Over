@@ -300,3 +300,7 @@
 "budget.round","Columna de ronda de despliegue.","RONDA {n}","ROUND {n}","Presupuesto 3D"
 "budget.max","Límite real de puntos por ronda.","MÁX. {n}","MAX. {n}","Presupuesto 3D"
 "budget.initial","Puntos rivales predesplegados, fuera de las rondas.","Inicial: {n}","Initial: {n}","Presupuesto 3D"
+"deck.objective.elimination","Mensaje genérico de objetivo para una misión sin bienvenida propia.","Captura o destruye toda la banda rival para ganar.","Capture or destroy the entire enemy band to win.","Cartas 3D"
+"deck.objective.escort-king","Mensaje genérico de objetivo para una misión sin bienvenida propia.","Escolta al Rey de misión hasta la fila {row}. Si lo capturan o destruyen, pierdes.","Escort the Mission King to row {row}. If captured or destroyed, you lose.","Cartas 3D"
+"deck.objective.capture-king","Mensaje genérico de objetivo para una misión sin bienvenida propia.","Captura o destruye al rey rival. Solo pierdes si eliminan toda tu banda.","Capture or destroy the enemy king. You lose only if your entire band is eliminated.","Cartas 3D"
+"deck.objective.survive","Mensaje genérico de objetivo para una misión sin bienvenida propia.","Resiste {rounds} rondas con alguna pieza activa o elimina antes a la banda rival.","Keep a piece active for {rounds} rounds or eliminate the enemy band first.","Cartas 3D"

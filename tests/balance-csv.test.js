@@ -18,14 +18,14 @@ const victories = ['elimination', 'escort-king', 'capture-king', 'survive'];
 const rivalFactions = ['red', 'yellow', 'red', 'yellow'];
 const statefulRoundCap = level => new GameState(level).deploymentRoundQuota('player');
 
-test('four campaign levels use CSV budgets, objectives, enemy formations and obstacle positions', () => {
-  assert.deepEqual(Object.values(BALANCE.levelDefinitions).filter(level => level.kind === 'campaign').map(level => level.id), ids);
+test('original tutorial levels preserve CSV budgets, objectives, formations and obstacle positions', () => {
+  assert.ok(ids.every(id => BALANCE.campaignIds.includes(id)));
   for (const [index, id] of ids.entries()) {
     const level = getLevel(id);
     assert.equal(level.rules.victory, victories[index]);
     assert.equal(level.teams.enemy, rivalFactions[index], id + ': faction');
     assert.ok(level.units.filter(unit => unit.team === 'enemy').every(unit => unit.faction === rivalFactions[index]), id + ': rival unit origins');
-    assert.equal(level.nextLevelId, ids[index + 1] ?? null);
+    assert.equal(level.nextLevelId, BALANCE.campaignIds[BALANCE.campaignIds.indexOf(id) + 1] ?? null);
     assert.equal(level.deployment.pointLimit, BALANCE.levelPointLimits[id]);
     assert.equal(level.deployment.pointLimit, [21, 24, 27, 24][index]);
     assert.equal(level.deployment.pointLimit % 3, 0);
@@ -35,7 +35,7 @@ test('four campaign levels use CSV budgets, objectives, enemy formations and obs
     assert.deepEqual(level.units.filter(unit => unit.team === 'enemy'), enemyBandForLevel(id));
     assert.deepEqual(level.boardElements, obstaclesForLevel(id));
     assert.equal(level.deployment.mode, 'alternating');
-    assert.equal(getNextLevel(level)?.id ?? null, ids[index + 1] ?? null);
+    assert.equal(getNextLevel(level)?.id ?? null, BALANCE.campaignIds[BALANCE.campaignIds.indexOf(id) + 1] ?? null);
     const occupied = new Set(level.units.filter(unit => unit.team === 'enemy').map(unit => unit.x + ',' + unit.y));
     assert.ok(level.boardElements.every(item => !item.blocking || !occupied.has(item.x + ',' + item.y)));
   }
@@ -94,4 +94,36 @@ test('invalid CSV headers, duplicated units and blocked formation squares are re
     'tutorial-03,enemy-bishop,bishop,red,south,base,5,0'
   ) }), /duplicada/);
   assert.throws(() => parseBalanceTables({ ...sources, obstacles: sources.obstacles.replace('tutorial-01,tutorial-blocker-c4,2,3','tutorial-01,tutorial-blocker-c4,5,0') }), /encima de formación/);
+});
+
+test('campaign catalogue accepts an added level and derives order from links', () => {
+  const terminal = BALANCE.campaignIds.at(-1), id = 'qa-catalogue-extension';
+  const lines = sources.levels.trimEnd().split('\n');
+  const terminalRow = lines.find(line => line.startsWith(terminal + ','));
+  const clone = terminalRow.split(',');
+  clone[0] = id;
+  clone[2] = 'QA extension';
+  clone[3] = '';
+  const linked = terminalRow.split(',');
+  linked[5] = id;
+  const extend = csv => csv.trimEnd() + '\n' + csv.split('\n').filter(line => line.startsWith(terminal + ','))
+    .map(line => id + line.slice(terminal.length)).join('\n') + '\n';
+  const edited = parseBalanceTables({
+    ...sources,
+    levels: [lines[0], clone.join(','), ...lines.slice(1).reverse().map(line => line === terminalRow ? linked.join(',') : line)].join('\n'),
+    enemies: extend(sources.enemies),
+    obstacles: extend(sources.obstacles),
+    playerPresets: extend(sources.playerPresets)
+  });
+  assert.deepEqual(edited.campaignIds, [...BALANCE.campaignIds, id]);
+  assert.equal(edited.levelDefinitions[terminal].nextLevelId, id);
+  assert.equal(edited.levelDefinitions[id].nextLevelId, null);
+  const relink = next => {
+    const row = terminalRow.split(',');
+    row[5] = next;
+    return sources.levels.replace(terminalRow, row.join(','));
+  };
+  assert.throws(() => parseBalanceTables({...sources, levels: relink('missing-level')}), /Siguiente nivel inválido/);
+  assert.throws(() => parseBalanceTables({...sources, levels: relink(BALANCE.campaignIds[0])}), /ciclos/);
+  assert.throws(() => parseBalanceTables({...sources, levels: sources.levels.trimEnd()+'\n'+clone.join(',')}), /único nivel inicial/);
 });

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { GameState } from '../src/core/GameState.js';
 import { isEvolved, moveProfileFor } from '../src/core/evolution.js';
 import { optionsFor } from '../src/core/rules.js';
+import { BALANCE } from '../src/content/balance.js';
 import { getLevel, listMechanicLabs } from '../src/content/levels/index.js';
 
 function pawn(overrides = {}) {
@@ -115,9 +116,7 @@ test('evolution remains active after the pawn leaves the evolution edge', () => 
 });
 
 test('the temporary playtest picker replaces all retired mechanics labs', () => {
-  assert.deepEqual(listMechanicLabs().map(lab => lab.id), [
-    'tutorial-01', 'tutorial-02', 'tutorial-03', 'tutorial-04'
-  ]);
+  assert.deepEqual(listMechanicLabs().map(lab => lab.id), BALANCE.campaignIds);
   for (const oldId of [
     'facing-lab', 'pawn-evolution-lab', 'deployment-budget-lab',
     'lab-victory-capture', 'lab-victory-escort', 'lab-victory-survive'

@@ -83,3 +83,15 @@ La campaña normal usa el rival enemigo automáticamente, incluidas las oleadas 
 - Minimax alfa-beta con profundización iterativa, puntuación por objetivo, límite temporal de 4 s y cesión por intervalos de 4 ms al render. El retardo CSV es un mínimo de tiempo de respuesta. Las búsquedas obsoletas se cancelan; no se guarda una búsqueda en curso.
 - En despliegue se prefiere la formación CSV, con alternativa legal cuando una celda está ocupada. Se respeta el presupuesto por oleada.
 - La selección por límite de nodos es reproducible para tests; la profundidad efectiva en producción depende del dispositivo. No se certifica equivalencia exacta de jugadas respecto de JavaScript sin fixtures diferenciales y pruebas de rendimiento.
+
+## Añadir niveles de campaña (sin modificar código)
+
+La campaña se descubre desde los CSV raíz. Para añadir una misión:
+
+1. Añadir a `balance/levels.csv` una fila `kind=campaign` con ID único y los parámetros del objetivo, presupuesto y perfil IA. Dejar `next_level_id` vacío si es el nuevo final.
+2. Enlazar la misión anterior a ese ID en `next_level_id`. La raíz y el orden se deducen de la cadena; no importa el orden de las filas.
+3. Añadir las piezas rivales en `balance/enemy-formations.csv`, los obstáculos (si los hay) en `balance/obstacles.csv` y una reserva de prueba válida en `balance/player-presets.csv`, siempre usando el mismo ID.
+4. Opcionalmente añadir traducción del nombre y `deck.welcome.<id con guiones bajos>` en `locales/texts.csv`. Sin bienvenida propia se muestra el objetivo genérico.
+5. Regenerar contenido con `python3 scripts/stage-godot-content.py` y ejecutar las comprobaciones. CI valida también un nivel adicional y la continuidad desde una partida antigua.
+
+No editar `game/staged/`. No renombrar IDs que puedan existir en guardados. El gestor admite una cadena lineal conexa de longitud variable, no ramas narrativas todavía. Al cargar una partida, el enlace al próximo encuentro se toma del catálogo actual sin alterar el estado de combate guardado. El editor visual y sus borradores aislados serán un cambio posterior.

@@ -1,6 +1,6 @@
 # Turn Over — Current Work
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ## Project naming
 
@@ -269,3 +269,7 @@ Removed floating pending/read labels and added staggered deck entrance. Both bud
 ### Captured piece miniatures
 
 Replace colored capture discs with miniatures of the actual authored pieces, preserving faction, team and evolution appearance. Place up to four at corners; larger groups form a scaled perimeter line on the same square. Non-interactive and removed on rescue/destruction/reset. Added capture and multi-prisoner checks; CI and visual validation pending.
+
+### Extensible campaign catalogue
+
+Owner requested new campaign encounters without engine changes. Removed exactly-four validation and fixed production IDs; CSV links now determine root, order and terminal. Validate a connected, cycle-free chain; new missions reuse combat, AI, deployment and briefing fallback. Existing completed saves resolve a newly added successor and carry their band forward. The original four levels are unchanged. Godot headless, JS regression and temporary fifth-level integration passed locally. Browser Pages CI and device confirmation remain pending. The visual level editor and narrative branches are separate future changes. See OpenSpec `extensible-campaign` and game/README.md.

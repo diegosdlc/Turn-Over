@@ -186,7 +186,7 @@ func _run() -> void:
 			quit(1)
 			return
 	# Direct mission selection starts a fresh band at that mission; victory carries it forward.
-	lab.mission.select(1)
+	lab.mission.select(lab.content.campaign_ids.find("tutorial-02"))
 	lab.start_new()
 	if lab.state.level.id != "tutorial-02" or lab.state.phase != "deployment" or not lab.carried.is_empty():
 		push_error("Direct mission selection does not start the selected campaign encounter")
@@ -205,7 +205,7 @@ func _run() -> void:
 		quit(1)
 		return
 	lab.next_level()
-	if lab.state.level.id != "tutorial-03" or not equal(lab.carried,expected_band) or lab.state.phase != "deployment":
+	if lab.state.level.id != content.next_campaign_level("tutorial-02") or not equal(lab.carried,expected_band) or lab.state.phase != "deployment":
 		push_error("Campaign continuation did not carry the band into the next mission")
 		quit(1)
 		return

@@ -1,9 +1,9 @@
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {getLevel} from '../src/content/levels/index.js';
-import {playerPresetBandForLevel} from '../src/content/balance.js';
+import {BALANCE,playerPresetBandForLevel} from '../src/content/balance.js';
 import {GameState} from '../src/core/GameState.js';
 import assert from 'node:assert/strict';
-const ids=['tutorial-01','tutorial-02','tutorial-03','tutorial-04'];
+const ids=BALANCE.campaignIds;
 const factions=['green','red','yellow'];
 const snap=s=>structuredClone(Object.fromEntries(['units','boardElements','teamEvolution','phase','currentTurn','roundsElapsed','deploymentMode','deploymentRound','deploymentTurn','deploymentCommittedIds','initialEnemyDeploymentIds','selectedId'].map(k=>[k,s[k]])));
 const fixtures=[];

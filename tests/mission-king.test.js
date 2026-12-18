@@ -115,8 +115,7 @@ test('invalid mission king coordinates are rejected by balance CSV validator', (
       'tutorial-02,campaign,Nivel 2 · Escolta,level.tutorial_02,escort-king,tutorial-03,24,0,,6,0.02,1000,2,5')
   }), /Rey de misión inválido/);
   assert.throws(() => parseBalanceTables({
-    ...files, levels: files.levels.replace('tutorial-04,campaign,Nivel 4 · Supervivencia,level.tutorial_04,survive,,24,,20,10,0,2000,,,10,4,aggressive',
-      'tutorial-04,campaign,Nivel 4 · Supervivencia,level.tutorial_04,survive,,24,,20,10,0,2000,2,7,10,4,aggressive')
+    ...files, levels: files.levels.replace(/^(tutorial-04,campaign,[^\n]*?,survive,[^,]*,24,,20,10,0,2000),,,/m, '$1,2,7,')
   }), /Rey de misión inválido/);
 });
 

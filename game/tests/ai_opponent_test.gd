@@ -22,7 +22,7 @@ func _run() -> void:
 		return
 	if not require(content.ai_profiles.size()==5,"Five tactical profiles"):
 		return
-	for id in ["tutorial-01","tutorial-02","tutorial-03","tutorial-04"]:
+	for id in content.campaign_ids:
 		var definition: Dictionary = content.build(id,"green")
 		var cfg: Dictionary = definition.ai
 		if not require(cfg.depth>0 and content.ai_profiles.has(cfg.profileId),"Configured level AI "+id):
