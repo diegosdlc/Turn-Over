@@ -52,7 +52,8 @@ var saved_camera_rotation := Vector3.ZERO
 var saved_camera_size := 0.0
 # Book views use real perspective; transitions retain a matched orthographic
 # framing so gameplay zoom/pan can be restored without changing its projection.
-const BOOK_ROTATION := Vector3(-65,0,0)
+# A slightly shallower pitch reveals the coin rims without sacrificing readable pages.
+const BOOK_ROTATION := Vector3(-58,0,0)
 const BOOK_DISTANCE := 10.5
 const RETURN_RADIUS := 0.53
 var return_available := false

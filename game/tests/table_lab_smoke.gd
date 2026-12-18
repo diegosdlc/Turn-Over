@@ -37,6 +37,9 @@ func _run() -> void:
 		if not coin.position.is_equal_approx(target) or not coin.rotation.is_zero_approx() or target.z-0.56 <= 2.19 or not is_equal_approx(target.y,0.075):
 			fail("Menu coin rests on the table beyond the closed cover")
 			return
+	if not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-58,0,0)):
+		fail("Start menu uses a slightly shallower camera to reveal the coin rims")
+		return
 	# Verify the extremities of the closed book, bookmarks and coin row stay framed.
 	var initial_window: Vector2i = root.size
 	for dimensions in [Vector2i(1280,720),Vector2i(640,960),Vector2i(390,844)]:
@@ -312,6 +315,24 @@ func _run() -> void:
 	if not menu_board.return_enabled() or not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position) or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 		fail("Return coin enables only in the reading view")
 		return
+	if not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-58,0,0)):
+		fail("Reading view shares the slightly shallower menu camera")
+		return
+	# The open pages, physical bookmarks and the return coin must fit together.
+	for dimensions in [Vector2i(1280,720),Vector2i(640,960),Vector2i(390,844)]:
+		root.size = dimensions
+		await process_frame
+		await process_frame
+		await process_frame
+		for point in [Vector3(-2.73,0.245,-2.19),Vector3(-2.73,0.245,2.19),Vector3(3.79,0.30,-1.75),Vector3(3.79,0.30,2.1),Vector3(1.34,0.075,3.48)]:
+			var projected: Vector2 = menu_board.camera.unproject_position(menu_board.book.to_global(point))
+			if not Rect2(Vector2.ZERO,Vector2(menu_board.view.size)).has_point(projected):
+				fail("Reading view and return coin framing across aspect ratios")
+				return
+	root.size = initial_window
+	await process_frame
+	await process_frame
+	await process_frame
 	menu_board.tap_cell(menu_board.project_return_coin())
 	await create_timer(0.20).timeout
 	if not menu_board.book_transition or not menu_board.return_available or menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position):
