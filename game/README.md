@@ -95,3 +95,7 @@ La campaña se descubre desde los CSV raíz. Para añadir una misión:
 5. Regenerar contenido con `python3 scripts/stage-godot-content.py` y ejecutar las comprobaciones. CI valida también un nivel adicional y la continuidad desde una partida antigua.
 
 No editar `game/staged/`. No renombrar IDs que puedan existir en guardados. El gestor admite una cadena lineal conexa de longitud variable, no ramas narrativas todavía. Al cargar una partida, el enlace al próximo encuentro se toma del catálogo actual sin alterar el estado de combate guardado. El editor visual y sus borradores aislados serán un cambio posterior.
+
+## Physical speaker
+
+The editable speaker scene is `res://render/table_speaker.tscn` at `TableProps/Left/Speaker`, above the notebook. Tap its cone to mute/resume music; the −/+ keys adjust the volume in five steps, with zero muting. Raising the volume from zero resumes playback, and the five lamps and mute symbol reflect the notebook's audio state. The original book/menu pitch is restored to −65°; gameplay camera and music asset remain unchanged. The speaker is a fixed table prop, accessible wherever it is in view, with world-space ray picking shared by mouse and touch. The notebook and speaker use one audio controller; the initial music setting remains off and audio settings are session-local.

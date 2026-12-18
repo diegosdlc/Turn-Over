@@ -36,6 +36,7 @@ var view: SubViewport
 var world: Node3D
 var camera: Camera3D
 var book: Node3D
+var speaker: Node3D
 var deck: Node3D
 var budget_cards: Array[Node3D] = []
 var focused_budget: Node3D
@@ -52,8 +53,7 @@ var saved_camera_rotation := Vector3.ZERO
 var saved_camera_size := 0.0
 # Book views use real perspective; transitions retain a matched orthographic
 # framing so gameplay zoom/pan can be restored without changing its projection.
-# A slightly shallower pitch reveals the coin rims without sacrificing readable pages.
-const BOOK_ROTATION := Vector3(-58,0,0)
+const BOOK_ROTATION := Vector3(-65,0,0)
 const BOOK_DISTANCE := 10.5
 const RETURN_RADIUS := 0.53
 var return_available := false
@@ -116,6 +116,9 @@ func _ready() -> void:
 	camera = world.get_node("Camera3D")
 	book = world.get_node("TableProps/Left/Notebook")
 	book_home = book.global_transform
+	speaker = world.get_node("TableProps/Left/Speaker")
+	speaker.setup(book)
+	book.music_changed.connect(func(): camera_changed.emit())
 	deck = world.get_node("TableProps/Left/MessageDeck")
 	deck.setup(self,book)
 	for name in ["EnemyBudget","PlayerBudget"]:
@@ -761,6 +764,10 @@ func tap_cell(local: Vector2) -> void:
 		return
 	if Rect2(Vector2.ZERO,size).has_point(local) and initialized:
 		var uv := local/size*Vector2(view.size)
+		var speaker_action: String = speaker.action_at(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+		if not speaker_action.is_empty():
+			speaker.activate(speaker_action)
+			return
 		if start_menu and not book_focused:
 			var action: String = book.menu_hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 			if action in ["rules","options"]:
@@ -1057,6 +1064,9 @@ func leave_start_menu(deployment: bool) -> void:
 	update_return_style()
 	fit_camera()
 	camera_changed.emit()
+
+func project_speaker(action: String) -> Vector2:
+	return camera.unproject_position(speaker.action_point(action))/Vector2(view.size)*size
 
 func project_menu(id: String) -> Vector2:
 	return camera.unproject_position(book.menu_point(id))/Vector2(view.size)*size

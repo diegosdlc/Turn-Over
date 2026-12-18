@@ -1,10 +1,11 @@
-[gd_scene load_steps=48 format=3]
+[gd_scene load_steps=49 format=3]
 
 [ext_resource type="PackedScene" path="res://render/turn_coin.tscn" id="1_turn_coin"]
 
 [ext_resource type="PackedScene" path="res://render/table_book.tscn" id="2_book"]
 [ext_resource type="PackedScene" path="res://render/message_deck.tscn" id="3_deck"]
 [ext_resource type="PackedScene" path="res://render/budget_card.tscn" id="4_budget"]
+[ext_resource type="PackedScene" path="res://render/table_speaker.tscn" id="5_speaker"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -1195,6 +1196,9 @@ mesh = SubResource("BoxMesh_41")
 position = Vector3(-10, -0.275, 0)
 
 [node name="Notebook" parent="TableProps/Left" instance=ExtResource("2_book")]
+
+[node name="Speaker" parent="TableProps/Left" instance=ExtResource("5_speaker")]
+position = Vector3(1.34, 0, -2.95)
 
 [node name="MessageDeck" parent="TableProps/Left" instance=ExtResource("3_deck")]
 position = Vector3(4.4, 0, 1.15)

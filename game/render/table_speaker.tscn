@@ -1,0 +1,139 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://render/table_speaker.gd" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="Wood"]
+albedo_color = Color(0.30, 0.17, 0.10, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Leather"]
+albedo_color = Color(0.17, 0.13, 0.10, 1)
+roughness = 0.93
+
+[sub_resource type="StandardMaterial3D" id="Brass"]
+albedo_color = Color(0.70, 0.48, 0.24, 1)
+roughness = 0.58
+
+[sub_resource type="StandardMaterial3D" id="Cone"]
+albedo_color = Color(0.10, 0.09, 0.08, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Button"]
+albedo_color = Color(0.77, 0.63, 0.40, 1)
+roughness = 0.78
+
+[sub_resource type="BoxMesh" id="Case"]
+material = SubResource("Wood")
+size = Vector3(2.34, 0.26, 1.08)
+
+[sub_resource type="BoxMesh" id="Inset"]
+material = SubResource("Leather")
+size = Vector3(2.20, 0.055, 0.94)
+
+[sub_resource type="CylinderMesh" id="Rim"]
+material = SubResource("Brass")
+top_radius = 0.405
+bottom_radius = 0.425
+height = 0.065
+radial_segments = 24
+
+[sub_resource type="CylinderMesh" id="Driver"]
+material = SubResource("Cone")
+top_radius = 0.345
+bottom_radius = 0.365
+height = 0.057
+radial_segments = 24
+
+[sub_resource type="CylinderMesh" id="DustCap"]
+material = SubResource("Leather")
+top_radius = 0.20
+bottom_radius = 0.22
+height = 0.025
+radial_segments = 24
+
+[sub_resource type="BoxMesh" id="Key"]
+material = SubResource("Button")
+size = Vector3(0.48, 0.065, 0.48)
+
+[sub_resource type="BoxMesh" id="Lamp"]
+material = SubResource("Brass")
+size = Vector3(0.14, 0.022, 0.075)
+
+[node name="Speaker" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Case" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.13, 0)
+mesh = SubResource("Case")
+
+[node name="Face" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.27, 0)
+mesh = SubResource("Inset")
+
+[node name="BrassRim" type="MeshInstance3D" parent="."]
+position = Vector3(-0.56, 0.31, 0)
+mesh = SubResource("Rim")
+
+[node name="SpeakerCone" type="MeshInstance3D" parent="."]
+position = Vector3(-0.56, 0.325, 0)
+mesh = SubResource("Driver")
+
+[node name="DustCap" type="MeshInstance3D" parent="."]
+position = Vector3(-0.56, 0.35, 0)
+mesh = SubResource("DustCap")
+
+[node name="SoundSymbol" type="Label3D" parent="."]
+position = Vector3(-0.56, 0.365, 0)
+rotation_degrees = Vector3(-90, 0, 0)
+pixel_size = 0.009
+font_size = 34
+outline_size = 0
+text = "×"
+
+[node name="DownButton" type="MeshInstance3D" parent="."]
+position = Vector3(0.32, 0.30, 0.12)
+mesh = SubResource("Key")
+
+[node name="UpButton" type="MeshInstance3D" parent="."]
+position = Vector3(0.89, 0.30, 0.12)
+mesh = SubResource("Key")
+
+[node name="DownLabel" type="Label3D" parent="."]
+position = Vector3(0.32, 0.337, 0.12)
+rotation_degrees = Vector3(-90, 0, 0)
+modulate = Color(0.18, 0.12, 0.08, 1)
+pixel_size = 0.012
+font_size = 30
+outline_size = 0
+text = "−"
+
+[node name="UpLabel" type="Label3D" parent="."]
+position = Vector3(0.89, 0.337, 0.12)
+rotation_degrees = Vector3(-90, 0, 0)
+modulate = Color(0.18, 0.12, 0.08, 1)
+pixel_size = 0.012
+font_size = 30
+outline_size = 0
+text = "+"
+
+[node name="Levels" type="Node3D" parent="."]
+
+[node name="Level1" type="MeshInstance3D" parent="Levels"]
+position = Vector3(0.22, 0.31, -0.31)
+mesh = SubResource("Lamp")
+
+[node name="Level2" type="MeshInstance3D" parent="Levels"]
+position = Vector3(0.42, 0.31, -0.31)
+mesh = SubResource("Lamp")
+
+[node name="Level3" type="MeshInstance3D" parent="Levels"]
+position = Vector3(0.62, 0.31, -0.31)
+mesh = SubResource("Lamp")
+
+[node name="Level4" type="MeshInstance3D" parent="Levels"]
+position = Vector3(0.82, 0.31, -0.31)
+mesh = SubResource("Lamp")
+
+[node name="Level5" type="MeshInstance3D" parent="Levels"]
+position = Vector3(1.02, 0.31, -0.31)
+mesh = SubResource("Lamp")

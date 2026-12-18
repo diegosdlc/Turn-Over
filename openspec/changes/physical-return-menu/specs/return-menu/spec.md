@@ -9,4 +9,4 @@ The gameplay notebook SHALL display a localized physical return coin on the tabl
 Activating the coin SHALL persist the campaign and smoothly transition the same camera to the closed-cover start menu. If saving fails, the current game SHALL remain active. Gameplay input SHALL be blocked during the transition. Loading SHALL restore the saved encounter and deployment or combat state without starting a new campaign.
 
 ### Requirement: Volumetric notebook view
-The start and reading views SHALL share a gently inclined perspective camera that reveals the coin rims while preserving readable pages and full framing across supported aspect ratios, and use physical bookmark meshes. The gameplay camera SHALL recover its previous orthographic framing on closing the notebook. Page and coin input SHALL use world-space ray picking.
+The start and reading views SHALL share the original inclined perspective camera, preserving readable pages and full framing across supported aspect ratios, and use physical bookmark meshes. The gameplay camera SHALL recover its previous orthographic framing on closing the notebook. Page and coin input SHALL use world-space ray picking.

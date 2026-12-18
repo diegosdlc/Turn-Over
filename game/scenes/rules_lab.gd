@@ -706,6 +706,13 @@ func report_table_after_layout() -> void:
 	if is_inside_tree():
 		report_table_web()
 
+func speaker_diagnostics() -> Dictionary:
+	var points := {}
+	for action in ["mute","down","up"]:
+		var point: Vector2 = board_3d.get_global_rect().position+board_3d.project_speaker(action)
+		points[action] = [point.x,point.y]
+	return {"points":points,"enabled":board_3d.book.music_enabled,"level":board_3d.book.music_level}
+
 func report_table_web() -> void:
 	if not OS.has_feature("web") or board_3d == null or not board_3d.initialized or board_3d.size.x <= 0 or board_3d.size.y <= 0:
 		return
@@ -718,6 +725,7 @@ func report_table_web() -> void:
 			menu_points[id] = [point.x,point.y]
 		var dimensions := get_viewport().get_visible_rect().size
 		var menu_data := {"ready":true,"start_menu":true,"width":dimensions.x,"height":dimensions.y,"menu_points":menu_points,"load_enabled":not menu_save.is_empty(),"options_open":board_3d.book_focused}
+		menu_data["speaker"] = speaker_diagnostics()
 		menu_data["book_open"] = board_3d.book_focused
 		menu_data["book_section"] = board_3d.book.section
 		menu_data["book_page"] = board_3d.book.page
@@ -754,6 +762,7 @@ func report_table_web() -> void:
 	for id in board_3d.reserve_positions:
 		var point: Vector2 = bounds.position+board_3d.project_reserve(id)
 		reserves[id] = {"point":[point.x,point.y],"editable":board_3d.deployment_info.get(id,{}).get("editable",false)}
+	data["speaker"] = speaker_diagnostics()
 	data["reserves"] = reserves
 	var coin_point: Vector2 = bounds.position+board_3d.project_coin()
 	data["coin"] = {"point":[coin_point.x,coin_point.y],"confirmable":board_3d.turn_coin.confirmable,"motion":board_3d.turn_coin.motion}

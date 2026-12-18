@@ -22,6 +22,7 @@ var menu_coins: Node3D
 var menu_tabs: Node3D
 var menu_labels: Dictionary = {}
 signal language_changed
+signal music_changed
 signal content_changed
 signal difficulty_changed(value: String)
 const DIFFICULTIES = ["easy","normal","hard"]
@@ -47,6 +48,12 @@ var turn_front: MeshInstance3D
 var turn_back: MeshInstance3D
 const PAGE_FLIP_DURATION := 0.62
 var music: AudioStreamPlayer
+const MUSIC_MAX_LEVEL := 5
+const MUSIC_DEFAULT_LEVEL := 3
+const MUSIC_DEFAULT_DB := -16.0
+var music_enabled := false
+var music_level := MUSIC_DEFAULT_LEVEL
+var last_music_level := MUSIC_DEFAULT_LEVEL
 var motion: Tween
 @onready var cover: Node3D = $Cover
 @onready var left_base: Node3D = $LeftBase
@@ -75,8 +82,11 @@ func _ready() -> void:
 	hide_turn_pages()
 	music = AudioStreamPlayer.new()
 	music.stream = load("res://staged/music.mp3")
-	music.volume_db = -16.0
-	music.finished.connect(func(): music.play())
+	music.volume_db = MUSIC_DEFAULT_DB
+	music.finished.connect(func():
+		if music_enabled:
+			music.play()
+	)
 	add_child(music)
 
 func make_paper_viewport() -> SubViewport:
@@ -344,7 +354,7 @@ func redraw() -> void:
 			label_at(tr_book("ai.difficulty.hint"),Vector2(555,495),Vector2(450,210),25)
 		else:
 			label_at(tr_book("book.music"),Vector2(555,75),Vector2(450,70),38)
-			label_at(tr_book("book.on" if music.playing else "book.off"),Vector2(555,160),Vector2(450,86),32,true)
+			label_at(tr_book("book.on" if music_enabled else "book.off"),Vector2(555,160),Vector2(450,86),32,true)
 			targets["music"] = Rect2(555,160,450,86)
 			label_at(tr_book("book.options.note"),Vector2(555,500),Vector2(450,180),27)
 	label_at("%d / %d" % [page+1,page_count()],Vector2(655,750),Vector2(250,65),28,true)
@@ -381,17 +391,41 @@ func activate(point: Vector2) -> void:
 			difficulty_changed.emit(difficulty)
 			redraw()
 		elif id == "music":
-			if music.playing:
-				music.stop()
-			else:
-				music.play()
-			redraw()
+			toggle_music()
 		return
 	if point.x < 520:
 		change_page(-1)
 	elif point.x < 1040:
 		change_page(1)
 
+
+# One audio controller for the physical speaker and notebook settings.
+func toggle_music() -> void:
+	if not music_enabled and music_level == 0:
+		music_level = last_music_level
+	music_enabled = not music_enabled
+	apply_music_state()
+
+func adjust_music_level(delta: int) -> void:
+	music_level = clampi(music_level+delta,0,MUSIC_MAX_LEVEL)
+	if music_level > 0:
+		last_music_level = music_level
+	music_enabled = music_level > 0
+	apply_music_state()
+
+func apply_music_state() -> void:
+	if music_enabled:
+		music.volume_db = MUSIC_DEFAULT_DB+linear_to_db(float(music_level)/MUSIC_DEFAULT_LEVEL)
+		music.stream_paused = false
+		if not music.playing:
+			music.play()
+	else:
+		# Pause rather than restart the track when the speaker is unmuted.
+		if music.playing:
+			music.stream_paused = true
+	if opened and section == "options" and page == 1 and not busy:
+		redraw()
+	music_changed.emit()
 
 func menu_label(parent: Node3D, at: Vector3, value: String, ink: Color, pixel: float, font: int) -> Label3D:
 	var label := Label3D.new()

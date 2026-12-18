@@ -24,7 +24,8 @@ func _run() -> void:
 		return
 	menu_board.tap_cell(menu_board.project_menu("new"))
 	menu_board.tap_cell(menu_board.project_menu("rules"))
-	if menu.state != null or menu_board.book_focused:
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
+	if menu.state != null or menu_board.book_focused or menu_board.book.music_enabled:
 		fail("Start intro rejects menu actions")
 		return
 	await create_timer(2.5).timeout
@@ -37,8 +38,8 @@ func _run() -> void:
 		if not coin.position.is_equal_approx(target) or not coin.rotation.is_zero_approx() or target.z-0.56 <= 2.19 or not is_equal_approx(target.y,0.075):
 			fail("Menu coin rests on the table beyond the closed cover")
 			return
-	if not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-58,0,0)):
-		fail("Start menu uses a slightly shallower camera to reveal the coin rims")
+	if not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-65,0,0)):
+		fail("Start menu restores the original camera pitch")
 		return
 	# Verify the extremities of the closed book, bookmarks and coin row stay framed.
 	var initial_window: Vector2i = root.size
@@ -52,6 +53,9 @@ func _run() -> void:
 			if not Rect2(Vector2.ZERO,Vector2(menu_board.view.size)).has_point(projected):
 				fail("Start menu framing across aspect ratios")
 				return
+		if not speaker_framed(menu_board):
+			fail("Speaker stays fully framed in the start menu")
+			return
 	root.size = initial_window
 	await process_frame
 	await process_frame
@@ -61,6 +65,24 @@ func _run() -> void:
 	if menu_board.book_focused or menu.state != null:
 		fail("Mission and unavailable load are locked")
 		return
+	# Speaker is a fixed table prop, not part of the animated notebook or board.
+	var speaker_home: Vector3 = menu_board.speaker.global_position
+	if menu_board.speaker.get_parent() == menu_board.book or menu_board.speaker.position.z+menu_board.speaker.HALF_DEPTH >= -2.19:
+		fail("Speaker sits separately above the notebook")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
+	if not menu_board.book.music_enabled or not menu_board.book.music.playing or menu_board.book.music_level != 3 or menu_board.speaker.sound_symbol.text != "♪":
+		fail("Speaker unmutes the shared music controller")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("up"))
+	if menu_board.book.music_level != 4 or menu_board.book.music.volume_db <= -16.0:
+		fail("Speaker raises actual music volume")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("down"))
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
+	if menu_board.book.music_enabled or not menu_board.book.music.stream_paused or menu_board.book.music_level != 3 or menu_board.speaker.sound_symbol.text != "×" or menu_board.book_focused or menu.state != null:
+		fail("Mute preserves volume and does not activate the menu")
+		return
 	# A tap on the leather cover itself opens basic rules.
 	var cover_center: Vector3 = menu_board.book.to_global(Vector3(1.34,0.32,0))
 	var cover_point: Vector2 = menu_board.camera.unproject_position(cover_center)/Vector2(menu_board.view.size)*menu_board.size
@@ -69,6 +91,11 @@ func _run() -> void:
 	if not menu_board.book_focused or menu_board.book.section != "rules" or not menu_board.book.targets.has("rules") or not menu_board.book.targets.has("options") or menu_board.book.targets.has("mission"):
 		fail("Basic rules available in start notebook")
 		return
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
+	if not menu_board.book_focused or not menu_board.book.music_enabled or menu_board.book.music.stream_paused or not menu_board.speaker.global_position.is_equal_approx(speaker_home):
+		fail("Speaker works in reading view without closing the notebook")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
 	var first_ink: Texture2D = menu_board.book.surface.get_texture()
 	menu_board.book.change_page(1)
 	await create_timer(0.20).timeout
@@ -103,6 +130,22 @@ func _run() -> void:
 	if not menu_board.book_focused or menu_board.book.section != "options" or not menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
 		fail("Start notebook options remain available")
 		return
+	menu_board.book.change_page(1)
+	await create_timer(0.75).timeout
+	menu_board.tap_cell(book_point(menu_board,Vector2(780,203)))
+	if not menu_board.book.music_enabled or menu_board.speaker.sound_symbol.text != "♪":
+		fail("Notebook music control updates the speaker")
+		return
+	for i in 3:
+		menu_board.tap_cell(menu_board.project_speaker("down"))
+	if menu_board.book.music_enabled or menu_board.book.music_level != 0:
+		fail("Speaker volume is clamped at zero and mutes")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("up"))
+	if not menu_board.book.music_enabled or menu_board.book.music_level != 1 or not menu_board.book_focused:
+		fail("Raising volume from zero restores music without closing options")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
 	menu_board.tap_cell(menu_board.project_menu("new"))
@@ -305,6 +348,18 @@ func _run() -> void:
 	if not menu_board.return_available or menu_board.return_enabled():
 		fail("Return coin is present but disabled outside the reading view")
 		return
+	var speaker_touch: Vector2 = menu_board.project_speaker("mute")
+	var press := InputEventScreenTouch.new()
+	press.index = 9
+	press.pressed = true
+	press.position = speaker_touch
+	menu_board.handle_touch(press,speaker_touch)
+	press.pressed = false
+	menu_board.handle_touch(press,speaker_touch)
+	if not menu_board.book.music_enabled or menu.state.snapshot() != expected or menu_board.book_focused:
+		fail("Speaker touch works in overview without changing the campaign")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
 	menu_board.tap_cell(menu_board.project_return_coin())
 	menu.return_to_menu()
 	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.snapshot() != expected:
@@ -315,8 +370,8 @@ func _run() -> void:
 	if not menu_board.return_enabled() or not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position) or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 		fail("Return coin enables only in the reading view")
 		return
-	if not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-58,0,0)):
-		fail("Reading view shares the slightly shallower menu camera")
+	if not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-65,0,0)):
+		fail("Reading view shares the original menu camera pitch")
 		return
 	# The open pages, physical bookmarks and the return coin must fit together.
 	for dimensions in [Vector2i(1280,720),Vector2i(640,960),Vector2i(390,844)]:
@@ -329,6 +384,9 @@ func _run() -> void:
 			if not Rect2(Vector2.ZERO,Vector2(menu_board.view.size)).has_point(projected):
 				fail("Reading view and return coin framing across aspect ratios")
 				return
+		if not speaker_framed(menu_board):
+			fail("Speaker stays fully framed in the reading view")
+			return
 	root.size = initial_window
 	await process_frame
 	await process_frame
@@ -782,6 +840,14 @@ func _run() -> void:
 		return
 	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
+
+func speaker_framed(board) -> bool:
+	for x in [-board.speaker.HALF_WIDTH,board.speaker.HALF_WIDTH]:
+		for z in [-board.speaker.HALF_DEPTH,board.speaker.HALF_DEPTH]:
+			var point: Vector3 = board.speaker.to_global(Vector3(x,board.speaker.FACE_Y,z))
+			if not Rect2(Vector2.ZERO,Vector2(board.view.size)).has_point(board.camera.unproject_position(point)):
+				return false
+	return true
 
 func wait_transition(board) -> void:
 	while board.book_transition:
