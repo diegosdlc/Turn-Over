@@ -1,0 +1,2 @@
+# Design
+Reuse message_deck.gd's physical card construction, flight and gesture handling through instance dimensions and a reference-specific subclass. Keep a single card on the table, with a printed two-sided layout drawn through SubViewports. The card returns to its original location, not the mission deck discard pile. Integrate with the board's modal input gating and localization CSV. Position beside the player reserve on the right, and keep it available in combat.
