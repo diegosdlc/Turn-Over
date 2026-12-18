@@ -4,10 +4,10 @@ signal open_changed(active: bool)
 const INK := Color("#49392c")
 const PAPER := Color("#ebd8b0")
 const RED := Color("#994b3c")
-const WIDTH := 1.25
-const DEPTH := 1.7
+var card_width := 1.25
+var card_depth := 1.7
 const THICKNESS := 0.035
-const FACE_SIZE := Vector2(640,870)
+var face_size := Vector2(640,870)
 const TRAVEL := 0.42
 const READ_OFFSET := Vector3(0,0,2.0)
 const BODY_AREA := Vector2(538,520)
@@ -58,7 +58,7 @@ func create_card(data: Dictionary) -> Node3D:
 	model.name = "PhysicalCard"
 	model.set_meta("message",data)
 	add_child(model)
-	model.add_child(paper_box(Vector3(WIDTH,DEPTH,THICKNESS),PAPER.darkened(0.12)))
+	model.add_child(paper_box(Vector3(card_width,card_depth,THICKNESS),PAPER.darkened(0.12)))
 	make_quad(model,face_view,false)
 	make_quad(model,back_view,true)
 	model.get_node("Front").hide()
@@ -78,7 +78,7 @@ func paper_box(dimensions: Vector3,color: Color) -> MeshInstance3D:
 
 func make_face() -> SubViewport:
 	var surface := SubViewport.new()
-	surface.size = Vector2i(FACE_SIZE)
+	surface.size = Vector2i(face_size)
 	surface.disable_3d = true
 	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(surface)
@@ -86,7 +86,7 @@ func make_face() -> SubViewport:
 
 func make_quad(model: Node3D,surface: SubViewport,reverse: bool) -> void:
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(WIDTH,DEPTH)
+	mesh.size = Vector2(card_width,card_depth)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_texture = surface.get_texture()
@@ -124,7 +124,7 @@ func label_at(surface: SubViewport,at: Vector2,extent: Vector2,font_size: int,ce
 	return label
 
 func border(surface: SubViewport) -> void:
-	rect(surface,Vector2.ZERO,FACE_SIZE,PAPER)
+	rect(surface,Vector2.ZERO,face_size,PAPER)
 	rect(surface,Vector2(18,18),Vector2(604,834),INK)
 	rect(surface,Vector2(23,23),Vector2(594,824),PAPER)
 
@@ -354,7 +354,7 @@ func stack_at(origin: Vector3,direction: Vector3) -> String:
 			continue
 		var offset := READ_OFFSET if pile == "read" else Vector3.ZERO
 		var point = Plane(Vector3.UP,THICKNESS*items.size()).intersects_ray(local_origin,local_direction)
-		if point != null and absf(point.x-offset.x-0.012*(items.size()-1)) <= WIDTH*0.5+0.08 and absf(point.z-offset.z) <= DEPTH*0.5+0.08:
+		if point != null and absf(point.x-offset.x-0.012*(items.size()-1)) <= card_width*0.5+0.08 and absf(point.z-offset.z) <= card_depth*0.5+0.08:
 			return pile
 	return ""
 
@@ -365,8 +365,8 @@ func reading_transform() -> Transform3D:
 	var camera: Camera3D = board.camera
 	var aspect := float(board.view.size.x)/maxf(1.0,float(board.view.size.y))
 	var span: float = camera.size
-	var factor := minf(8.0,minf(span*0.78/DEPTH,span*aspect*0.82/WIDTH))
-	var distance := maxf(7.5,factor*DEPTH*0.65+1.0)
+	var factor := minf(8.0,minf(span*0.78/card_depth,span*aspect*0.82/card_width))
+	var distance := maxf(7.5,factor*card_depth*0.65+1.0)
 	var rotation_basis := camera.global_transform.basis*Basis.from_euler(Vector3(pitch,yaw,0))
 	return Transform3D(rotation_basis.scaled(Vector3.ONE*factor),camera.global_position-camera.global_transform.basis.z*distance)
 
@@ -463,7 +463,7 @@ func face_point(local: Vector2) -> Variant:
 	var origin := inverse*camera.project_ray_origin(uv)
 	var direction := inverse.basis*camera.project_ray_normal(uv)
 	var point = Plane(Vector3(0,0,1),0).intersects_ray(origin,direction)
-	if point == null or absf(point.x)>WIDTH*0.5 or absf(point.y)>DEPTH*0.5:
+	if point == null or absf(point.x)>card_width*0.5 or absf(point.y)>card_depth*0.5:
 		return null
 	return point
 
@@ -507,7 +507,7 @@ func pointer_up(id: int,local: Vector2,cancelled: bool = false) -> void:
 		yaw = 0.0
 		pitch = 0.0
 	else:
-		var face_uv := Vector2((point.x/WIDTH+0.5)*FACE_SIZE.x,(0.5-point.y/DEPTH)*FACE_SIZE.y)
+		var face_uv := Vector2((point.x/card_width+0.5)*face_size.x,(0.5-point.y/card_depth)*face_size.y)
 		if Rect2(previous.position,previous.size).has_point(face_uv):
 			navigate(-1)
 		elif Rect2(following.position,following.size).has_point(face_uv):

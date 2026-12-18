@@ -206,7 +206,7 @@ func on_camera_changed() -> void:
 func position_attack_menu() -> void:
 	if attack_menu == null:
 		return
-	if board_3d.deck.is_open() or is_instance_valid(board_3d.focused_budget) or board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
+	if board_3d.card_is_open() or is_instance_valid(board_3d.focused_budget) or board_3d.book_focused or board_3d.book_transition or pending.is_empty() or state == null or state.finished or state.phase != "play" or not board_3d.initialized:
 		attack_menu.hide()
 		return
 	var action: Dictionary = pending[0]
@@ -553,7 +553,7 @@ func update_deployment_ui() -> void:
 		carry_label.text = "Campaña completada."
 
 func choose(kind: String) -> void:
-	if board_3d.deck.is_open() or is_instance_valid(board_3d.focused_budget) or automatic_enemy_turn():
+	if board_3d.card_is_open() or is_instance_valid(board_3d.focused_budget) or automatic_enemy_turn():
 		return
 	for a in pending:
 		if a.kind == kind:
@@ -584,7 +584,7 @@ func change_difficulty(value: String) -> void:
 		refresh()
 
 func can_run_ai() -> bool:
-	return automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.deck.is_open() and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
+	return automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.card_is_open() and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
 
 func _process(_delta: float) -> void:
 	if not ai_busy and can_run_ai():
@@ -598,7 +598,7 @@ func run_enemy_turn() -> void:
 	var wave: int = current.deploymentRound
 	var phase: String = current.phase
 	var still_valid := func():
-		return is_inside_tree() and state == current and ai_generation == ticket and automatic_enemy_turn() and current.phase == phase and current.combatActionsCompleted == action_count and current.deploymentRound == wave and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.deck.is_open()
+		return is_inside_tree() and state == current and ai_generation == ticket and automatic_enemy_turn() and current.phase == phase and current.combatActionsCompleted == action_count and current.deploymentRound == wave and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.card_is_open()
 	if phase == "deployment":
 		# Placement uses the same quota and legal cells as manual deployment.
 		var ready: bool = EnemyDeploy.place_wave(current)

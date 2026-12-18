@@ -38,6 +38,7 @@ var camera: Camera3D
 var book: Node3D
 var speaker: Node3D
 var deck: Node3D
+var piece_reference: Node3D
 var budget_cards: Array[Node3D] = []
 var focused_budget: Node3D
 var book_home: Transform3D
@@ -127,6 +128,12 @@ func _ready() -> void:
 	book.music_changed.connect(func(): camera_changed.emit())
 	deck = world.get_node("TableProps/Left/MessageDeck")
 	deck.setup(self,book)
+	piece_reference = preload("res://render/piece_reference.gd").new()
+	piece_reference.name = "PieceReference"
+	world.get_node("TableProps/Right").add_child(piece_reference)
+	piece_reference.position = Vector3(-4.3,0,5.15)
+	piece_reference.setup(self,book)
+	piece_reference.open_changed.connect(func(active): budget_focus_changed.emit(active))
 	for name in ["EnemyBudget","PlayerBudget"]:
 		var card: Node3D = world.get_node("TableProps/Right/"+name)
 		card.setup(book)
@@ -179,7 +186,7 @@ func fit_camera() -> void:
 	camera.size = max(authored_camera_size,authored_camera_size*(12.8/10.3)/max(aspect,0.1))/zoom_factor
 
 func set_zoom_factor(factor: float) -> void:
-	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or (is_instance_valid(deck) and deck.is_open()):
+	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or card_is_open():
 		return
 	var next := clampf(factor, MIN_ZOOM, MAX_ZOOM)
 	if is_equal_approx(next, zoom_factor):
@@ -193,7 +200,7 @@ func adjust_zoom(direction: float) -> void:
 	set_zoom_factor(zoom_factor + ZOOM_STEP * direction)
 
 func set_pan_offset(offset: Vector2) -> void:
-	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or (is_instance_valid(deck) and deck.is_open()):
+	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or card_is_open():
 		return
 	var next := offset.clamp(-PAN_LIMIT,PAN_LIMIT)
 	if next.is_equal_approx(pan_offset):
@@ -397,6 +404,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 		reserve_positions.clear()
 		reset_view(0.70 if s.phase == "deployment" else 1.0)
 	book.set_state(s)
+	piece_reference.sync(s)
 	for card in budget_cards:
 		card.sync(s)
 	update_budget_visibility()
@@ -471,22 +479,6 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			signatures[u.id] = signature
 		node.rotation.y = PI if u.get("facing","north") == "south" else 0.0
 		node.scale = Vector3.ONE*(1.12 if in_reserve and u.id == selected else 1.0)
-		var cost_label: Label3D = node.get_node_or_null("ReserveCost")
-		if in_reserve:
-			if cost_label == null:
-				cost_label = Label3D.new()
-				cost_label.name = "ReserveCost"
-				cost_label.position = Vector3(0,1.08,0)
-				cost_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-				cost_label.font_size = 30
-				cost_label.outline_size = 8
-				cost_label.pixel_size = 0.006
-				node.add_child(cost_label)
-			cost_label.text = "%.2f pts" % float(entry.get("cost",0.0))
-			cost_label.modulate = Color("#f0d26c") if u.id == selected else (Color("#b9b1a2") if dimmed else Color.WHITE)
-			cost_label.show()
-		elif cost_label != null:
-			cost_label.hide()
 		if node.position.distance_to(dest)>0.001:
 			if tweens.has(u.id) and tweens[u.id].is_valid():
 				tweens[u.id].kill()
@@ -589,7 +581,7 @@ func project_reserve(id: String) -> Vector2:
 
 func begin_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
-	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or deck.is_open():
+	if start_menu or book_focused or book_transition or is_instance_valid(focused_budget) or card_is_open():
 		return
 	if is_animating() or coin_at(local) or deck_at(local) or is_instance_valid(budget_at(local)):
 		return
@@ -648,7 +640,7 @@ func book_plane_at(local: Vector2) -> Variant:
 	return null if hit == null else book_home.affine_inverse()*hit
 
 func update_book_view(factor: float,previous_anchor: Vector2,current_anchor: Vector2) -> void:
-	if not initialized or not book_focused or book_transition or book.busy or deck.is_open():
+	if not initialized or not book_focused or book_transition or book.busy or card_is_open():
 		return
 	var next := clampf(factor,BOOK_MIN_ZOOM,BOOK_MAX_ZOOM)
 	if is_equal_approx(next,book_zoom_factor) and (is_equal_approx(next,BOOK_MIN_ZOOM) or previous_anchor.is_equal_approx(current_anchor)):
@@ -697,7 +689,7 @@ func begin_camera_transition() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 
 func toggle_book() -> void:
-	if not initialized or book_transition or book.busy or deck.is_open() or is_instance_valid(focused_budget):
+	if not initialized or book_transition or book.busy or card_is_open() or is_instance_valid(focused_budget):
 		return
 	clear_piece_drag()
 	book_transition = true
@@ -755,7 +747,7 @@ func budget_camera_position(card: Node3D) -> Vector3:
 	return card.global_position+Vector3.UP*8.0
 
 func toggle_budget_focus(card: Node3D = null) -> void:
-	if not initialized or start_menu or book_focused or book_transition or deck.is_open():
+	if not initialized or start_menu or book_focused or book_transition or card_is_open():
 		return
 	var closing := is_instance_valid(focused_budget)
 	if not closing and (not is_instance_valid(card) or not card.visible):
@@ -787,10 +779,12 @@ func toggle_budget_focus(card: Node3D = null) -> void:
 	)
 
 func update_budget_visibility() -> void:
+	piece_reference.visible = not start_menu and not book_focused and piece_reference.has_reference()
 	for card in budget_cards:
 		card.visible = not start_menu and not book_focused and card.has_deployment()
 
 func clear_budget_cards() -> void:
+	piece_reference.sync(null)
 	for card in budget_cards:
 		card.sync(null)
 
@@ -800,11 +794,23 @@ func deck_pile_at(local: Vector2) -> String:
 	var uv := local/size*Vector2(view.size)
 	return deck.stack_at(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 
+func card_is_open() -> bool:
+	return (is_instance_valid(deck) and deck.is_open()) or (is_instance_valid(piece_reference) and piece_reference.is_open())
+
+func active_card() -> Node3D:
+	return piece_reference if is_instance_valid(piece_reference) and piece_reference.is_open() else deck
+
+func reference_at(local: Vector2) -> bool:
+	if not initialized or not piece_reference.visible or size.x <= 0 or size.y <= 0:
+		return false
+	var uv := local/size*Vector2(view.size)
+	return piece_reference.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+
 func deck_at(local: Vector2) -> bool:
-	return not deck_pile_at(local).is_empty()
+	return reference_at(local) or not deck_pile_at(local).is_empty()
 
 func tap_cell(local: Vector2) -> void:
-	if deck.is_open():
+	if card_is_open():
 		return
 	if book_transition or (book_focused and book.busy):
 		return
@@ -843,6 +849,9 @@ func tap_cell(local: Vector2) -> void:
 		if point != null:
 			toggle_book()
 			return
+		if not start_menu and reference_at(local):
+			piece_reference.open_card()
+			return
 		var budget := budget_at(local)
 		if is_instance_valid(budget):
 			toggle_budget_focus(budget)
@@ -877,22 +886,22 @@ func tap_cell(local: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	if not initialized or not is_visible_in_tree():
 		return
-	if deck.is_open():
+	if card_is_open():
 		var local: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag else Vector2.ZERO
 		if event is InputEventScreenTouch:
 			if event.pressed:
-				deck.pointer_down(event.index,local)
+				active_card().pointer_down(event.index,local)
 			else:
-				deck.pointer_up(event.index,local,event.canceled)
+				active_card().pointer_up(event.index,local,event.canceled)
 		elif event is InputEventScreenDrag:
-			deck.pointer_move(event.index,local)
+			active_card().pointer_move(event.index,local)
 		elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				deck.pointer_down(-1,local)
+				active_card().pointer_down(-1,local)
 			else:
-				deck.pointer_up(-1,local)
+				active_card().pointer_up(-1,local)
 		elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
-			deck.pointer_move(-1,local)
+			active_card().pointer_move(-1,local)
 		if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventKey:
 			get_viewport().set_input_as_handled()
 		return
@@ -965,9 +974,11 @@ func _notification(what: int) -> void:
 		mouse_button = 0
 		if is_instance_valid(deck):
 			deck.cancel_pointer()
+		if is_instance_valid(piece_reference):
+			piece_reference.cancel_pointer()
 
 func on_gui_input(event: InputEvent) -> void:
-	if deck.is_open():
+	if card_is_open():
 		accept_event()
 		return
 	if event.device == InputEvent.DEVICE_ID_EMULATION:

@@ -217,6 +217,28 @@ func _run() -> void:
 	if menu_board.focused_budget != null or not menu_board.camera.position.is_equal_approx(budget_before) or not is_equal_approx(menu_board.camera.size,budget_zoom):
 		fail("Budget focus restores board camera")
 		return
+	var reference = menu_board.piece_reference
+	var reference_model: Node3D = reference.ordered_cards[0]
+	var reference_home: Transform3D = reference_model.global_transform
+	var reference_point: Vector2 = menu_board.camera.unproject_position(reference_model.global_position)/Vector2(menu_board.view.size)*menu_board.size
+	var reference_state: Dictionary = menu.state.snapshot()
+	menu_board.tap_cell(reference_point)
+	if not reference.is_open() or not menu_board.card_is_open() or not reference.travelling:
+		fail("Physical reference opens through table picking")
+		return
+	await create_timer(0.55).timeout
+	var reference_center: Vector2 = menu_board.camera.unproject_position(reference_model.global_position)/Vector2(menu_board.view.size)*menu_board.size
+	reference.pointer_down(-1,reference_center)
+	reference.pointer_up(-1,reference_center)
+	await process_frame
+	if not is_equal_approx(absf(reference.yaw),PI):
+		fail("Reference flips to promoted face")
+		return
+	reference.close_card()
+	await create_timer(0.55).timeout
+	if reference.is_open() or not reference_model.global_transform.is_equal_approx(reference_home) or menu.state.snapshot() != reference_state:
+		fail("Reference returns to its original position without changing game state")
+		return
 	var deck = menu_board.deck
 	if deck.entering or deck.entry_pending or deck.get_children().any(func(child): return child is Label3D):
 		fail("Deck arrival settles without floating pile labels")
@@ -299,7 +321,7 @@ func _run() -> void:
 	var third: Node3D = deck.pending_cards[0]
 	deck.open_card()
 	await create_timer(0.55).timeout
-	var prev_point: Vector2 = menu_board.camera.unproject_position(third.to_global(Vector3(-deck.WIDTH*0.25,-deck.DEPTH*0.425,0)))/Vector2(menu_board.view.size)*menu_board.size
+	var prev_point: Vector2 = menu_board.camera.unproject_position(third.to_global(Vector3(-deck.card_width*0.25,-deck.card_depth*0.425,0)))/Vector2(menu_board.view.size)*menu_board.size
 	deck.pointer_down(-1,prev_point)
 	deck.pointer_up(-1,prev_point)
 	if not deck.is_open() or not deck.travelling:
@@ -309,7 +331,7 @@ func _run() -> void:
 	if not deck.is_open() or deck.travelling or deck.card_model != next_card or deck.read_cards.size() != 3:
 		fail("Previous arrow retrieves preceding read card and keeps reader open")
 		return
-	var forward_point: Vector2 = menu_board.camera.unproject_position(next_card.to_global(Vector3(deck.WIDTH*0.25,-deck.DEPTH*0.425,0)))/Vector2(menu_board.view.size)*menu_board.size
+	var forward_point: Vector2 = menu_board.camera.unproject_position(next_card.to_global(Vector3(deck.card_width*0.25,-deck.card_depth*0.425,0)))/Vector2(menu_board.view.size)*menu_board.size
 	deck.pointer_down(-1,forward_point)
 	deck.pointer_up(-1,forward_point)
 	await create_timer(0.95).timeout
