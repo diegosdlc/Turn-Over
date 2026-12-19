@@ -111,6 +111,12 @@ try {
   await page.waitForFunction(()=>window.turnOverTableLab?.start_menu===true && window.turnOverTableLab.book_open===false);
   const closed = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(closed.menu_points.new,closed);
+  await page.waitForFunction(()=>window.turnOverTableLab?.choosing);
+  const picker = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(picker.green,picker);
+  await page.waitForFunction(()=>window.turnOverTableLab?.chosen===0);
+  const chosen = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(chosen.confirm,chosen);
   await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='tutorial-01' && window.turnOverTableLab.phase==='deployment',null,{timeout:90000});
   await page.waitForFunction(()=>window.turnOverTableLab?.deployment_turn==='player' && window.turnOverTableLab?.deployment_round===1 && window.turnOverTableLab?.ai_enabled===true,null,{timeout:15000});
   const campaign = await page.evaluate(()=>window.turnOverTableLab);

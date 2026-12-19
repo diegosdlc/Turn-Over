@@ -22,6 +22,7 @@ var save_path := Session.PATH
 var qa_fixture := false
 var qa_ai_fixture := false
 var hud: Array[Control] = []
+var picker: Control
 var menu_save: Dictionary = {}
 const SYNTHETIC_VICTORIES = ["elimination","escort-king","capture-king","survive"]
 const OBJECTIVE_LABELS = ["Destrucción","Escolta","Captura","Supervivencia"]
@@ -71,6 +72,7 @@ func _ready() -> void:
 	# Campaign items follow validated links, not CSV row order or objective type.
 	qa_ai_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'ai'")
 	qa_fixture = qa_ai_fixture or (OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"))
+	faction.visible = skip_start_menu or qa_fixture
 	if qa_fixture:
 		for label in OBJECTIVE_LABELS:
 			mission.add_item(label)
@@ -237,12 +239,30 @@ func position_attack_menu() -> void:
 	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y)
 
 func enter_game(action: String) -> void:
+	if picker != null:
+		return
 	if not board_3d.start_menu or board_3d.book_transition or board_3d.book_focused or not content_ok:
 		return
 	if action == "load" and menu_save.is_empty():
 		return
 	if action not in ["new","load"]:
 		return
+	if action == "new":
+		picker = preload("res://render/faction_picker.gd").new()
+		add_child(picker)
+		board_3d.set_process_input(false)
+		board_3d.book.hide()
+		board_3d.speaker.hide()
+		picker.setup(board_3d,content,FACTIONS)
+		var choice: int = await picker.finished
+		picker.queue_free()
+		picker = null
+		board_3d.book.show()
+		board_3d.speaker.show()
+		board_3d.set_process_input(true)
+		if choice < 0:
+			return
+		faction.select(choice)
 	for control in hud:
 		control.show()
 	if action == "load":
@@ -725,6 +745,12 @@ func report_table_web() -> void:
 			menu_points[id] = [point.x,point.y]
 		var dimensions := get_viewport().get_visible_rect().size
 		var menu_data := {"ready":true,"start_menu":true,"width":dimensions.x,"height":dimensions.y,"menu_points":menu_points,"load_enabled":not menu_save.is_empty(),"options_open":board_3d.book_focused}
+		if picker != null:
+			menu_data["choosing"] = true
+			menu_data["chosen"] = picker.selected
+			for button in [picker.groups[0],picker.confirm]:
+				var center: Vector2 = button.get_global_rect().get_center()
+				menu_data["confirm" if button == picker.confirm else "green"] = [center.x,center.y]
 		menu_data["speaker"] = speaker_diagnostics()
 		menu_data["book_zoom"] = board_3d.book_zoom_factor
 		menu_data["book_pan"] = [board_3d.book_pan_offset.x,board_3d.book_pan_offset.y]

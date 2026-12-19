@@ -200,6 +200,18 @@ func _run() -> void:
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
 	menu_board.tap_cell(menu_board.project_menu("new"))
+	if menu.picker == null or menu.picker.groups.size() != 3 or not menu.picker.groups[1].get_global_rect().has_point(menu.size*0.5) or menu.state != null:
+		fail("New campaign must wait for faction selection")
+		return
+	menu.picker.choose(2)
+	menu.picker.cancel()
+	menu.picker.cancel()
+	if menu.picker != null or menu.state != null or not menu_board.book.visible:
+		fail("Cancel returns to the intact menu")
+		return
+	menu_board.tap_cell(menu_board.project_menu("new"))
+	menu.picker.choose(0)
+	await menu.picker.accept()
 	await create_timer(0.20).timeout
 	if not menu_board.book_transition or not menu_board.book.menu_coins.visible or menu_board.return_available or menu_board.book.menu_coins.get_child(0).position.is_equal_approx(menu_board.book.menu_coin_position(0)):
 		fail("Start coins exit before the return coin enters")
