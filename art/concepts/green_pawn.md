@@ -1,3 +1,3 @@
-# Peón verde — Guardabosques (prototipo 01)
+# Kundora — Peón guardabosques, revisión 02
 
-Miniatura de madera tallada, capucha verde musgo, rostro de madera miel, capa y escudo de hoja, bastón corto. Silueta baja (aprox. 0.74 unidades) respecto a caballo (aprox. 0.9). El escudo marca el frente, el pliegue de capa la espalda. Peana de equipo común de Godot. Paleta mate, sin texturas externas. Diseño propuesto pendiente de revisión visual.
+Referencia: última lámina low-poly del guardabosques sin peana. Geometría: capucha hueca con ribete dorado y rostro visible, capa abierta, túnica verde y crema, cinturón, botas, mochila con esterilla, bastón de punta solar y emblema de hoja plano. No tiene escudo ni peana artística. Pies sobre la peana de equipo común de Godot (altura 0.125). Frente +Y en Blender, -Z en Godot. Primera aproximación al concept art, pendiente de evaluación visual en el taller.

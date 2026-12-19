@@ -18,7 +18,7 @@ The deployment SHALL provide a workshop with interactive rotation, zoom and GLB 
 - **THEN** its workshop is available at the corresponding Pages path.
 
 ### Requirement: Green pawn prototype
-The green pawn SHALL use its own editable model, with a hooded silhouette and leaf shield, without changing movement or status markers.
+The green pawn SHALL use its own editable model, with an open hood, backpack and solar staff, and no separate artistic plinth, without changing movement or status markers.
 
 #### Scenario: Faction-specific pawn
 - **WHEN** a green pawn is rendered with generated assets available

@@ -94,52 +94,136 @@ def carved_profile(name, rings, sides, material):
     mesh.materials.append(material)
     return obj
 
-def leaf_shield(material, ridge_material):
-    # Thick leaf silhouette, narrow pointed foot and convex central rib.
-    outline = [(-.115,.42),(-.13,.53),(-.085,.60),(0,.62),(.085,.60),(.13,.53),(.115,.42),(0,.30)]
-    vertices = [(x,.145,z) for x,z in outline] + [(x,.185,z) for x,z in outline] + [(0,.224,.49)]
-    n = len(outline)
-    faces = [tuple(range(n))]
-    for i in range(n):
-        j = (i+1)%n
-        faces.append((i,i+n,j+n,j))
-        faces.append((i+n,2*n,j+n))
-    mesh = bpy.data.meshes.new("Leaf shield")
-    mesh.from_pydata(vertices,[],faces)
+def colored_mesh(name, verts, faces, materials, slots=None):
+    import bmesh
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    for material in materials:
+        mesh.materials.append(material)
+    if slots:
+        for poly, slot in zip(mesh.polygons, slots):
+            poly.material_index = slot
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(mesh)
+    bm.free()
     mesh.update()
-    obj = bpy.data.objects.new("Leaf shield",mesh)
+    obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
-    mesh.materials.append(material)
-    box("Raised leaf vein",(0,.227,.485),(.018,.014,.19),ridge_material,bevel=.004)
-    for sign in (-1,1):
-        box("Leaf branch",(sign*.044,.207,.505),(.013,.012,.09),ridge_material,(0,sign*48,0),.003)
+    return obj
+
+def pawn_hood(green, gold, lining):
+    # A true hollow hood: shaped cross-sections around an open face, not a solid cone.
+    # Ring points ordered from forehead around both cheeks to the chin.
+    outline = [(0,.794),(.091,.758),(.128,.684),(.134,.611),(.097,.559),(0,.539),
+               (-.097,.559),(-.134,.611),(-.128,.684),(-.091,.758)]
+    cz = .665
+    # y, horizontal scale, vertical scale, vertical offset; outer to inner.
+    sections = [(-.153,.35,.47,.026),(-.111,.90,.93,.018),(-.027,1.14,1.07,.008),
+                (.085,1.06,1.00,0),(.103,.86,.83,0),(.055,.81,.80,0),(-.068,.66,.70,.005)]
+    verts = [(x*sx,y,cz+(z-cz)*sz+dz) for y,sx,sz,dz in sections for x,z in outline]
+    n=len(outline)
+    faces=[tuple(range(n))]
+    slots=[0]
+    for j in range(len(sections)-1):
+        for i in range(n):
+            k=j*n+i
+            q=j*n+(i+1)%n
+            faces.append((k,q,q+n,k+n))
+            slots.append(0 if j<3 else 1 if j==3 else 2)
+    faces.append(tuple(range((len(sections)-1)*n,len(sections)*n)))
+    slots.append(2)
+    return colored_mesh("Hood with gold rim and lining",verts,faces,[green,gold,lining],slots)
+
+def pawn_mantle(green, gold, lining):
+    # Open cape, narrow at shoulders and spreading along the back.
+    # Ring rows are deliberately triangulated only by glTF for a faceted cloth look.
+    angles = [math.radians(a) for a in range(45,316,15)]
+    rows = [(.548,.089,.080),(.505,.158,.121),(.407,.201,.157),(.390,.207,.162)]
+    verts = [(rx*math.sin(a),ry*math.cos(a)-.013,z-.024*(1-math.cos(a)))
+             for z,rx,ry in rows for a in angles]
+    n=len(angles)
+    size=len(verts)
+    verts += [(x*.96,y*.96,z+.003) for x,y,z in verts]
+    faces=[]; slots=[]
+    for j in range(len(rows)-1):
+        for i in range(n-1):
+            k=j*n+i
+            faces.append((k,k+1,k+n+1,k+n))
+            slots.append(1 if j==2 else 0)
+            faces.append((k+size,k+n+size,k+n+1+size,k+1+size))
+            slots.append(2)
+    for j in (0,len(rows)-1):
+        for i in range(n-1):
+            k=j*n+i
+            faces.append((k,k+size,k+1+size,k+1)); slots.append(1 if j else 0)
+    for i in (0,n-1):
+        for j in range(len(rows)-1):
+            k=j*n+i
+            faces.append((k,k+n,k+n+size,k+size)); slots.append(0)
+    return colored_mesh("Open shoulder cape",verts,faces,[green,gold,lining],slots)
+
+def pawn_leaf_emblem(material):
+    # Flat decorative motifs on the front tabard, not heavy sculpted ornament.
+    for name,x,z,dx,dz in [("Leaf top",0,.329,.024,.044),("Leaf left",-.022,.296,.024,.032),("Leaf right",.022,.296,.024,.032)]:
+        verts=[(x,.139,z+dz),(x-dx,.139,z),(x,.139,z-dz*.55),(x+dx,.139,z)]
+        colored_mesh(name,verts,[(3,2,1,0)],[material])
+    box("Leaf stem",(0,.14,.275),(.008,.002,.049),material,bevel=0)
 
 def generate_green_pawn():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    moss = mat("Moss green cloak",(.18,.34,.15))
-    sage = mat("Sage carved hood",(.32,.49,.21))
-    wood = mat("Warm exposed wood",(.49,.29,.12))
-    pale = mat("Honey wood face",(.70,.47,.23))
-    shade = mat("Dark carved recess",(.095,.12,.065))
-    leaf = mat("Leaf shield",(.29,.46,.17))
-    rib = mat("Pale leaf vein",(.66,.62,.30))
-    cone("Faction plinth",(0,0,.17),.26,.21,.10,moss,sides=12)
-    carved_profile("Cloak",[(.21,.17,.13,0),(.30,.16,.12,0),(.43,.115,.10,0),(.50,.09,.08,0)],10,moss)
-    carved_profile("Hood",[(.46,.092,.084,-.01),(.52,.143,.117,-.01),(.62,.136,.112,-.015),(.70,.078,.073,-.03),(.735,.024,.026,-.055)],12,sage)
-    # Front face is inset visually by the darker surrounding hood opening.
-    box("Hood shadow",(0,.097,.585),(.17,.057,.15),shade,bevel=.028)
-    box("Face",(0,.125,.578),(.122,.055,.107),pale,bevel=.02)
-    for x in (-.033,.033):
-        box("Eye",(x,.154,.594),(.018,.008,.014),shade,bevel=.003)
-    box("Nose",(0,.161,.574),(.022,.02,.025),wood,bevel=.004)
-    # The rear is distinct at board distance: folded cloak and hood tail.
-    carved_profile("Back cloak fold",[(.235,.09,.025,-.116),(.36,.075,.025,-.12),(.48,.04,.018,-.095)],6,sage)
-    box("Hood tail",(0,-.106,.565),(.078,.06,.17),moss,(-18,0,0),.012)
-    leaf_shield(leaf,rib)
-    # Short wooden staff on the figure's right; contained within its own cell.
-    cone("Staff shaft",(.195,.015,.43),.022,.022,.43,wood,(0,-7,0),sides=8)
-    cone("Staff leaf tip",(.17,.015,.675),.048,0,.13,sage,(0,-7,0),sides=4)
-    box("Staff hand",(.17,.028,.43),(.075,.07,.07),pale,bevel=.013)
+    moss=mat("Olive green cloak",(.20,.34,.075))
+    sage=mat("Sage shoulder cloth",(.32,.44,.10))
+    gold=mat("Golden textile trim",(.86,.49,.055))
+    cream=mat("Undyed woven tunic",(.81,.65,.36))
+    leather=mat("Dark brown leather",(.25,.105,.034))
+    wood=mat("Staff and rolled mat",(.46,.22,.07))
+    skin=mat("Warm dark brown skin",(.36,.15,.058))
+    shadow=mat("Hood lining and eyes",(.065,.037,.017))
+    # No faction plinth or decorative base. Feet start at z=.125, on Godot's team marker.
+    for x in (-.069,.069):
+        box("Boot",(x,.027,.165),(.107,.145,.080),leather,bevel=.020)
+        box("Leg",(x,-.005,.227),(.084,.083,.11),leather,bevel=.012)
+    carved_profile("Cream under tunic",[(.244,.113,.087,0),(.30,.119,.086,0),(.48,.080,.069,0)],10,cream)
+    # Continuous skirt body with separate golden hem. Open shoulder mantle over it.
+    carved_profile("Green robe",[(.235,.163,.116,-.008),(.255,.160,.114,-.008),(.39,.102,.079,0),(.51,.083,.074,0)],12,moss)
+    carved_profile("Robe hem",[(.235,.165,.118,-.008),(.252,.163,.116,-.008)],12,gold)
+    box("Cream tabard",(0,.110,.326),(.101,.044,.197),cream,bevel=.006)
+    pawn_leaf_emblem(moss)
+    carved_profile("Leather belt",[(.397,.112,.100,0),(.428,.109,.098,0)],12,leather)
+    box("Belt buckle",(0,.105,.412),(.063,.028,.052),gold,bevel=.007)
+    box("Buckle inset",(0,.122,.412),(.037,.009,.028),leather,bevel=.003)
+    # Arms, posed to hold the staff in one hand.
+    box("Left sleeve",(-.145,.009,.404),(.089,.087,.152),cream,(0,-13,0),.014)
+    box("Left hand",(-.163,.015,.326),(.066,.065,.066),skin,bevel=.013)
+    box("Right sleeve",(.143,.018,.432),(.084,.088,.120),cream,(0,22,0),.014)
+    box("Right forearm",(.167,.077,.414),(.070,.105,.069),cream,(-22,0,0),.012)
+    box("Staff hand",(.207,.099,.429),(.073,.073,.070),skin,bevel=.013)
+    pawn_mantle(moss,gold,shadow)
+    carved_profile("Folded cowl",[(.507,.131,.103,-.002),(.528,.139,.110,-.003),(.552,.095,.082,0)],10,sage)
+    # Faceted face nested inside the hood, with understated facial details.
+    carved_profile("Head",[(.553,.056,.055,.033),(.580,.081,.073,.043),(.635,.092,.075,.037),
+                          (.688,.077,.065,.025),(.719,.045,.045,.018)],10,skin)
+    pawn_hood(moss,gold,shadow)
+    for x in (-.035,.035):
+        box("Eye",(x,.109,.641),(.013,.010,.020),shadow,bevel=.003)
+        box("Brow",(x,.110,.664),(.033,.008,.009),shadow,bevel=.002)
+    box("Nose",(0,.119,.621),(.024,.024,.026),skin,bevel=.005)
+    box("Mouth",(0,.112,.592),(.030,.005,.006),shadow,bevel=.001)
+    # Rear backpack and a horizontal rolled sleeping mat.
+    box("Backpack",(0,-.146,.421),(.193,.125,.211),leather,bevel=.025)
+    box("Pack flap",(0,-.208,.466),(.189,.035,.092),wood,bevel=.010)
+    box("Pack clasp",(0,-.230,.439),(.035,.015,.048),gold,bevel=.005)
+    cone("Rolled sleeping mat",(0,-.161,.545),.063,.063,.220,wood,(0,90,0),sides=12)
+    for x in (-.075,.075):
+        cone("Roll strap",(x,-.161,.545),.065,.065,.025,leather,(0,90,0),sides=12)
+    for x in (-.112,.112):
+        cone("Roll end",(x,-.161,.545),.040,.040,.006,leather,(0,90,0),sides=12)
+    # Spear-like solar leaf staff; no separate stand.
+    cone("Staff shaft",(.214,.100,.421),.015,.014,.590,wood,sides=8)
+    cone("Staff ferrule",(.214,.100,.704),.024,.024,.036,leather,sides=8)
+    carved_profile("Solar leaf tip",[(.72,.014,.014,.100),(.765,.037,.023,.100),(.831,.002,.002,.100)],4,gold).location.x=.214
 
 def validate():
     deps = bpy.context.evaluated_depsgraph_get()
