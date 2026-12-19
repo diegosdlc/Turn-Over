@@ -1152,7 +1152,7 @@ func band_frame(index: int) -> Dictionary:
 	var x: float = picker.home(index).x if focus else 0.0
 	return {
 		"center":picker.to_global(Vector3(x,0.15,0.12)),
-		"pitch":-55.0 if focus else -49.0,
+		"pitch":-55.0 if focus else -53.0,
 		"span":maxf(5.9,4.35/aspect) if focus else maxf(5.95,12.25/aspect)
 	}
 

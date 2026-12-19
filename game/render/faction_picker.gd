@@ -23,6 +23,7 @@ var book: Node3D
 
 func setup(board, catalogue, factions: Array) -> void:
 	book = board.book
+	frame_table(board.world.get_node("Table"))
 	for i in factions.size():
 		var key: String = factions[i]
 		var band: Array = catalogue.starting_band(key)
@@ -58,6 +59,20 @@ func setup(board, catalogue, factions: Array) -> void:
 	var heading: Label3D = book.menu_label(note,Vector3.UP*0.053,book.tr_book("book.bands.title"),INK,0.005,84)
 	heading.font = PEN
 
+# Extend the existing grain behind the far edge while the camera faces it.
+# Keep the backdrop anchored when the collection slides away.
+func frame_table(table: Node3D) -> void:
+	var backdrop := Node3D.new()
+	add_child(backdrop)
+	backdrop.top_level = true
+	backdrop.global_transform = table.global_transform
+	for child in table.get_children():
+		if not child.name.begins_with("Plank_"):
+			continue
+		var plank := child.duplicate() as MeshInstance3D
+		plank.position.z -= plank.mesh.size.z
+		backdrop.add_child(plank)
+
 func home(index: int) -> Vector3:
 	return Vector3((index-1)*STEP,0,-0.22 if index == 1 else 0)
 
@@ -84,12 +99,13 @@ func paper(parent: Node3D, size: Vector2) -> void:
 func print_card(card: Node3D, key: String, special: String) -> void:
 	paper(card,CARD)
 	var surface := SubViewport.new()
-	surface.size = Vector2i(984,600)
+	surface.size = Vector2i(492,300)
 	surface.disable_3d = true
 	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 	card.add_child(surface)
 	var page := Panel.new()
-	page.size = Vector2(surface.size)
+	page.size = Vector2(surface.size)*2.0
+	page.scale = Vector2.ONE*0.5
 	var style := StyleBoxFlat.new()
 	style.bg_color = PAPER
 	style.border_color = INKS[key]
@@ -153,7 +169,7 @@ func focus(index: int, motion: Tween, duration: float) -> void:
 	for i in groups.size():
 		var point := home(i)
 		if index >= 0 and index != i:
-			point.x += signi(i-index)*2.3
+			point.x += signi(i-index)*5.0
 		motion.tween_property(groups[i],"position",point,duration)
 		motion.tween_property(groups[i],"rotation:y",0.0 if i == index else (1-i)*0.065,duration)
 		motion.tween_property(cards[i],"rotation:x",0.26 if i == index else 0.0,duration)
@@ -195,7 +211,11 @@ func accept() -> void:
 	seal.position = Vector3(1.38,0.11,0.79)
 	book.menu_disc(seal,Vector3.ZERO,0.29,0.11,Color("#902f20"))
 	book.menu_disc(seal,Vector3.UP*0.058,0.23,0.022,Color("#b34129"))
-	book.menu_label(seal,Vector3.UP*0.082,"✓",PAPER,0.005,61)
+	# Raised wax and gold inlay avoid fallback glyphs in the Web renderer.
+	book.menu_disc(seal,Vector3.UP*0.075,0.085,0.018,Color("#efba62"))
+	for i in 8:
+		var ray := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/8.0)
+		book.menu_disc(seal,ray*0.15+Vector3.UP*0.075,0.024,0.018,Color("#efba62"))
 	var press := create_tween()
 	press.tween_property(seal,"position:y",0.11,0.19).from(0.95).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	press.tween_interval(0.22)
