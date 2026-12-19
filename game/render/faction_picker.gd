@@ -1,5 +1,6 @@
 extends Control
 
+signal selection_changed
 signal finished(index: int)
 
 const STORIES = {
@@ -116,6 +117,7 @@ func choose(index: int) -> void:
 	selected = index
 	confirm.visible = index >= 0
 	back.position.x = 255 if confirm.visible else 375
+	selection_changed.emit()
 	if motion:
 		motion.kill()
 	motion = create_tween().set_parallel()

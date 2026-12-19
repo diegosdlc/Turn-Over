@@ -277,3 +277,7 @@ Owner requested new campaign encounters without engine changes. Removed exactly-
 ## Manual ilustrado del libro 3D (2026-12-19)
 
 La apertura de Reglas deja la izquierda en blanco y muestra la portada y el índice a la derecha. Tras el primer giro se ven Misiones y Fase de Despliegue. El índice reproduce el documento como texto. La navegación sigue usando las hojas y los marcapáginas. Se mantienen los apartados de consulta anteriores. Ver `docs/LOCALIZATION.md` para editar la traducción sin modificar las imágenes.
+
+### Faction picker and Web smoke test
+
+New campaigns preview the three starting bands with the board renderer and confirm the selection with a stamp. The Web test opens the picker, returns without creating a save, then reopens it and selects Kundora through the canvas. The picker reports its state after layout even when the camera stays still. Check the faction picker screenshot in the Godot browser evidence artifact for visual regressions.

@@ -112,6 +112,15 @@ try {
   const closed = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(closed.menu_points.new,closed);
   await page.waitForFunction(()=>window.turnOverTableLab?.choosing);
+  const firstPicker = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(firstPicker.chosen,-1);
+  await page.screenshot({path:'testing-artifacts/godot-faction-picker.png'});
+  await clickLogical(firstPicker.back,firstPicker);
+  await page.waitForFunction(()=>window.turnOverTableLab?.start_menu && !window.turnOverTableLab.choosing);
+  const reopened = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(reopened.load_enabled,false);
+  await clickLogical(reopened.menu_points.new,reopened);
+  await page.waitForFunction(()=>window.turnOverTableLab?.choosing && window.turnOverTableLab.chosen===-1);
   const picker = await page.evaluate(()=>window.turnOverTableLab);
   await clickLogical(picker.green,picker);
   await page.waitForFunction(()=>window.turnOverTableLab?.chosen===0);

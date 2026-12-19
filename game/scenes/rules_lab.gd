@@ -254,6 +254,9 @@ func enter_game(action: String) -> void:
 		board_3d.book.hide()
 		board_3d.speaker.hide()
 		picker.setup(board_3d,content,FACTIONS)
+		# Picker interactions do not move the camera or refresh the board.
+		picker.selection_changed.connect(report_table_after_layout)
+		call_deferred("report_table_after_layout")
 		var choice: int = await picker.finished
 		picker.queue_free()
 		picker = null
@@ -261,6 +264,7 @@ func enter_game(action: String) -> void:
 		board_3d.speaker.show()
 		board_3d.set_process_input(true)
 		if choice < 0:
+			call_deferred("report_table_after_layout")
 			return
 		faction.select(choice)
 	for control in hud:
@@ -748,9 +752,11 @@ func report_table_web() -> void:
 		if picker != null:
 			menu_data["choosing"] = true
 			menu_data["chosen"] = picker.selected
-			for button in [picker.groups[0],picker.confirm]:
-				var center: Vector2 = button.get_global_rect().get_center()
-				menu_data["confirm" if button == picker.confirm else "green"] = [center.x,center.y]
+			var targets := {"green":picker.groups[0],"back":picker.back,"confirm":picker.confirm}
+			for key in targets:
+				if targets[key].visible:
+					var center: Vector2 = targets[key].get_global_rect().get_center()
+					menu_data[key] = [center.x,center.y]
 		menu_data["speaker"] = speaker_diagnostics()
 		menu_data["book_zoom"] = board_3d.book_zoom_factor
 		menu_data["book_pan"] = [board_3d.book_pan_offset.x,board_3d.book_pan_offset.y]

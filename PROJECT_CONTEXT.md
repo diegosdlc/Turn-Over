@@ -237,3 +237,7 @@ Owner approved two landscape 3D cards, printed typography and clean paper border
 
 ## Captured pieces — 3D presentation
 Captured units are represented by scaled copies of their original piece models around the perimeter of the capture square, not stacked colored discs. Preserve piece type, team/faction and evolution indicators. Keep the active piece in the center and all prisoner markers outside the active-piece picking registry. No gameplay-rule change.
+
+## New campaign and Web diagnostics
+
+The faction picker shares the campaign starting roster and the board piece renderer. Loading an existing save bypasses selection. Changes to interactive overlays must refresh read-only browser diagnostics after layout even when the board and camera stay still. Exercise these transitions through real canvas input before publishing.
