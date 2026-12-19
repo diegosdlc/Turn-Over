@@ -69,6 +69,12 @@ jobs:
             version="$run-$attempt"
             mv "$build" "$dest/builds/$version" || return 1
             build="$dest/builds/$version"
+            if [[ -d "$build/workshop" ]]; then
+              if ! (cd "$build/workshop" && sha256sum --strict -c SHA256SUMS); then
+                return 1
+              fi
+              cp -a "$build/workshop" "$dest/workshop"
+            fi
             cp "$build/build-info.json" "$dest/build-info.json"
             printf '%s\n' "$run" > "$dest/build-run.txt"
             printf '%s\n' "$run" > "$build/build-run.txt"

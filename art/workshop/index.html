@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turn Over · Taller 3D</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:clamp(16px,4vw,48px);font:16px system-ui;color:#302b24;background:#eae0cb}h1{margin:.5em 0}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}article{padding:16px;border:1px solid #aa9d82;background:#f7f0df}model-viewer{width:100%;height:330px;background:#d9cfb8;touch-action:pan-y}a{color:#69422a}button{font:inherit;margin:8px 0;padding:8px}small{display:block;color:#61594d}
+</style>
+<a href="../">← Volver al juego</a><h1>Taller 3D · Caballos</h1>
+<p>Prototipos de facción. Arrastra para girar, pellizca para ampliar. La peana de equipo y los indicadores se añaden en Godot.</p>
+<main>
+<article><h2>Verde · Bosque</h2><model-viewer src="models/green_knight.glb" alt="Caballo de facción green" camera-controls touch-action="pan-y" interaction-prompt="none" camera-orbit="35deg 70deg 2m" shadow-intensity="1"></model-viewer><a href="models/green_knight.glb" download>Descargar GLB</a></article>
+<article><h2>Roja · Guerra</h2><model-viewer src="models/red_knight.glb" alt="Caballo de facción red" camera-controls touch-action="pan-y" interaction-prompt="none" camera-orbit="35deg 70deg 2m" shadow-intensity="1"></model-viewer><a href="models/red_knight.glb" download>Descargar GLB</a></article>
+<article><h2>Amarilla · Ceremonial</h2><model-viewer src="models/yellow_knight.glb" alt="Caballo de facción yellow" camera-controls touch-action="pan-y" interaction-prompt="none" camera-orbit="35deg 70deg 2m" shadow-intensity="1"></model-viewer><a href="models/yellow_knight.glb" download>Descargar GLB</a></article>
+</main><p><small>Fuentes editables .blend disponibles en el artefacto blender-model-sources de GitHub Actions. El visor utiliza model-viewer desde CDN; si no carga, descarga el GLB.</small></p>
+<script>window.addEventListener("load",()=>{if(!customElements.get("model-viewer"))document.querySelector("small").textContent+=" El visor no está disponible en este navegador o red."})</script></html>

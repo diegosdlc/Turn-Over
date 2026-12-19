@@ -5,3 +5,7 @@ game/.godot/
 game/staged/
 build/
 node_modules/
+
+# Reproducible Blender outputs
+art/generated/
+game/assets/models/generated/

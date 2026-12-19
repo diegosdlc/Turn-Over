@@ -305,6 +305,20 @@ func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null) -> N
 		for role in palette:
 			palette[role] = palette[role].lerp(Color("#514d45"),0.62)
 	apply_piece_palette(root,palette)
+	# Imported art replaces only the faction geometry, not team/status rings.
+	var faction_id: String = str(u.get("faction", "green" if u.team == "player" else "red"))
+	var model_path := "res://assets/models/generated/%s_%s.glb" % [faction_id, u.pieceType]
+	if FACTION.has(faction_id) and ResourceLoader.exists(model_path, "PackedScene"):
+		var imported := load(model_path) as PackedScene
+		if imported != null:
+			for child in root.get_children():
+				if child.name not in ["Contact", "TeamBase", "EvolutionRing", "MissionRing"]:
+					root.remove_child(child)
+					child.queue_free()
+			var model := imported.instantiate() as Node3D
+			model.name = "FactionModel"
+			root.add_child(model)
+			configure_faction_model(model, dimmed)
 	root.get_node("EvolutionRing").visible = u.get("evolutionStage") == "evolved"
 	root.get_node("MissionRing").visible = u.get("missionKing",false)
 	return root
@@ -367,6 +381,19 @@ func apply_piece_palette(node: Node, palette: Dictionary) -> void:
 			node.material_override = m
 	for child in node.get_children():
 		apply_piece_palette(child,palette)
+
+func configure_faction_model(node: Node, dimmed: bool) -> void:
+	if node is MeshInstance3D:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if dimmed and node.mesh != null:
+			for i in node.mesh.get_surface_count():
+				var original := node.get_active_material(i) as StandardMaterial3D
+				if original != null:
+					var muted := original.duplicate() as StandardMaterial3D
+					muted.albedo_color = muted.albedo_color.lerp(Color("#514d45"), 0.62)
+					node.set_surface_override_material(i, muted)
+	for child in node.get_children():
+		configure_faction_model(child, dimmed)
 
 func clear_nodes(parent: Node3D) -> void:
 	for child in parent.get_children():
