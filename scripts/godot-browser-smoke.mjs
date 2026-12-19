@@ -125,6 +125,7 @@ try {
   await clickLogical(picker.green,picker);
   await page.waitForFunction(()=>window.turnOverTableLab?.chosen===0);
   const chosen = await page.evaluate(()=>window.turnOverTableLab);
+  await page.screenshot({path:'testing-artifacts/godot-faction-detail.png'});
   await clickLogical(chosen.confirm,chosen);
   await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='tutorial-01' && window.turnOverTableLab.phase==='deployment',null,{timeout:90000});
   await page.waitForFunction(()=>window.turnOverTableLab?.deployment_turn==='player' && window.turnOverTableLab?.deployment_round===1 && window.turnOverTableLab?.ai_enabled===true,null,{timeout:15000});

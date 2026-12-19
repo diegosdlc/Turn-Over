@@ -92,8 +92,14 @@ func _run() -> void:
 	while lab.board_3d.start_intro_active:
 		await process_frame
 	lab.enter_game("new")
-	lab.picker.choose(0)
-	await lab.picker.accept()
+	while lab.board_3d.book_transition:
+		await process_frame
+	var picker = lab.board_3d.picker
+	lab.board_3d.tap_cell(lab.board_3d.project_band(picker.cards[0]))
+	while lab.board_3d.book_transition:
+		await process_frame
+	lab.board_3d.tap_cell(lab.board_3d.project_band(picker.confirm))
+	await picker.finished
 	while lab.board_3d.book_transition:
 		await process_frame
 	# New game opens the actual first campaign encounter, not a synthetic mode.

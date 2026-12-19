@@ -17,3 +17,11 @@ New campaigns SHALL offer all three factions using the same starting roster and 
 #### Scenario: Browser observes picker changes
 - WHEN a player opens the picker, chooses a faction, clears the choice or returns to the menu
 - THEN browser diagnostics reflect the current screen and visible controls after layout without requiring a camera movement.
+
+#### Scenario: Travel on the existing table
+- WHEN a player starts a new game
+- THEN the book remains in place and the table camera moves to three groups of 3D pieces and printed cards at the far end of that same table.
+- WHEN a player taps a group or card
+- THEN the camera moves closer and the selected card tilts up. Back restores the lineup and a second Back returns to the book.
+- WHEN a player confirms with the physical coin
+- THEN a seal lands on the card and the camera travels directly to deployment. The preview pieces leave the table without entering the gameplay roster.

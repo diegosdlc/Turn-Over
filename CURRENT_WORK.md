@@ -281,3 +281,7 @@ La apertura de Reglas deja la izquierda en blanco y muestra la portada y el índ
 ### Faction picker and Web smoke test
 
 New campaigns preview the three starting bands with the board renderer and confirm the selection with a stamp. The Web test opens the picker, returns without creating a save, then reopens it and selects Kundora through the canvas. The picker reports its state after layout even when the camera stays still. Check the faction picker screenshot in the Godot browser evidence artifact for visual regressions.
+
+### Physical faction selection
+
+The start camera travels from the closed book to a temporary arrangement under TableProps/Far. The player taps a group or its card, then uses a coin to confirm or return. The selection seal precedes a direct camera move to deployment. Load bypasses this route. Browser evidence includes the overview and focused card. The existing Blender models are unchanged.

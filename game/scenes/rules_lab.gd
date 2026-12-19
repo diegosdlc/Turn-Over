@@ -22,7 +22,6 @@ var save_path := Session.PATH
 var qa_fixture := false
 var qa_ai_fixture := false
 var hud: Array[Control] = []
-var picker: Control
 var menu_save: Dictionary = {}
 const SYNTHETIC_VICTORIES = ["elimination","escort-king","capture-king","survive"]
 const OBJECTIVE_LABELS = ["Destrucción","Escolta","Captura","Supervivencia"]
@@ -239,7 +238,7 @@ func position_attack_menu() -> void:
 	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y)
 
 func enter_game(action: String) -> void:
-	if picker != null:
+	if board_3d.picker != null:
 		return
 	if not board_3d.start_menu or board_3d.book_transition or board_3d.book_focused or not content_ok:
 		return
@@ -248,23 +247,10 @@ func enter_game(action: String) -> void:
 	if action not in ["new","load"]:
 		return
 	if action == "new":
-		picker = preload("res://render/faction_picker.gd").new()
-		add_child(picker)
-		board_3d.set_process_input(false)
-		board_3d.book.hide()
-		board_3d.speaker.hide()
-		picker.setup(board_3d,content,FACTIONS)
-		# Picker interactions do not move the camera or refresh the board.
-		picker.selection_changed.connect(report_table_after_layout)
-		call_deferred("report_table_after_layout")
-		var choice: int = await picker.finished
-		picker.queue_free()
-		picker = null
-		board_3d.book.show()
-		board_3d.speaker.show()
-		board_3d.set_process_input(true)
+		board_3d.open_bands(content,FACTIONS)
+		var choice: int = await board_3d.picker.finished
 		if choice < 0:
-			call_deferred("report_table_after_layout")
+			board_3d.return_from_bands()
 			return
 		faction.select(choice)
 	for control in hud:
@@ -749,13 +735,16 @@ func report_table_web() -> void:
 			menu_points[id] = [point.x,point.y]
 		var dimensions := get_viewport().get_visible_rect().size
 		var menu_data := {"ready":true,"start_menu":true,"width":dimensions.x,"height":dimensions.y,"menu_points":menu_points,"load_enabled":not menu_save.is_empty(),"options_open":board_3d.book_focused}
+		var picker: Node3D = board_3d.picker
 		if picker != null:
 			menu_data["choosing"] = true
 			menu_data["chosen"] = picker.selected
-			var targets := {"green":picker.groups[0],"back":picker.back,"confirm":picker.confirm}
+			var targets := {"back":picker.back,"confirm":picker.confirm}
+			for i in FACTIONS.size():
+				targets[FACTIONS[i]] = picker.cards[i]
 			for key in targets:
 				if targets[key].visible:
-					var center: Vector2 = targets[key].get_global_rect().get_center()
+					var center: Vector2 = board_3d.get_global_rect().position+board_3d.project_band(targets[key])
 					menu_data[key] = [center.x,center.y]
 		menu_data["speaker"] = speaker_diagnostics()
 		menu_data["book_zoom"] = board_3d.book_zoom_factor

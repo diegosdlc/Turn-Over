@@ -45,6 +45,7 @@ var book_home: Transform3D
 var start_intro_active := false
 var start_intro_tween: Tween
 var start_menu := false
+var picker: Node3D
 var book_focused := false
 var authored_camera_rotation := Vector3.ZERO
 var book_transition := false
@@ -180,6 +181,10 @@ func fit_camera() -> void:
 		camera.position = budget_camera_position(focused_budget)
 		camera.rotation_degrees = Vector3(-90,0,0)
 		camera.size = budget_camera_size()
+		return
+	if picker != null:
+		var frame := band_frame(picker.selected)
+		aim_at_table(frame.center,frame.pitch,frame.span)
 		return
 	if book_focused or start_menu:
 		apply_book_camera(book_focused)
@@ -848,6 +853,9 @@ func tap_cell(local: Vector2) -> void:
 		return
 	if Rect2(Vector2.ZERO,size).has_point(local) and initialized:
 		var uv := local/size*Vector2(view.size)
+		if picker != null:
+			picker.tap(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+			return
 		var speaker_action: String = speaker.action_at(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 		if not speaker_action.is_empty():
 			speaker.activate(speaker_action)
@@ -1130,30 +1138,120 @@ func show_start_menu(loadable: bool) -> void:
 	fit_camera()
 	camera_changed.emit()
 
+func open_bands(catalogue, factions: Array) -> void:
+	picker = preload("res://render/faction_picker.gd").new()
+	world.get_node("TableProps/Far").add_child(picker)
+	picker.position = Vector3(-4.25,0.008,0.89)
+	picker.setup(self,catalogue,factions)
+	picker.focus_requested.connect(move_to_bands)
+	move_to_bands(-1, BandTravel.ENTER)
+
+func band_frame(index: int) -> Dictionary:
+	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
+	var focus := index >= 0
+	var x: float = picker.home(index).x if focus else 0.0
+	return {
+		"center":picker.to_global(Vector3(x,0.15,0.12)),
+		"pitch":-55.0 if focus else -49.0,
+		"span":maxf(5.9,4.35/aspect) if focus else maxf(5.95,12.25/aspect)
+	}
+
+# Interpolate the point on the table that the camera is looking at.
+# Changing the pitch around that point keeps the tabletop in frame.
+func aim_at_table(center: Vector3, pitch: float, span: float) -> void:
+	camera.rotation_degrees = Vector3(pitch,0,0)
+	camera.position = center+camera.basis.z*BOOK_DISTANCE
+	camera.size = span
+	camera.fov = rad_to_deg(2.0*atan(span/(2.0*BOOK_DISTANCE)))
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+
+enum BandTravel { ENTER, FOCUS, RETURN }
+
+func move_to_bands(index: int, travel := BandTravel.FOCUS) -> void:
+	if book_transition:
+		return
+	book_transition = true
+	var duration := 0.52 if travel == BandTravel.FOCUS else 1.05
+	var target := band_frame(index)
+	if travel == BandTravel.RETURN:
+		target = {"center":book_camera_center(false),"pitch":BOOK_ROTATION.x,"span":cover_size()}
+	var center := camera.position-camera.basis.z*BOOK_DISTANCE
+	var pitch := camera.rotation_degrees.x
+	var span := camera.size
+	book_camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if travel == BandTravel.FOCUS:
+		picker.focus(index,book_camera_tween,duration)
+	book_camera_tween.tween_method(func(t: float):
+		aim_at_table(center.lerp(target.center,t),lerpf(pitch,target.pitch,t),lerpf(span,target.span,t))
+	,0.0,1.0,duration)
+	await book_camera_tween.finished
+	if travel == BandTravel.RETURN:
+		remove_bands()
+	book_transition = false
+	fit_camera()
+	camera_changed.emit()
+
+func return_from_bands() -> void:
+	move_to_bands(-1,BandTravel.RETURN)
+
+func remove_bands() -> void:
+	picker.hide()
+	picker.queue_free()
+	picker = null
+
+func project_band(item: Node3D) -> Vector2:
+	return camera.unproject_position(picker.point(item))/Vector2(view.size)*size
+
 func leave_start_menu(deployment: bool) -> void:
 	if not start_menu or book_transition:
 		return
 	book_transition = true
-	# Allow the gameplay HUD to settle while preserving the cover framing.
+	# Preserve the current viewpoint as the gameplay HUD settles.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	apply_book_camera(false)
+	if picker == null:
+		apply_book_camera(false)
 	await animate_start_coins(false)
 	book.set_start_menu(false)
 	start_menu = false
 	deck.visible = not deck.cards.is_empty()
 	update_budget_visibility()
-	await animate_return_coin(true)
-	begin_camera_transition()
+	if picker == null:
+		await animate_return_coin(true)
+		begin_camera_transition()
+	else:
+		animate_return_coin(true)
+
 	zoom_factor = 0.70 if deployment else 1.0
 	pan_offset = Vector2.ZERO
 	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
 	var target_size := maxf(authored_camera_size,authored_camera_size*(12.8/10.3)/maxf(aspect,0.1))/zoom_factor
 	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	book_camera_tween.tween_property(camera,"position",authored_camera_position,0.95)
-	book_camera_tween.tween_property(camera,"rotation_degrees",authored_camera_rotation,0.95)
-	book_camera_tween.tween_property(camera,"size",target_size,0.95)
+	if picker != null:
+		# Follow the chosen band directly to the board. Ease the lens to
+		# near-orthographic before handing control to the game camera.
+		var center := camera.position-camera.basis.z*BOOK_DISTANCE
+		var start_rotation := camera.rotation_degrees
+		var span := camera.size
+		var end_center := authored_camera_position-Basis.from_euler(authored_camera_rotation*PI/180.0).z*authored_camera_position.length()
+		book_camera_tween.tween_method(func(t: float):
+			camera.rotation_degrees = start_rotation.lerp(authored_camera_rotation,t)
+			var distance := lerpf(BOOK_DISTANCE,85.0,t*t)
+			camera.position = center.lerp(end_center,t)+camera.basis.z*distance
+			camera.fov = rad_to_deg(2.0*atan(lerpf(span,target_size,t)/(2.0*distance)))
+		,0.0,1.0,1.2)
+		book_camera_tween.tween_property(picker,"position:z",picker.position.z-7.5,0.85).set_delay(0.25)
+	else:
+		book_camera_tween.tween_property(camera,"position",authored_camera_position,0.95)
+		book_camera_tween.tween_property(camera,"rotation_degrees",authored_camera_rotation,0.95)
+		book_camera_tween.tween_property(camera,"size",target_size,0.95)
 	await book_camera_tween.finished
+	if picker != null:
+		remove_bands()
+		begin_camera_transition()
+		camera.position = authored_camera_position
+		camera.rotation_degrees = authored_camera_rotation
+		camera.size = target_size
 	deck.play_entry()
 	if deck.entering:
 		await deck.entry_motion.finished

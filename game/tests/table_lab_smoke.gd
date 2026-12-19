@@ -200,24 +200,59 @@ func _run() -> void:
 	menu_board.toggle_book()
 	await create_timer(0.65).timeout
 	menu_board.tap_cell(menu_board.project_menu("new"))
-	if menu.picker == null or menu.picker.groups.size() != 3 or not menu.picker.groups[1].get_global_rect().has_point(menu.size*0.5) or menu.state != null:
-		fail("New campaign must wait for faction selection")
+	if not menu_board.book_transition or menu.state != null:
+		fail("New campaigns travel to the bands before starting")
 		return
-	menu.picker.choose(2)
-	menu.picker.cancel()
-	menu.picker.cancel()
-	if menu.picker != null or menu.state != null or not menu_board.book.visible:
+	await wait_transition(menu_board)
+	var picker = menu_board.picker
+	if picker == null or picker.groups.size() != 3 or picker.get_parent() != menu_board.world.get_node("TableProps/Far") or not menu_board.book.visible:
+		fail("Bands share the table with the book")
+		return
+	var overview_position: Vector3 = menu_board.camera.position
+	for dimensions in [Vector2i(1280,720),Vector2i(390,844),initial_window]:
+		root.size = dimensions
+		await process_frame
+		await process_frame
+		await process_frame
+		for card in picker.cards:
+			for corner in [Vector3(-1.64,0.04,-1),Vector3(1.64,0.04,-1),Vector3(-1.64,0.04,1),Vector3(1.64,0.04,1)]:
+				var pos: Vector2 = menu_board.camera.unproject_position(card.to_global(corner))
+				if not Rect2(Vector2.ZERO,Vector2(menu_board.view.size)).has_point(pos):
+					fail("Physical cards stay in frame at "+str(dimensions))
+					return
+	for i in 3:
+		menu_board.tap_cell(menu_board.project_band(picker.cards[i]))
+		await wait_transition(menu_board)
+		if picker.selected != i or not picker.confirm.visible or menu_board.camera.position.is_equal_approx(overview_position):
+			fail("Camera focuses the tapped card")
+			return
+		menu_board.tap_cell(menu_board.project_band(picker.back))
+		await wait_transition(menu_board)
+		if picker.selected != -1 or not menu_board.camera.position.is_equal_approx(overview_position):
+			fail("Back restores the full lineup")
+			return
+	menu_board.tap_cell(menu_board.project_band(picker.back))
+	await wait_transition(menu_board)
+	if menu_board.picker != null or menu.state != null or not menu_board.camera.position.is_equal_approx(menu_board.book_camera_position(false)):
 		fail("Cancel returns to the intact menu")
 		return
 	menu_board.tap_cell(menu_board.project_menu("new"))
-	menu.picker.choose(0)
-	await menu.picker.accept()
+	await wait_transition(menu_board)
+	picker = menu_board.picker
+	menu_board.tap_cell(menu_board.project_band(picker.cards[0]))
+	await wait_transition(menu_board)
+	var band_position: Vector3 = menu_board.camera.position
+	menu_board.tap_cell(menu_board.project_band(picker.confirm))
+	await picker.finished
 	await create_timer(0.20).timeout
+	if not menu_board.camera.position.is_equal_approx(band_position):
+		fail("Confirmation cannot snap back to the book")
+		return
 	if not menu_board.book_transition or not menu_board.book.menu_coins.visible or menu_board.return_available or menu_board.book.menu_coins.get_child(0).position.is_equal_approx(menu_board.book.menu_coin_position(0)):
 		fail("Start coins exit before the return coin enters")
 		return
 	await wait_transition(menu_board)
-	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
+	if menu_board.picker != null or menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
 		fail("New game camera transition")
 		return
 	if menu_board.budget_cards.size() != 2 or not menu_board.budget_cards[0].visible or not menu_board.budget_cards[1].visible:
