@@ -111,20 +111,26 @@ func _run() -> void:
 		fail("Panning the magnified book does not turn a page")
 		return
 	menu_board.update_book_view(50.0,reading_anchor,reading_anchor)
-	if not is_equal_approx(menu_board.book_zoom_factor,2.0):
+	if not is_equal_approx(menu_board.book_zoom_factor,4.0):
 		fail("Reading zoom upper limit")
 		return
 	root.size = Vector2i(390,844)
 	await process_frame
 	await process_frame
 	await process_frame
-	if not is_equal_approx(menu_board.book_zoom_factor,2.0) or not is_equal_approx(menu_board.camera.size,menu_board.reading_size()):
+	if not is_equal_approx(menu_board.book_zoom_factor,4.0) or not is_equal_approx(menu_board.camera.size,menu_board.reading_size()):
 		fail("Portrait resize preserves book magnification")
+		return
+	if not all_book_corners_reachable(menu_board):
+		fail("All manual page corners are reachable at 400% in portrait")
 		return
 	root.size = initial_window
 	await process_frame
 	await process_frame
 	await process_frame
+	if not all_book_corners_reachable(menu_board):
+		fail("All manual page corners are reachable at 400% in landscape")
+		return
 	menu_board.update_book_view(0.1,reading_anchor,reading_anchor)
 	if not is_equal_approx(menu_board.book_zoom_factor,1.0) or not menu_board.book_pan_offset.is_zero_approx() or not menu_board.camera.position.is_equal_approx(reading_position) or not is_equal_approx(menu_board.camera.fov,reading_fov):
 		fail("Reading zoom-out restores full spread")
@@ -941,6 +947,22 @@ func _run() -> void:
 		return
 	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
+
+# Simulate bounded, repeatable drags to visit the four corners of the spread.
+# This checks the actual perspective projection at maximum zoom, not just its limits.
+func all_book_corners_reachable(board) -> bool:
+	var canvas_size: Vector2 = board.size
+	var center := canvas_size*0.5
+	var bounds := Rect2(Vector2.ZERO,canvas_size)
+	for pixel in [Vector2(0,0),Vector2(1040,0),Vector2(1040,840),Vector2(0,840)]:
+		for step in 16:
+			var point := book_point(board,pixel)
+			if point.distance_to(center) < minf(canvas_size.x,canvas_size.y)*0.20:
+				break
+			board.pan_between(center,center+(center-point).limit_length(minf(canvas_size.x,canvas_size.y)*0.32))
+		if not bounds.has_point(book_point(board,pixel)):
+			return false
+	return board.book.page == 0 and is_equal_approx(board.book_zoom_factor,4.0)
 
 func manual_fits(book, spread: int) -> bool:
 	var pages := ["Blank","Contents"] if spread == 0 else ["Missions","Deployment"]

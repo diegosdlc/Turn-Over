@@ -90,6 +90,23 @@ try {
   await page.waitForFunction(()=>window.turnOverTableLab?.book_open===true && window.turnOverTableLab.book_page===1);
   const turned = await page.evaluate(()=>window.turnOverTableLab);
   await page.screenshot({path:'testing-artifacts/godot-main-menu-rules-page2.png'});
+  // The dense illustrated deployment page must be readable at the new 400% cap.
+  const detailAnchor = {
+    x:readingCanvas.x+turned.book_next_point[0]*readingCanvas.width/turned.width,
+    y:readingCanvas.y+turned.book_next_point[1]*readingCanvas.height/turned.height
+  };
+  await page.mouse.move(detailAnchor.x,detailAnchor.y);
+  for (let i=0;i<12;i++) {
+    await page.mouse.wheel(0,-120);
+    await page.waitForTimeout(80);
+  }
+  await page.waitForFunction(()=>Math.abs(window.turnOverTableLab?.book_zoom-4)<0.001 && window.turnOverTableLab.book_page===1);
+  await page.screenshot({path:'testing-artifacts/godot-manual-detail-400.png'});
+  for (let i=0;i<12;i++) {
+    await page.mouse.wheel(0,120);
+    await page.waitForTimeout(80);
+  }
+  await page.waitForFunction(()=>Math.abs(window.turnOverTableLab?.book_zoom-1)<0.001 && Math.hypot(...window.turnOverTableLab.book_pan)<0.001);
   await clickLogical(turned.book_close_point,turned);
   await page.waitForFunction(()=>window.turnOverTableLab?.start_menu===true && window.turnOverTableLab.book_open===false);
   const closed = await page.evaluate(()=>window.turnOverTableLab);

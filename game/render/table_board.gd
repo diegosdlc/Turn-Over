@@ -57,8 +57,9 @@ var saved_camera_size := 0.0
 const BOOK_ROTATION := Vector3(-65,0,0)
 const BOOK_DISTANCE := 10.5
 const BOOK_MIN_ZOOM := 1.0
-const BOOK_MAX_ZOOM := 2.0
-const BOOK_ZOOM_STEP := 0.15
+const BOOK_MAX_ZOOM := 4.0
+# Multiplicative wheel steps remain fine-grained at 100% and responsive at 400%.
+const BOOK_ZOOM_STEP := 1.15
 const BOOK_PAN_LIMIT := Vector2(4.0,3.8)
 var book_zoom_factor := BOOK_MIN_ZOOM
 var book_pan_offset := Vector2.ZERO
@@ -992,7 +993,7 @@ func on_gui_input(event: InputEvent) -> void:
 		if event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			var direction := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
 			if book_focused:
-				update_book_view(book_zoom_factor+BOOK_ZOOM_STEP*direction,event.position,event.position)
+				update_book_view(book_zoom_factor*pow(BOOK_ZOOM_STEP,direction),event.position,event.position)
 			else:
 				adjust_zoom(direction)
 			accept_event()
