@@ -1,4 +1,4 @@
-"""Generate editable low-poly knight concepts, or export manual overrides.
+"""Generate editable low-poly faction pieces, or export manual overrides.
 Blender Z up, +Y forward (Godot -Z); origin at board surface.
 """
 from pathlib import Path
@@ -75,6 +75,72 @@ def generate(faction):
             cone("Crown point",(x,.055,.84),.038,0,.11,accent,sides=4)
         cone("Collar",(0,0,.32),.18,.15,.07,accent,sides=12)
 
+def carved_profile(name, rings, sides, material):
+    """Faceted closed solid, each ring is (z, x radius, y radius, y center)."""
+    verts = [(rx*math.cos(2*math.pi*i/sides), cy+ry*math.sin(2*math.pi*i/sides), z)
+             for z,rx,ry,cy in rings for i in range(sides)]
+    faces = [tuple(reversed(range(sides)))]
+    for j in range(len(rings)-1):
+        for i in range(sides):
+            k = j*sides+i
+            n = j*sides+(i+1)%sides
+            faces.append((k,n,n+sides,k+sides))
+    faces.append(tuple(range((len(rings)-1)*sides,len(rings)*sides)))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(material)
+    return obj
+
+def leaf_shield(material, ridge_material):
+    # Thick leaf silhouette, narrow pointed foot and convex central rib.
+    outline = [(-.115,.42),(-.13,.53),(-.085,.60),(0,.62),(.085,.60),(.13,.53),(.115,.42),(0,.30)]
+    vertices = [(x,.145,z) for x,z in outline] + [(x,.185,z) for x,z in outline] + [(0,.224,.49)]
+    n = len(outline)
+    faces = [tuple(range(n))]
+    for i in range(n):
+        j = (i+1)%n
+        faces.append((i,i+n,j+n,j))
+        faces.append((i+n,2*n,j+n))
+    mesh = bpy.data.meshes.new("Leaf shield")
+    mesh.from_pydata(vertices,[],faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Leaf shield",mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(material)
+    box("Raised leaf vein",(0,.227,.485),(.018,.014,.19),ridge_material,bevel=.004)
+    for sign in (-1,1):
+        box("Leaf branch",(sign*.044,.207,.505),(.013,.012,.09),ridge_material,(0,sign*48,0),.003)
+
+def generate_green_pawn():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    moss = mat("Moss green cloak",(.18,.34,.15))
+    sage = mat("Sage carved hood",(.32,.49,.21))
+    wood = mat("Warm exposed wood",(.49,.29,.12))
+    pale = mat("Honey wood face",(.70,.47,.23))
+    shade = mat("Dark carved recess",(.095,.12,.065))
+    leaf = mat("Leaf shield",(.29,.46,.17))
+    rib = mat("Pale leaf vein",(.66,.62,.30))
+    cone("Faction plinth",(0,0,.17),.26,.21,.10,moss,sides=12)
+    carved_profile("Cloak",[(.21,.17,.13,0),(.30,.16,.12,0),(.43,.115,.10,0),(.50,.09,.08,0)],10,moss)
+    carved_profile("Hood",[(.46,.092,.084,-.01),(.52,.143,.117,-.01),(.62,.136,.112,-.015),(.70,.078,.073,-.03),(.735,.024,.026,-.055)],12,sage)
+    # Front face is inset visually by the darker surrounding hood opening.
+    box("Hood shadow",(0,.097,.585),(.17,.057,.15),shade,bevel=.028)
+    box("Face",(0,.125,.578),(.122,.055,.107),pale,bevel=.02)
+    for x in (-.033,.033):
+        box("Eye",(x,.154,.594),(.018,.008,.014),shade,bevel=.003)
+    box("Nose",(0,.161,.574),(.022,.02,.025),wood,bevel=.004)
+    # The rear is distinct at board distance: folded cloak and hood tail.
+    carved_profile("Back cloak fold",[(.235,.09,.025,-.116),(.36,.075,.025,-.12),(.48,.04,.018,-.095)],6,sage)
+    box("Hood tail",(0,-.106,.565),(.078,.06,.17),moss,(-18,0,0),.012)
+    leaf_shield(leaf,rib)
+    # Short wooden staff on the figure's right; contained within its own cell.
+    cone("Staff shaft",(.195,.015,.43),.022,.022,.43,wood,(0,-7,0),sides=8)
+    cone("Staff leaf tip",(.17,.015,.675),.048,0,.13,sage,(0,-7,0),sides=4)
+    box("Staff hand",(.17,.028,.43),(.075,.07,.07),pale,bevel=.013)
+
 def validate():
     deps = bpy.context.evaluated_depsgraph_get()
     meshes = [o.evaluated_get(deps) for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -90,13 +156,14 @@ def validate():
     assert triangles <= 5000, f"Triangle budget exceeded: {triangles}"
     print(f"Mesh triangles: {triangles}")
 
-for faction in ("green","red","yellow"):
-    asset = f"{faction}_knight"
+for asset in ("green_knight","red_knight","yellow_knight","green_pawn"):
     source = OVERRIDES / f"{asset}.blend"
     if source.is_file():
         bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False)
+    elif asset == "green_pawn":
+        generate_green_pawn()
     else:
-        generate(faction)
+        generate(asset.split("_")[0])
     bpy.context.view_layer.update()
     validate()
     bpy.context.preferences.filepaths.save_version = 0

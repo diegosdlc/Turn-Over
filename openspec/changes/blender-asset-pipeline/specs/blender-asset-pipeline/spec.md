@@ -16,3 +16,11 @@ The deployment SHALL provide a workshop with interactive rotation, zoom and GLB 
 #### Scenario: Published build
 - **WHEN** a build with the workshop is published
 - **THEN** its workshop is available at the corresponding Pages path.
+
+### Requirement: Green pawn prototype
+The green pawn SHALL use its own editable model, with a hooded silhouette and leaf shield, without changing movement or status markers.
+
+#### Scenario: Faction-specific pawn
+- **WHEN** a green pawn is rendered with generated assets available
+- **THEN** it uses the green pawn model and remains recognizable at board scale.
+- **AND** other factions' pawns retain native geometry until their models exist.
