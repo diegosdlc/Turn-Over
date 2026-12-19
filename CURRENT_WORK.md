@@ -285,3 +285,7 @@ New campaigns preview the three starting bands with the board renderer and confi
 ### Physical faction selection
 
 The start camera travels from the closed book to a temporary arrangement under TableProps/Far. The player taps a group or its card, then uses a coin to confirm or return. The selection seal precedes a direct camera move to deployment. Load bypasses this route. Browser evidence includes the overview and focused card. The existing Blender models are unchanged.
+
+### Continuity between the bands, the board and the book
+
+Band withdrawal uses the destination camera framing. The far planks remain part of the table. The campaign deck keeps its pending and read stacks through book zoom, page changes and closing. The piles slide away with the return coin when leaving the campaign. One set of localized bookmarks stays on the book. Headless checks cover the last visible band frame, deck placement and bookmark identity. The browser test captures the open campaign book.

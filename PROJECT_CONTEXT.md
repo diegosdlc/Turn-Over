@@ -243,3 +243,7 @@ Captured units are represented by scaled copies of their original piece models a
 The faction picker shares the campaign starting roster and the board piece renderer. Loading an existing save bypasses selection. Changes to interactive overlays must refresh read-only browser diagnostics after layout even when the board and camera stay still. Exercise these transitions through real canvas input before publishing.
 
 Faction selection is part of the continuous 3D table. Keep the closed book, the bands and the board in the same world and use its camera for the entire route. TableProps/Far anchors the preview. The printed cards use localized text and the pieces share the gameplay renderer. Cancelling leaves the save intact.
+
+## Continuous tabletop transitions
+
+Keep physical props attached during camera travel. The closed cover and open notebook share the same three bookmarks. Reading leaves both message piles in place and suspends card picking. Only leaving the campaign withdraws the piles. Temporary faction props must clear the destination frame before cleanup. Check intermediate frames and object identity when testing transitions.

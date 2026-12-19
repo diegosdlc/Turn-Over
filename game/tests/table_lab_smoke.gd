@@ -41,6 +41,10 @@ func _run() -> void:
 	if not menu_board.camera.rotation_degrees.is_equal_approx(Vector3(-65,0,0)):
 		fail("Start menu restores the original camera pitch")
 		return
+	var bookmarks: Array = menu_board.book.reading_tabs.get_children()
+	if bookmarks.size() != 6 or not menu_board.book.reading_tabs.is_visible_in_tree():
+		fail("Closed book keeps all three physical bookmarks and labels")
+		return
 	# Verify the extremities of the closed book, bookmarks and coin row stay framed.
 	var initial_window: Vector2i = root.size
 	for dimensions in [Vector2i(1280,720),Vector2i(640,960),Vector2i(390,844)]:
@@ -143,6 +147,9 @@ func _run() -> void:
 	var first_ink: Texture2D = menu_board.book.surface.get_texture()
 	menu_board.book.change_page(1)
 	await create_timer(0.20).timeout
+	if not menu_board.book.reading_tabs.is_visible_in_tree() or menu_board.book.reading_tabs.get_children() != bookmarks:
+		fail("Turning a page keeps the original bookmark meshes and labels")
+		return
 	var second_ink: Texture2D = menu_board.book.surface.get_texture()
 	if not menu_board.book.busy or not menu_board.book.turn_leaf.visible or menu_board.book.sheet.visible or first_ink == second_ink or menu_board.book.page != 0:
 		fail("Forward turn preserves the previous spread until the leaf lands")
@@ -250,6 +257,22 @@ func _run() -> void:
 		return
 	if not menu_board.book_transition or not menu_board.book.menu_coins.visible or menu_board.return_available or menu_board.book.menu_coins.get_child(0).position.is_equal_approx(menu_board.book.menu_coin_position(0)):
 		fail("Start coins exit before the return coin enters")
+		return
+	# Check the actual projected geometry in the last rendered frames. A
+	# picker removed in view used to pass the final-state-only assertion.
+	var cleared_frame := false
+	var moved_frame := false
+	var initial_group: Vector3 = picker.groups[0].global_position
+	while menu_board.picker != null:
+		if not picker.is_visible_in_tree():
+			fail("Band collection was hidden during the camera move")
+			return
+		if not picker.groups[0].global_position.is_equal_approx(initial_group):
+			moved_frame = true
+			cleared_frame = bands_above_view(menu_board,picker)
+		await process_frame
+	if not moved_frame or not cleared_frame:
+		fail("Miniatures, cards and coins must leave the shot before cleanup")
 		return
 	await wait_transition(menu_board)
 	if menu_board.picker != null or menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.phase != "deployment" or menu_board.book.start_menu:
@@ -485,8 +508,19 @@ func _run() -> void:
 	if menu_board.start_menu or menu_board.book_transition or menu.state == null or menu.state.snapshot() != expected:
 		fail("Closed-cover return coin cannot leave the campaign")
 		return
+	var pending_top: Node3D = deck.pending_cards[0]
+	var read_top: Node3D = deck.read_cards[0]
+	var pending_home: Transform3D = pending_top.global_transform
+	var read_home: Transform3D = read_top.global_transform
 	menu_board.toggle_book()
-	await wait_transition(menu_board)
+	while menu_board.book_transition:
+		if not pending_top.is_visible_in_tree() or not read_top.is_visible_in_tree() or not menu_board.book.reading_tabs.is_visible_in_tree():
+			fail("Deck and bookmarks remain visible throughout book focus")
+			return
+		await process_frame
+	if deck.entering or not pending_top.global_transform.is_equal_approx(pending_home) or not read_top.global_transform.is_equal_approx(read_home) or menu_board.book.reading_tabs.get_children() != bookmarks:
+		fail("Reading preserves the two piles and all bookmark instances")
+		return
 	if not menu_board.return_enabled() or not menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position) or menu_board.camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 		fail("Return coin enables only in the reading view")
 		return
@@ -512,13 +546,21 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	menu_board.tap_cell(menu_board.project_return_coin())
-	await create_timer(0.20).timeout
+	# Wait for HUD layout and the first motion frame even at low frame rates.
+	while menu_board.book_transition and menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position):
+		await process_frame
+	if not is_instance_valid(pending_top) or not pending_top.is_visible_in_tree() or pending_top.global_transform.is_equal_approx(pending_home):
+		fail("Leaving the campaign moves the piles out before clearing them")
+		return
 	if not menu_board.book_transition or not menu_board.return_available or menu_board.return_anchor.global_position.is_equal_approx(return_anchor_position):
 		fail("Return coin animates out before the start menu")
 		return
 	await wait_transition(menu_board)
 	if not menu_board.start_menu or menu_board.book_transition or menu.state != null or not menu_board.book.menu_loadable or menu_board.return_available or not menu_board.book.menu_coins.visible:
 		fail("Return through open notebook restores both start coins")
+		return
+	if not deck.cards.is_empty() or menu_board.book.reading_tabs.get_children() != bookmarks:
+		fail("Returning to the main menu clears cards but keeps the original tabs")
 		return
 	menu_board.tap_cell(menu_board.project_menu("load"))
 	await wait_transition(menu_board)
@@ -1039,6 +1081,16 @@ func speaker_framed(board) -> bool:
 		for z in [-board.speaker.HALF_DEPTH,board.speaker.HALF_DEPTH]:
 			var point: Vector3 = board.speaker.to_global(Vector3(x,board.speaker.FACE_Y,z))
 			if not Rect2(Vector2.ZERO,Vector2(board.view.size)).has_point(board.camera.unproject_position(point)):
+				return false
+	return true
+
+func bands_above_view(board, picker) -> bool:
+	for item in picker.groups+[picker.back,picker.confirm]:
+		var radius := 1.8 if item in picker.groups else 0.53
+		# The front corners at table height bound all raised models above.
+		for x in [-radius,radius]:
+			var corner: Vector3 = item.to_global(Vector3(x,0,radius))
+			if board.camera.unproject_position(corner).y >= 0:
 				return false
 	return true
 

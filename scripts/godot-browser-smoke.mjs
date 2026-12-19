@@ -156,6 +156,7 @@ try {
   await clickLogical(overview.book_cover_point,overview);
   await page.waitForFunction(()=>window.turnOverTableLab?.book_open===true && window.turnOverTableLab.return_enabled===true);
   const readingCampaign = await page.evaluate(()=>window.turnOverTableLab);
+  await page.screenshot({path:'testing-artifacts/godot-campaign-book.png'});
   await clickLogical(readingCampaign.return_coin,readingCampaign);
   await page.waitForFunction(()=>window.turnOverTableLab?.start_menu===true && window.turnOverTableLab.load_enabled===true,null,{timeout:10000});
   const returned = await page.evaluate(()=>window.turnOverTableLab);

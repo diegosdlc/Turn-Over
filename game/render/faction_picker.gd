@@ -23,7 +23,6 @@ var book: Node3D
 
 func setup(board, catalogue, factions: Array) -> void:
 	book = board.book
-	frame_table(board.world.get_node("Table"))
 	for i in factions.size():
 		var key: String = factions[i]
 		var band: Array = catalogue.starting_band(key)
@@ -59,19 +58,20 @@ func setup(board, catalogue, factions: Array) -> void:
 	var heading: Label3D = book.menu_label(note,Vector3.UP*0.053,book.tr_book("book.bands.title"),INK,0.005,84)
 	heading.font = PEN
 
-# Extend the existing grain behind the far edge while the camera faces it.
-# Keep the backdrop anchored when the collection slides away.
-func frame_table(table: Node3D) -> void:
-	var backdrop := Node3D.new()
-	add_child(backdrop)
-	backdrop.top_level = true
-	backdrop.global_transform = table.global_transform
-	for child in table.get_children():
-		if not child.name.begins_with("Plank_"):
+# Slide each formation beyond the top edge of the destination view. A fixed
+# world offset can leave the rightmost band in view on portrait screens.
+func withdraw(motion: Tween, center: Vector3, rotation: Vector3, span: float, distance: float, duration: float) -> void:
+	var basis := Basis.from_euler(rotation*PI/180.0)
+	var top := basis.y+basis.z*(span*0.5/distance)
+	var away := Vector3(-basis.z.x,0,-basis.z.z).normalized()
+	for item in groups+[back,confirm,note]:
+		if not item.visible:
 			continue
-		var plank := child.duplicate() as MeshInstance3D
-		plank.position.z -= plank.mesh.size.z
-		backdrop.add_child(plank)
+		# The whole footprint must clear the edge, including the front of the card.
+		var margin := 3.0 if item in groups else 1.8
+		var travel := maxf(0.0,(span*0.5+margin-top.dot(item.global_position-center))/top.dot(away))
+		var delay := 0.14 if item in [back,confirm,note] else (0.09 if selected >= 0 and item == groups[selected] else 0.0)
+		motion.tween_property(item,"position",item.position+away*travel,duration-delay).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func home(index: int) -> Vector3:
 	return Vector3((index-1)*STEP,0,-0.22 if index == 1 else 0)

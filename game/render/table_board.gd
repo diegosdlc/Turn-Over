@@ -57,6 +57,7 @@ var saved_camera_size := 0.0
 # framing so gameplay zoom/pan can be restored without changing its projection.
 const BOOK_ROTATION := Vector3(-65,0,0)
 const BOOK_DISTANCE := 10.5
+const BOARD_LENS_DISTANCE := 85.0
 const BOOK_MIN_ZOOM := 1.0
 const BOOK_MAX_ZOOM := 4.0
 # Multiplicative wheel steps remain fine-grained at 100% and responsive at 400%.
@@ -122,6 +123,7 @@ func _ready() -> void:
 	add_child(view)
 	world = TABLE_WORLD.instantiate()
 	view.add_child(world)
+	extend_far_edge(world.get_node("Table"))
 	camera = world.get_node("Camera3D")
 	book = world.get_node("TableProps/Left/Notebook")
 	book_home = book.global_transform
@@ -721,42 +723,60 @@ func begin_camera_transition() -> void:
 	# Match the perspective's central plane before blending back to the board.
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 
+# Interpolate the look-at point and the lens together, so the deck and tabs
+# do not jump when passing between board and reading projections.
+func travel_book_camera(target_position: Vector3, target_rotation: Vector3, target_span: float, to_board: bool, seconds: float) -> void:
+	var from_board := camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	var board_distance := authored_camera_position.length()
+	var from_center := camera.position-camera.basis.z*(board_distance if from_board else BOOK_DISTANCE)
+	var target_axis := Basis.from_euler(target_rotation*PI/180.0).z
+	var to_center := target_position-target_axis*(board_distance if to_board else BOOK_DISTANCE)
+	var from_rotation := camera.rotation_degrees
+	var from_span := camera.size
+	var start_distance := BOARD_LENS_DISTANCE if from_board else BOOK_DISTANCE
+	var end_distance := BOARD_LENS_DISTANCE if to_board else BOOK_DISTANCE
+	book_camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	book_camera_tween.tween_method(func(t: float):
+		var distance := 1.0/lerpf(1.0/start_distance,1.0/end_distance,t)
+		var span := lerpf(from_span,target_span,t)
+		camera.rotation_degrees = from_rotation.lerp(target_rotation,t)
+		camera.position = from_center.lerp(to_center,t)+camera.basis.z*distance
+		camera.size = span
+		camera.fov = rad_to_deg(2.0*atan(span/(2.0*distance)))
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	,0.0,1.0,seconds)
+	if to_board:
+		book_camera_tween.finished.connect(func():
+			camera.position = target_position
+			camera.rotation_degrees = target_rotation
+			camera.size = target_span
+			camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		)
+
 func toggle_book() -> void:
-	if not initialized or book_transition or book.busy or card_is_open() or is_instance_valid(focused_budget):
+	if not initialized or book_transition or book.busy or picker != null or card_is_open() or is_instance_valid(focused_budget):
 		return
 	clear_piece_drag()
 	book_transition = true
-	begin_camera_transition()
-	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not book_focused:
 		saved_camera_position = camera.position
 		saved_camera_rotation = camera.rotation_degrees
 		saved_camera_size = camera.size
-		reset_book_view()
-		book_focused = true
-		book.set_open(true)
-		book_camera_tween.tween_property(camera,"position",book_camera_position(true),0.48)
-		book_camera_tween.tween_property(camera,"rotation_degrees",BOOK_ROTATION,0.48)
-		book_camera_tween.tween_property(camera,"size",reading_size(),0.48)
+	reset_book_view()
+	book_focused = not book_focused
+	book.set_open(book_focused)
+	if book_focused or start_menu:
+		travel_book_camera(book_camera_position(book_focused),BOOK_ROTATION,reading_size() if book_focused else cover_size(),false,0.55)
 	else:
-		book_focused = false
-		reset_book_view()
-		book.set_open(false)
-		book_camera_tween.tween_property(camera,"position",saved_camera_position,0.48)
-		book_camera_tween.tween_property(camera,"rotation_degrees",saved_camera_rotation,0.48)
-		book_camera_tween.tween_property(camera,"size",saved_camera_size,0.48)
+		travel_book_camera(saved_camera_position,saved_camera_rotation,saved_camera_size,true,0.55)
 	update_return_style()
-	deck.visible = not book_focused and not start_menu and not deck.cards.is_empty()
-	if deck.visible:
-		deck.play_entry()
-	update_budget_visibility()
+	# Reading changes input ownership, not the physical piles on the table.
 	book_focus_changed.emit(book_focused)
-	book_camera_tween.finished.connect(func():
-		book_transition = false
-		update_return_style()
-		fit_camera()
-		camera_changed.emit()
-	)
+	await book_camera_tween.finished
+	book_transition = false
+	update_return_style()
+	fit_camera()
+	camera_changed.emit()
 
 func budget_at(local: Vector2) -> Node3D:
 	if not initialized or not Rect2(Vector2.ZERO,size).has_point(local):
@@ -812,9 +832,9 @@ func toggle_budget_focus(card: Node3D = null) -> void:
 	)
 
 func update_budget_visibility() -> void:
-	piece_reference.visible = not start_menu and not book_focused and piece_reference.has_reference()
+	piece_reference.visible = not start_menu and piece_reference.has_reference()
 	for card in budget_cards:
-		card.visible = not start_menu and not book_focused and card.has_deployment()
+		card.visible = not start_menu and card.has_deployment()
 
 func clear_budget_cards() -> void:
 	piece_reference.sync(null)
@@ -822,7 +842,7 @@ func clear_budget_cards() -> void:
 		card.sync(null)
 
 func deck_pile_at(local: Vector2) -> String:
-	if not initialized or not deck.visible or size.x <= 0 or size.y <= 0:
+	if not initialized or book_focused or book_transition or not deck.visible or size.x <= 0 or size.y <= 0:
 		return ""
 	var uv := local/size*Vector2(view.size)
 	return deck.stack_at(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
@@ -875,6 +895,12 @@ func tap_cell(local: Vector2) -> void:
 			if return_enabled():
 				return_menu_pressed.emit()
 			return
+		if not book_focused:
+			var bookmark: String = book.bookmark_hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
+			if not bookmark.is_empty():
+				book.select_section(bookmark)
+				toggle_book()
+				return
 		var point = book.hit(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 		if book_focused:
 			if point == null:
@@ -1138,6 +1164,14 @@ func show_start_menu(loadable: bool) -> void:
 	fit_camera()
 	camera_changed.emit()
 
+# The far planks belong to the table, not to the temporary band models.
+func extend_far_edge(table: Node3D) -> void:
+	for child in table.get_children():
+		if child.name.begins_with("Plank_"):
+			var plank := child.duplicate() as MeshInstance3D
+			plank.position.z -= plank.mesh.size.z
+			table.add_child(plank)
+
 func open_bands(catalogue, factions: Array) -> void:
 	picker = preload("res://render/faction_picker.gd").new()
 	world.get_node("TableProps/Far").add_child(picker)
@@ -1181,6 +1215,8 @@ func move_to_bands(index: int, travel := BandTravel.FOCUS) -> void:
 	book_camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if travel == BandTravel.FOCUS:
 		picker.focus(index,book_camera_tween,duration)
+	elif travel == BandTravel.RETURN:
+		picker.withdraw(book_camera_tween,target.center,BOOK_ROTATION,target.span,BOOK_DISTANCE,duration)
 	book_camera_tween.tween_method(func(t: float):
 		aim_at_table(center.lerp(target.center,t),lerpf(pitch,target.pitch,t),lerpf(span,target.span,t))
 	,0.0,1.0,duration)
@@ -1218,7 +1254,6 @@ func leave_start_menu(deployment: bool) -> void:
 	update_budget_visibility()
 	if picker == null:
 		await animate_return_coin(true)
-		begin_camera_transition()
 	else:
 		animate_return_coin(true)
 
@@ -1226,32 +1261,15 @@ func leave_start_menu(deployment: bool) -> void:
 	pan_offset = Vector2.ZERO
 	var aspect := float(view.size.x)/maxf(1.0,float(view.size.y))
 	var target_size := maxf(authored_camera_size,authored_camera_size*(12.8/10.3)/maxf(aspect,0.1))/zoom_factor
-	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var duration := 1.2 if picker != null else 0.95
+	travel_book_camera(authored_camera_position,authored_camera_rotation,target_size,true,duration)
 	if picker != null:
-		# Follow the chosen band directly to the board. Ease the lens to
-		# near-orthographic before handing control to the game camera.
-		var center := camera.position-camera.basis.z*BOOK_DISTANCE
-		var start_rotation := camera.rotation_degrees
-		var span := camera.size
-		var end_center := authored_camera_position-Basis.from_euler(authored_camera_rotation*PI/180.0).z*authored_camera_position.length()
-		book_camera_tween.tween_method(func(t: float):
-			camera.rotation_degrees = start_rotation.lerp(authored_camera_rotation,t)
-			var distance := lerpf(BOOK_DISTANCE,85.0,t*t)
-			camera.position = center.lerp(end_center,t)+camera.basis.z*distance
-			camera.fov = rad_to_deg(2.0*atan(lerpf(span,target_size,t)/(2.0*distance)))
-		,0.0,1.0,1.2)
-		book_camera_tween.tween_property(picker,"position:z",picker.position.z-7.5,0.85).set_delay(0.25)
-	else:
-		book_camera_tween.tween_property(camera,"position",authored_camera_position,0.95)
-		book_camera_tween.tween_property(camera,"rotation_degrees",authored_camera_rotation,0.95)
-		book_camera_tween.tween_property(camera,"size",target_size,0.95)
+		var axis := Basis.from_euler(authored_camera_rotation*PI/180.0).z
+		var end_center := authored_camera_position-axis*authored_camera_position.length()
+		picker.withdraw(book_camera_tween,end_center,authored_camera_rotation,target_size,BOARD_LENS_DISTANCE,duration*0.82)
 	await book_camera_tween.finished
 	if picker != null:
 		remove_bands()
-		begin_camera_transition()
-		camera.position = authored_camera_position
-		camera.rotation_degrees = authored_camera_rotation
-		camera.size = target_size
 	deck.play_entry()
 	if deck.entering:
 		await deck.entry_motion.finished
@@ -1302,18 +1320,23 @@ func return_to_start_menu(loadable: bool) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	apply_book_camera(true)
+	# Only leaving the campaign clears the piles. Slide them past the near
+	# edge of the reading view alongside the departing return coin.
+	var deck_home: Vector3 = deck.position
+	if deck.visible:
+		var departure := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		departure.tween_property(deck,"position:z",deck_home.z+reading_size()+deck.card_depth,0.48)
 	await animate_return_coin(false)
+	deck.clear_cards()
+	deck.position = deck_home
+	clear_budget_cards()
 	start_menu = true
 	book_focused = false
 	reset_book_view()
 	book.set_open(false)
 	book.set_state(null)
 	book_focus_changed.emit(false)
-	begin_camera_transition()
-	book_camera_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	book_camera_tween.tween_property(camera,"position",book_camera_position(false),0.95)
-	book_camera_tween.tween_property(camera,"rotation_degrees",BOOK_ROTATION,0.95)
-	book_camera_tween.tween_property(camera,"size",cover_size(),0.95)
+	travel_book_camera(book_camera_position(false),BOOK_ROTATION,cover_size(),false,0.95)
 	await book_camera_tween.finished
 	apply_book_camera(false)
 	book.set_start_menu(true,loadable)

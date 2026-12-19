@@ -99,3 +99,7 @@ No editar `game/staged/`. No renombrar IDs que puedan existir en guardados. El g
 ## Physical speaker
 
 The editable speaker scene is `res://render/table_speaker.tscn` at `TableProps/Left/Speaker`, above the notebook. Tap its cone to mute/resume music; the −/+ keys adjust the volume in five steps, with zero muting. Raising the volume from zero resumes playback, and the five lamps and mute symbol reflect the notebook's audio state. The original book/menu pitch is restored to −65°; gameplay camera and music asset remain unchanged. The speaker is a fixed table prop, accessible wherever it is in view, with world-space ray picking shared by mouse and touch. The notebook and speaker use one audio controller; the initial music setting remains off and audio settings are session-local.
+
+### Tabletop continuity
+
+The book owns three persistent labeled bookmarks. Their hit areas use the same coordinates on the cover and on open pages. During reading, the pending and read piles remain on the table with picking disabled. Returning to the main menu withdraws the piles before clearing their contents. The board owns the far planks and the camera. Temporary band models slide outside the destination view before removal.

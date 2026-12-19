@@ -25,3 +25,7 @@ New campaigns SHALL offer all three factions using the same starting roster and 
 - THEN the camera moves closer and the selected card tilts up. Back restores the lineup and a second Back returns to the book.
 - WHEN a player confirms with the physical coin
 - THEN a seal lands on the card and the camera travels directly to deployment. The preview pieces leave the table without entering the gameplay roster.
+
+#### Scenario: Band props leave the frame
+- WHEN the camera travels from a selected band into deployment or returns to the cover
+- THEN the formations and their coins slide past the upper edge of the destination view before removal. Table planks remain in place.

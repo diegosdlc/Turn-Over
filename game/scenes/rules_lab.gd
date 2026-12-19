@@ -311,8 +311,6 @@ func return_to_menu() -> void:
 	attack_menu.hide()
 	invalidate_ai()
 	state = null
-	board_3d.deck.clear_cards()
-	board_3d.clear_budget_cards()
 	for control in hud:
 		control.hide()
 	board_3d.return_to_start_menu(true)
@@ -368,7 +366,7 @@ func prepare_tutorial_deck() -> void:
 		])
 	var rules: Dictionary = state.rules()
 	board_3d.deck.set_cards(cards,{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
-	board_3d.deck.visible = not board_3d.start_menu and not board_3d.book_focused
+	board_3d.deck.visible = not board_3d.start_menu and not board_3d.deck.cards.is_empty()
 	if board_3d.deck.visible:
 		board_3d.deck.play_entry()
 

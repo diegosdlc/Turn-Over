@@ -20,7 +20,6 @@ const RULE_PAGES := [
 var start_menu := false
 var menu_loadable := false
 var menu_coins: Node3D
-var menu_tabs: Node3D
 var menu_labels: Dictionary = {}
 signal language_changed
 signal music_changed
@@ -67,6 +66,7 @@ func _ready() -> void:
 	title_original_position = title.position
 	title_original_scale = title.scale
 	read_texts()
+	build_bookmarks()
 	surface = make_paper_viewport()
 	canvas = surface.get_child(0) as Control
 	spare_surface = make_paper_viewport()
@@ -184,10 +184,6 @@ func set_state(value) -> void:
 
 func set_open(value: bool) -> void:
 	opened = value
-	if is_instance_valid(reading_tabs):
-		reading_tabs.visible = opened
-	if start_menu:
-		menu_tabs.visible = not opened
 	if motion != null and motion.is_valid():
 		motion.kill()
 	busy = true
@@ -198,9 +194,11 @@ func set_open(value: bool) -> void:
 		redraw()
 		sheet.show()
 	else:
+		update_bookmarks()
 		sheet.hide()
 	motion = create_tween()
 	motion.tween_property(cover,"rotation:z",PI if opened else 0.0,0.42).set_trans(Tween.TRANS_SINE)
+	motion.parallel().tween_property(reading_tabs,"position:y",0.275 if opened else 0.20,0.42).set_trans(Tween.TRANS_SINE)
 	motion.tween_callback(func():
 		busy = false
 		if opened:
@@ -287,18 +285,47 @@ func action(id: String,value: String,area: Rect2,color: Color,enabled: bool=true
 	if enabled:
 		targets[id] = area
 
+# The same three notes stay attached to the book through every page turn.
+func bookmark_area(index: int) -> Rect2:
+	return Rect2(1040,70+index*145,238,122)
+
+func build_bookmarks() -> void:
+	reading_tabs = Node3D.new()
+	reading_tabs.name = "Bookmarks"
+	reading_tabs.position.y = 0.20
+	add_child(reading_tabs)
+	for i in SECTIONS.size():
+		var area := bookmark_area(i)
+		var center := area.get_center()
+		var tab := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(area.size.x*0.005,0.055,area.size.y*0.005)
+		mesh.material = StandardMaterial3D.new()
+		tab.mesh = mesh
+		tab.position = Vector3(center.x*0.005-2.6,0,center.y*0.005-2.1)
+		reading_tabs.add_child(tab)
+		menu_label(reading_tabs,tab.position+Vector3.UP*0.031,"",INK,0.0038,26)
+	update_bookmarks()
+
+func update_bookmarks() -> void:
+	for i in SECTIONS.size():
+		var key: String = SECTIONS[i]
+		var tab := reading_tabs.get_child(i*2) as MeshInstance3D
+		var label := reading_tabs.get_child(i*2+1) as Label3D
+		var color: Color = [Color("#dca78d"),Color("#c8c79c"),Color("#ddbc74")][i]
+		if start_menu and key == "mission":
+			color = Color("#a49b88")
+		elif opened and key == section:
+			color = color.lightened(0.18)
+		(tab.mesh.material as StandardMaterial3D).albedo_color = color
+		label.text = tr_book("book.tab."+key)
+
 func redraw() -> void:
 	for child in canvas.get_children():
 		canvas.remove_child(child)
 		child.queue_free()
 	targets.clear()
-	if is_instance_valid(reading_tabs):
-		remove_child(reading_tabs)
-		reading_tabs.queue_free()
-	reading_tabs = Node3D.new()
-	reading_tabs.name = "ReadingBookmarks"
-	reading_tabs.visible = opened
-	add_child(reading_tabs)
+	update_bookmarks()
 	var illustrated := section == "rules" and page < ManualPage.SPREADS
 	var density := ManualPage.DENSITY if illustrated else 1
 	surface.size = Vector2i(W,H)*density
@@ -312,30 +339,9 @@ func redraw() -> void:
 		rect_at(Vector2.ZERO,Vector2(520,H),PAPER.darkened(0.035))
 		rect_at(Vector2(520,0),Vector2(520,H),PAPER)
 	rect_at(Vector2(515,0),Vector2(10,H),Color("#a88a60"))
-	for i in 3:
-		var key: String = SECTIONS[i]
-		var color: Color = [Color("#dca78d"),Color("#c8c79c"),Color("#ddbc74")][i]
-		if key == section:
-			color = color.lightened(0.18)
-		var enabled := not start_menu or key != "mission"
-		if not enabled:
-			color = Color("#a49b88")
-		var area := Rect2(1040,70+i*145,238,122)
-		if enabled:
-			targets[key] = area
-		var center := area.get_center()
-		var at := Vector3(center.x*0.005-2.6,0.275,center.y*0.005-2.1)
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(area.size.x*0.005,0.055,area.size.y*0.005)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 1.0
-		mesh.material = mat
-		var tab := MeshInstance3D.new()
-		tab.mesh = mesh
-		tab.position = at
-		reading_tabs.add_child(tab)
-		menu_label(reading_tabs,at+Vector3.UP*0.031,tr_book("book.tab."+key),INK,0.0035,26)
+	for i in SECTIONS.size():
+		if not start_menu or SECTIONS[i] != "mission":
+			targets[SECTIONS[i]] = bookmark_area(i)
 	if illustrated:
 		surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
@@ -483,10 +489,8 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 		if is_instance_valid(menu_coins):
 			menu_coins.hide()
 			menu_coins.queue_free()
-		if is_instance_valid(menu_tabs):
-			menu_tabs.hide()
-			menu_tabs.queue_free()
 		menu_labels.clear()
+		update_bookmarks()
 		section = "rules"
 		page = 0
 		return
@@ -509,22 +513,7 @@ func set_start_menu(active: bool, loadable: bool = false) -> void:
 		menu_disc(coin,Vector3.ZERO,MENU_COIN_RADIUS,0.13,rim)
 		menu_disc(coin,Vector3.UP*0.075,0.47,0.035,face)
 		menu_labels[id] = menu_label(coin,Vector3.UP*0.103,"",INK,0.009,27)
-	menu_tabs = Node3D.new()
-	menu_tabs.name = "StartBookmarks"
-	add_child(menu_tabs)
-	for i in 3:
-		var id: String = SECTIONS[i]
-		var at := Vector3(3.12,0.20,-1.35+0.70*i)
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(1.16,0.035,0.48)
-		var material := StandardMaterial3D.new()
-		material.albedo_color = [Color("#dca78d"),Color("#c8c79c"),Color("#a49b88")][i]
-		mesh.material = material
-		var node := MeshInstance3D.new()
-		node.mesh = mesh
-		node.position = at
-		menu_tabs.add_child(node)
-		menu_labels[id] = menu_label(menu_tabs,at+Vector3.UP*0.028,"",INK,0.0045,24)
+	update_bookmarks()
 	update_menu_labels()
 
 func update_menu_labels() -> void:
@@ -532,13 +521,11 @@ func update_menu_labels() -> void:
 		return
 	menu_labels["new"].text = tr_book("book.start.new").replace(" ","\n")
 	menu_labels["load"].text = tr_book("book.start.load").replace(" ","\n")
-	for id in SECTIONS:
-		menu_labels[id].text = tr_book("book.start."+id)
 
 func menu_point(id: String) -> Vector3:
 	if id == "new" or id == "load":
 		return to_global(menu_coin_position(0 if id == "new" else 1)+Vector3.UP*0.103)
-	return to_global(Vector3(3.12,0.23,-1.35+0.70*SECTIONS.find(id)))
+	return (reading_tabs.get_child(2*SECTIONS.find(id)+1) as Label3D).global_position
 
 func menu_hit(origin: Vector3, direction: Vector3) -> String:
 	var local_origin := to_local(origin)
@@ -549,9 +536,13 @@ func menu_hit(origin: Vector3, direction: Vector3) -> String:
 			var center := menu_coin_position(i)
 			if Vector2(hit.x-center.x,hit.z-center.z).length() <= MENU_COIN_RADIUS:
 				return "new" if i == 0 else ("load" if menu_loadable else "")
-	hit = Plane(Vector3.UP,0.23).intersects_ray(local_origin,local_direction)
+	return bookmark_hit(origin,direction)
+
+func bookmark_hit(origin: Vector3,direction: Vector3) -> String:
+	var hit = Plane(Vector3.UP,reading_tabs.position.y+0.031).intersects_ray(to_local(origin),global_transform.basis.inverse()*direction)
 	if hit != null:
-		for i in 3:
-			if Rect2(2.72,-1.59+0.70*i,0.98,0.48).has_point(Vector2(hit.x,hit.z)):
+		var pixel := Vector2(hit.x+2.6,hit.z+2.1)*200.0
+		for i in SECTIONS.size():
+			if bookmark_area(i).has_point(pixel):
 				return SECTIONS[i]
 	return ""
