@@ -23,3 +23,11 @@ The game SHALL expose an editable physical 3D notebook with rules, options and m
 #### Scenario: Options
 - **WHEN** a reader toggles notebook language or music
 - **THEN** the selected setting affects the book text or actual audio playback respectively.
+
+#### Scenario: Illustrated opening in both languages
+- **WHEN** a reader opens the rules at the beginning
+- **THEN** the left page SHALL be blank paper and the right page SHALL show the illustrated title and contents.
+- **WHEN** the reader turns the first leaf
+- **THEN** Missions SHALL face Deployment, followed by the existing reference spreads.
+- **WHEN** the reader changes language and returns to the manual
+- **THEN** all copy, diagram notes and example ledger labels SHALL use the staged locale and fit within their artwork in Spanish and English. The Turn Over logo SHALL remain unchanged.

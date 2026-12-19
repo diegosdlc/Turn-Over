@@ -1,6 +1,6 @@
 # Turn Over — Current Work
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 ## Project naming
 
@@ -273,3 +273,7 @@ Replace colored capture discs with miniatures of the actual authored pieces, pre
 ### Extensible campaign catalogue
 
 Owner requested new campaign encounters without engine changes. Removed exactly-four validation and fixed production IDs; CSV links now determine root, order and terminal. Validate a connected, cycle-free chain; new missions reuse combat, AI, deployment and briefing fallback. Existing completed saves resolve a newly added successor and carry their band forward. The original four levels are unchanged. Godot headless, JS regression and temporary fifth-level integration passed locally. Browser Pages CI and device confirmation remain pending. The visual level editor and narrative branches are separate future changes. See OpenSpec `extensible-campaign` and game/README.md.
+
+## Manual ilustrado del libro 3D (2026-12-19)
+
+La apertura de Reglas deja la izquierda en blanco y muestra la portada y el índice a la derecha. Tras el primer giro se ven Misiones y Fase de Despliegue. El índice reproduce el documento como texto. La navegación sigue usando las hojas y los marcapáginas. Se mantienen los apartados de consulta anteriores. Ver `docs/LOCALIZATION.md` para editar la traducción sin modificar las imágenes.

@@ -91,6 +91,9 @@ func _run() -> void:
 	if not menu_board.book_focused or menu_board.book.section != "rules" or not menu_board.book.targets.has("rules") or not menu_board.book.targets.has("options") or menu_board.book.targets.has("mission"):
 		fail("Basic rules available in start notebook")
 		return
+	if not manual_fits(menu_board.book,0):
+		fail("Blank left page and localized contents on the right")
+		return
 	# Zoom the open start-menu book around the pointer, not the table.
 	var reading_position: Vector3 = menu_board.camera.position
 	var reading_span: float = menu_board.camera.size
@@ -152,6 +155,9 @@ func _run() -> void:
 	await create_timer(0.65).timeout
 	if menu_board.book.page != 1 or menu_board.book.busy or menu_board.book.turn_leaf.visible or not menu_board.book.sheet.visible or menu_board.book.sheet.material_override.albedo_texture != second_ink:
 		fail("Basic rules pagination in start notebook")
+		return
+	if not manual_fits(menu_board.book,1):
+		fail("Localized mission and deployment spread")
 		return
 	menu_board.book.change_page(-1)
 	await create_timer(0.20).timeout
@@ -645,6 +651,20 @@ func _run() -> void:
 	if book.language != "en" or book.tr_book("book.tab.rules") != "BASIC RULES":
 		fail("Notebook language control")
 		return
+	book.select_section("rules")
+	if not manual_fits(book,0):
+		fail("English cover after language change")
+		return
+	book.change_page(1)
+	await create_timer(0.85).timeout
+	if not manual_fits(book,1):
+		fail("English notes and example cards after language change")
+		return
+	book.change_page(1)
+	await create_timer(0.85).timeout
+	if book.page != 2 or not book.canvas.find_children("*","TextureRect",false,false).is_empty():
+		fail("Original rule reference follows illustrated pages")
+		return
 	board.update_book_view(1.15,page_center,page_center)
 	board.tap_cell(book_point(board,Vector2(640,-65)))
 	await create_timer(0.65).timeout
@@ -921,6 +941,29 @@ func _run() -> void:
 		return
 	print("PASS: 3D navigation, physical deployment, coin confirmation, touch and combat isolation")
 	quit(0)
+
+func manual_fits(book, spread: int) -> bool:
+	var pages := ["Blank","Contents"] if spread == 0 else ["Missions","Deployment"]
+	for side in 2:
+		var leaf: TextureRect = book.canvas.get_node_or_null(pages[side])
+		if leaf == null or leaf.texture == null or leaf.position.x != 520*side:
+			return false
+		if (leaf.get_child_count() == 0) != (leaf.name == "Blank"):
+			return false
+		for block in leaf.get_children():
+			if block is RichTextLabel:
+				var key := "manual."+str(block.name)
+				if block.text == key or block.text != book.tr_book(key):
+					return false
+				if block.get_content_width() > block.size.x or block.get_content_height() > block.size.y:
+					return false
+	if spread == 1:
+		for team in ["player","enemy"]:
+			var example = book.canvas.get_node("Deployment/"+team)
+			var title: String = book.tr_book("budget.mission").replace("{n}","1")
+			if not example.get_children().any(func(node): return node is Label and node.text == title):
+				return false
+	return true
 
 func speaker_framed(board) -> bool:
 	for x in [-board.speaker.HALF_WIDTH,board.speaker.HALF_WIDTH]:

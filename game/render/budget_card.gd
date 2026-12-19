@@ -192,6 +192,10 @@ func animate_ink() -> void:
 			ink_tween.tween_method(update_ink.bind(i),drawn[i],target,(target-drawn[i])*STROKE_SECONDS)
 
 func redraw() -> void:
+	paint_face()
+	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func paint_face() -> void:
 	strokes = [[],[],[]]
 	for child in canvas.get_children():
 		canvas.remove_child(child)
@@ -220,4 +224,3 @@ func redraw() -> void:
 			label("—",Vector2(x+10,435),Vector2(252,140),36)
 		else:
 			tally(Vector2(x+12,437),Vector2(248,138),marks[i],i)
-	surface.render_target_update_mode = SubViewport.UPDATE_ONCE

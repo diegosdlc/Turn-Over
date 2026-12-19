@@ -8,6 +8,7 @@ const SECTIONS := ["rules","options","mission"]
 const MENU_COIN_RADIUS := 0.56
 const MENU_COIN_Z := 2.93
 const MENU_COIN_Y := 0.075
+const ManualPage = preload("res://render/manual_page.gd")
 const RULE_PAGES := [
 	["notebook.rules.movement.title","notebook.rules.movement.body"],
 	["notebook.rules.deploy.title","notebook.rules.deploy.budget"],
@@ -209,7 +210,7 @@ func set_open(value: bool) -> void:
 	)
 
 func page_count() -> int:
-	return RULE_PAGES.size() if section == "rules" else (2 if section == "options" else 1)
+	return ManualPage.SPREADS + RULE_PAGES.size() if section == "rules" else (2 if section == "options" else 1)
 
 func select_section(value: String) -> void:
 	if value not in SECTIONS or busy or (start_menu and value == "mission"):
@@ -298,8 +299,18 @@ func redraw() -> void:
 	reading_tabs.name = "ReadingBookmarks"
 	reading_tabs.visible = opened
 	add_child(reading_tabs)
-	rect_at(Vector2.ZERO,Vector2(520,H),PAPER.darkened(0.035))
-	rect_at(Vector2(520,0),Vector2(520,H),PAPER)
+	var illustrated := section == "rules" and page < ManualPage.SPREADS
+	var density := ManualPage.DENSITY if illustrated else 1
+	surface.size = Vector2i(W,H)*density
+	canvas.scale = Vector2.ONE*density
+	if illustrated:
+		for side in 2:
+			var leaf := ManualPage.new()
+			canvas.add_child(leaf)
+			leaf.compose(self,page*2+side)
+	else:
+		rect_at(Vector2.ZERO,Vector2(520,H),PAPER.darkened(0.035))
+		rect_at(Vector2(520,0),Vector2(520,H),PAPER)
 	rect_at(Vector2(515,0),Vector2(10,H),Color("#a88a60"))
 	for i in 3:
 		var key: String = SECTIONS[i]
@@ -325,13 +336,17 @@ func redraw() -> void:
 		tab.position = at
 		reading_tabs.add_child(tab)
 		menu_label(reading_tabs,at+Vector3.UP*0.031,tr_book("book.tab."+key),INK,0.0035,26)
+	if illustrated:
+		surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
 	label_at("TURN OVER",Vector2(40,40),Vector2(440,75),44,true)
 	label_at(tr_book("book.tab."+section),Vector2(40,145),Vector2(440,90),35,true)
 	rect_at(Vector2(62,245),Vector2(395,3),INK.lightened(0.3))
 	if section == "rules":
-		label_at(tr_book(RULE_PAGES[page][0]),Vector2(62,285),Vector2(395,300),34,true)
-		label_at(tr_book(RULE_PAGES[page][0]),Vector2(555,50),Vector2(450,90),39)
-		label_at(plain(RULE_PAGES[page][1]),Vector2(555,145),Vector2(450,590),27)
+		var entry: Array = RULE_PAGES[page-ManualPage.SPREADS]
+		label_at(tr_book(entry[0]),Vector2(62,285),Vector2(395,300),34,true)
+		label_at(tr_book(entry[0]),Vector2(555,50),Vector2(450,90),39)
+		label_at(plain(entry[1]),Vector2(555,145),Vector2(450,590),27)
 	elif section == "mission":
 		label_at(tr_book("book.mission.hint"),Vector2(62,285),Vector2(395,300),33)
 		var rules: Dictionary = state.rules() if state != null else {}

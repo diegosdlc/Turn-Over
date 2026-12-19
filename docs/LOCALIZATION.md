@@ -27,3 +27,13 @@ El idioma y el género se guardan en `localStorage` de manera independiente del 
 - La selección de idioma y género se puede cambiar desde Ajustes, el cuaderno o el inicio de una nueva partida (género).
 
 **Nota visual:** las imágenes originales del menú incorporan rotulación española; en inglés se sustituyen visualmente por rótulos HTML traducidos. Para una solución gráfica definitiva, conviene generar los botones sin texto incrustado.
+
+## Manual ilustrado de Godot
+
+Las claves `manual.*` de `locales/texts.csv` corresponden a bloques completos, incluidas la cita, las anotaciones a lápiz y el índice. Conserva los pares de etiquetas `[b]…[/b]` para el énfasis. Las tarjetas de ejemplo comparten las claves `budget.*` y la composición de las tarjetas de la mesa. Las cifras ilustran una misión de ejemplo y no dependen de la partida.
+
+El libro combina hojas de `game/manual/` sin texto traducible con bloques de `game/render/manual_page.gd`. El logotipo es parte del arte. Cada caja se mide en coordenadas de una hoja de 520 × 840 y se dibuja al doble de resolución. El papel de la primera hoja izquierda queda vacío. La portada con índice va a la derecha y el siguiente pliego presenta Misiones y Fase de Despliegue. Las reglas de consulta anteriores siguen a continuación.
+
+Tras editar el catálogo, ejecuta `python3 scripts/stage-godot-content.py`, importa el proyecto con Godot 4.8 y ejecuta `godot --headless --path game --script res://tests/table_lab_smoke.gd`. La prueba recorre los pliegos en ambos idiomas y comprueba que cada bloque cabe en su caja.
+
+Las fuentes variables Alegreya, Baskervville Italic, Caveat y Cinzel proceden de [Google Fonts](https://github.com/google/fonts/tree/main/ofl). Cada familia conserva su licencia SIL OFL en su directorio.
