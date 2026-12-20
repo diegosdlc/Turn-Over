@@ -96,14 +96,60 @@ func _run() -> void:
 	lab.enter_game("load")
 	while lab.board_3d.book_transition:
 		await process_frame
-	if not require(lab.state != null and lab.state.level.id == terminal and lab.state.finished and lab.next_button.visible, "Old completed save discovers new successor"):
+	await create_timer(0.75).timeout
+	if not require(lab.state != null and lab.state.level.id == terminal and lab.state.finished and lab.victory.visible and lab.victory.destination.text == "QA extension", "Old completed save discovers new successor"):
 		return
 	var band: Array = Campaign.next_band(lab.state.units,terminal)
-	lab.next_level()
+	lab.victory.button.pressed.emit()
+	await create_timer(0.3).timeout
 	if not require(lab.state.level.id == extra and lab.state.phase == "deployment" and lab.carried == band, "Progress into added level carries band"):
 		return
 	if not require(lab.board_3d.deck.pending_cards.size() > 0 and not str(lab.board_3d.deck.cards[0].es).begins_with("deck."), "New mission receives translated objective briefing"):
 		return
+	var counter = lab.board_3d.survival_counter
+	if not require(not counter.visible and not lab.victory.visible, "No countdown during deployment"):
+		return
+	var match_level = lab.content.build(extra,"green",[],false)
+	match_level.erase("deployment")
+	match_level.rules.victory = "survive"
+	match_level.rules.surviveRounds = 20
+	match_level.units = [lab.piece("p","player","king",2,6),lab.piece("e","enemy","king",6,1)]
+	match_level.boardElements = []
+	lab.state = State.new(match_level,123)
+	lab.refresh()
+	if not require(counter.visible and counter.remaining == 20 and counter.digits.size() == 2, "Physical 20-round counter"):
+		return
+	var moves = preload("res://core/movement_rules.gd")
+	lab.execute(moves.legal_actions(lab.state).front())
+	if not require(counter.remaining == 20, "Player action does not count a full round"):
+		return
+	lab.execute(moves.legal_actions(lab.state).front())
+	if not require(counter.remaining == 19 and counter.rolling(), "Enemy action starts the 20 to 19 roll"):
+		return
+	await create_timer(0.45).timeout
+	if not require(counter.digits[0].get_child(0).get_child(1).text == "1" and counter.digits[1].get_child(0).get_child(1).text == "9", "Both drums settle"):
+		return
+	var saved := Session.read(path)
+	lab.state = State.new(saved.level,saved.match_seed)
+	lab.state.restore(saved.snapshot)
+	lab.refresh()
+	if not require(counter.remaining == 19 and not counter.rolling(), "Resuming a save restores the display without rolling"):
+		return
+	lab.state.roundsElapsed = 19
+	lab.refresh()
+	lab.execute(moves.legal_actions(lab.state).front())
+	lab.execute(moves.legal_actions(lab.state).front())
+	if not require(lab.state.finished and counter.remaining == 0 and not lab.victory.visible, "Victory waits for last drum"):
+		return
+	await create_timer(1.0).timeout
+	if not require(lab.victory.visible and lab.victory.ready_to_continue and lab.victory.button.text == "Menú principal", "Final victory offers the menu"):
+		return
+	lab.victory.button.pressed.emit()
+	await create_timer(1.0).timeout
+	while lab.board_3d.book_transition:
+		await process_frame
+	if not require(lab.board_3d.start_menu and lab.state == null and not counter.visible, "Close completed campaign"):
+		return
 	DirAccess.remove_absolute(path)
-	print("PASS: dynamic catalogue, invalid graph rejection, old save continuation and new level")
+	print("PASS: victory, counter, dynamic catalogue, invalid graph rejection, old save continuation and new level")
 	quit(0)

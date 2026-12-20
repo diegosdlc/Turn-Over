@@ -221,11 +221,20 @@ func _run() -> void:
 	lab.state.finished = true
 	lab.state.turnResult = {"winner":"player","reason":"test"}
 	lab.refresh()
-	if not lab.next_button.visible:
+	await create_timer(0.75).timeout
+	if not lab.victory.visible or not lab.victory.ready_to_continue or lab.victory.destination.text != lab.board_3d.book.tr_book("level.tutorial_03"):
 		push_error("Campaign continuation is not available after victory")
 		quit(1)
 		return
-	lab.next_level()
+	var point: Vector2 = lab.victory.button.get_global_rect().get_center()
+	for down in [true,false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = point
+		click.pressed = down
+		root.push_input(click,true)
+		await process_frame
+	await create_timer(0.3).timeout
 	if lab.state.level.id != content.next_campaign_level("tutorial-02") or not equal(lab.carried,expected_band) or lab.state.phase != "deployment":
 		push_error("Campaign continuation did not carry the band into the next mission")
 		quit(1)

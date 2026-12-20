@@ -342,3 +342,5 @@
 "book.bands.green","Presentación de Kundora.","Los archimagos comparten la luz del sol. Sus monjes vigilan las diagonales.","The archmages share the light of the sun. Their monks guard the diagonals.","Inicio 3D"
 "book.bands.red","Presentación de Tolias Sol.","Las dríades del Gran Bosque confían sus caminos a los hombres árbol.","The dryads of the Great Forest entrust their paths to the treefolk.","Inicio 3D"
 "book.bands.yellow","Presentación de Yg Gwol Tsung.","Los jinetes de la estepa montan grifos para saltar sobre las líneas enemigas.","Riders of the steppe mount griffins to leap over enemy lines.","Inicio 3D"
+"ui.result.victory","Título del sello de victoria de campaña.","¡Victoria!","Victory!","Resultado"
+"ui.result.campaign_complete","Mensaje al superar la última misión.","Campaña completada","Campaign complete","Resultado"

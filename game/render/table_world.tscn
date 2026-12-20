@@ -1,4 +1,4 @@
-[gd_scene load_steps=49 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="PackedScene" path="res://render/turn_coin.tscn" id="1_turn_coin"]
 
@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://render/message_deck.tscn" id="3_deck"]
 [ext_resource type="PackedScene" path="res://render/budget_card.tscn" id="4_budget"]
 [ext_resource type="PackedScene" path="res://render/table_speaker.tscn" id="5_speaker"]
+
+[ext_resource type="Script" path="res://render/survival_counter.gd" id="6_rounds"]
 
 [sub_resource type="Environment" id="Environment_1"]
 background_mode = 1
@@ -545,6 +547,12 @@ scale = Vector3(1, 1, 1)
 cast_shadow = 0
 material_override = SubResource("StandardMaterial3D_32")
 mesh = SubResource("BoxMesh_33")
+
+[node name="SurvivalCounter" type="Node3D" parent="Board"]
+position = Vector3(0, 0.455, 5.12)
+rotation_degrees = Vector3(-41.2446863, 45, 0)
+visible = false
+script = ExtResource("6_rounds")
 
 [node name="Cells" type="Node3D" parent="Board"]
 

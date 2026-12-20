@@ -40,7 +40,8 @@ var message = ""
 var content = Content.new()
 var content_ok = false
 var faction: OptionButton
-var next_button: Button
+var victory := preload("res://render/victory_overlay.gd").new()
+var victory_state = null
 var carry_label: Label
 var carried: Array = []
 var prior_band: Array = []
@@ -69,8 +70,9 @@ func _ready() -> void:
 	col.add_child(top)
 	mission = OptionButton.new()
 	# Campaign items follow validated links, not CSV row order or objective type.
-	qa_ai_fixture = OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'ai'")
-	qa_fixture = qa_ai_fixture or (OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa') === 'synthetic'"))
+	var qa = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa')") if OS.has_feature("web") else null
+	qa_ai_fixture = qa == "ai"
+	qa_fixture = qa_ai_fixture or qa == "synthetic"
 	faction.visible = skip_start_menu or qa_fixture
 	if qa_fixture:
 		for label in OBJECTIVE_LABELS:
@@ -92,12 +94,15 @@ func _ready() -> void:
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
 	board_3d.book.difficulty_changed.connect(change_difficulty)
+	board_3d.book.language_changed.connect(func():
+		if state != null and board_3d.survival_counter.visible:
+			refresh()
+	)
 	board_3d.deck.open_changed.connect(func(active):
 		notebook_button.disabled = active
 		faction.disabled = active
 		mission.disabled = active
 		restart.disabled = active
-		next_button.disabled = active
 		position_attack_menu()
 	)
 	board_3d.budget_focus_changed.connect(func(active):
@@ -105,7 +110,6 @@ func _ready() -> void:
 		faction.disabled = active
 		mission.disabled = active
 		restart.disabled = active
-		next_button.disabled = active
 		position_attack_menu()
 	)
 	board_3d.camera_changed.connect(on_camera_changed)
@@ -115,7 +119,6 @@ func _ready() -> void:
 		faction.disabled = active
 		mission.disabled = active
 		restart.disabled = active
-		next_button.disabled = active
 		if active and not pending.is_empty():
 			cancel_attack()
 		position_attack_menu()
@@ -136,18 +139,18 @@ func _ready() -> void:
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(status)
-	next_button = Button.new()
-	next_button.text = "Siguiente nivel"
-	next_button.pressed.connect(next_level)
-	col.add_child(next_button)
 	carry_label = Label.new()
 	carry_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(carry_label)
 	create_attack_menu()
+	add_child(victory)
+	victory.continued.connect(continue_victory)
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
-	hud.assign([settings,top,status,next_button,carry_label])
-	if qa_fixture:
+	hud.assign([settings,top,status,carry_label])
+	if qa == "survival" and content_ok:
+		start_survival_fixture()
+	elif qa_fixture:
 		reset_synthetic()
 	elif skip_start_menu:
 		start_new()
@@ -159,6 +162,26 @@ func _ready() -> void:
 			menu_save = {}
 		board_3d.show_start_menu(not menu_save.is_empty())
 		call_deferred("report_table_after_layout")
+
+# Isolated browser smoke fixture. Play the last round through normal canvas
+# input without touching the player's campaign file or forcing its result.
+func start_survival_fixture() -> void:
+	save_path = "user://turn-over-survival-qa.save"
+	manual_opponent = true
+	for id in content.campaign_ids:
+		if content.levels[id].victory != "survive":
+			continue
+		mission.select(content.campaign_ids.find(id))
+		var level: Dictionary = content.build(id,FACTIONS[0])
+		level.erase("deployment")
+		level.boardElements = []
+		level.units = [piece("p-king","player","king",2,6),piece("e-king","enemy","king",6,1)]
+		state = State.new(level,123)
+		state.roundsElapsed = int(state.rules().surviveRounds)-1
+		board_3d.set_return_available(true)
+		refresh()
+		return
+	start_new()
 
 func create_attack_menu() -> void:
 	# Two independent floating buttons. The gap stays transparent to input.
@@ -311,6 +334,7 @@ func return_to_menu() -> void:
 	attack_menu.hide()
 	invalidate_ai()
 	state = null
+	victory_state = null
 	for control in hud:
 		control.hide()
 	board_3d.return_to_start_menu(true)
@@ -319,6 +343,50 @@ func start_new() -> void:
 	carried = []
 	prior_band = []
 	reset_lab()
+
+func update_victory() -> void:
+	if victory_state == state:
+		return
+	if victory_state != null:
+		victory.dismiss()
+		board_3d.set_process_input(true)
+		victory_state = null
+	if not state.finished or state.turnResult == null or state.turnResult.winner != "player" or not content.is_campaign_level(state.level.id):
+		return
+	var won = state
+	victory_state = won
+	# Loading a won save can start a camera move immediately after refresh.
+	await get_tree().process_frame
+	while state == won and (board_3d.book_transition or board_3d.is_animating() or board_3d.book_focused or board_3d.card_is_open() or is_instance_valid(board_3d.focused_budget) or board_3d.survival_counter.rolling()):
+		await get_tree().process_frame
+	if state != won or board_3d.start_menu:
+		return
+	var next = content.next_campaign_level(won.level.id)
+	var row: Dictionary = content.levels[next if next != null else won.level.id]
+	var book = board_3d.book
+	var display_name: String = book.tr_book(row.name_key) if book.texts.has(row.name_key) else row.name
+	# Touch gestures are otherwise intercepted by the table before GUI input.
+	board_3d.set_process_input(false)
+	board_3d.touches.clear()
+	board_3d.mouse_button = 0
+	board_3d.clear_piece_drag()
+	var focus = get_viewport().gui_get_focus_owner()
+	if focus != null:
+		focus.release_focus()
+	victory.present(book,display_name,next != null)
+	await victory.motion.finished
+	report_table_web()
+
+func continue_victory() -> void:
+	board_3d.set_process_input(true)
+	if state == null or state != victory_state:
+		return
+	if content.next_campaign_level(state.level.id) != null:
+		next_level()
+	elif not skip_start_menu and not qa_fixture:
+		# Use the normal return path so the completed campaign remains saved.
+		await board_3d.toggle_book()
+		return_to_menu()
 
 func next_level() -> void:
 	if state == null or not state.finished or state.turnResult == null or state.turnResult.winner != "player" or not content.is_campaign_level(state.level.get("id")):
@@ -550,15 +618,15 @@ func finish_wave() -> void:
 
 func update_deployment_ui() -> void:
 	board_3d.set_coin_confirmable(can_confirm_wave())
-	next_button.visible = content.is_campaign_level(state.level.get("id")) and state.finished and state.turnResult != null and state.turnResult.winner == "player" and content.next_campaign_level(state.level.get("id")) != null
+	update_victory()
 	carry_label.text = ""
 	if not prior_band.is_empty():
 		var names = []
 		for u in prior_band:
 			names.append(u.pieceType+("+" if u.evolutionStage == "evolved" else ""))
 		carry_label.text = "Banda heredada: "+", ".join(names)
-	if state.finished and content.is_campaign_level(state.level.get("id")) and state.turnResult.winner == "player" and content.next_campaign_level(state.level.get("id")) == null:
-		carry_label.text = "Campaña completada."
+	if state.finished and state.turnResult != null and state.turnResult.winner == "player" and content.is_campaign_level(state.level.id) and content.next_campaign_level(state.level.id) == null:
+		carry_label.text = board_3d.book.tr_book("ui.result.campaign_complete")
 
 func choose(kind: String) -> void:
 	if board_3d.card_is_open() or is_instance_valid(board_3d.focused_budget) or automatic_enemy_turn():
@@ -686,10 +754,12 @@ func refresh() -> void:
 	position_attack_menu()
 	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
 	if state.finished:
-		turn = "FIN: "+str(state.turnResult.winner)+" · "+state.turnResult.reason
-	status.text = "%s | acción %d | rondas %d" % [turn,state.combatActionsCompleted,state.roundsElapsed]
-	if state.rules().get("victory") == "survive" and state.phase == "play":
-		status.text += " · quedan %d rondas" % max(0,state.rules().get("surviveRounds",20)-state.roundsElapsed)
+		turn = board_3d.book.tr_book("ui.result.victory") if state.turnResult.winner == "player" else "FIN: "+str(state.turnResult.winner)+" · "+state.turnResult.reason
+	status.text = "%s | acción %d" % [turn,state.combatActionsCompleted]
+	if board_3d.survival_counter.visible:
+		status.text += " | %s %d" % [board_3d.book.tr_book("ui.survival.remaining"),board_3d.survival_counter.remaining]
+	else:
+		status.text += " | rondas %d" % state.roundsElapsed
 	if state.phase == "deployment":
 		var team = state.deploymentTurn
 		status.text = "Oleada %d/3 · %s · %.2f/%.2f pts esta oleada · jugador %.2f/%.2f pts total" % [state.deploymentRound,"RIVAL" if team == "enemy" else "JUGADOR",Deploy.spent(state,team,true),Deploy.quota(state,team),Deploy.spent(state,"player"),Deploy.limit(state)]
@@ -798,6 +868,11 @@ func report_table_web() -> void:
 		var cover_point: Vector2 = bounds.position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
 		data["book_cover_point"] = [cover_point.x,cover_point.y]
 	data["level_id"] = state.level.get("id","")
+	if board_3d.survival_counter.visible:
+		data["rounds_remaining"] = board_3d.survival_counter.remaining
+	if victory.visible and victory.ready_to_continue:
+		var action := victory.button.get_global_rect().get_center()
+		data["victory_action"] = [action.x,action.y]
 	data["deployment_turn"] = state.deploymentTurn
 	data["deployment_round"] = state.deploymentRound
 	data["ai_enabled"] = auto_enabled()

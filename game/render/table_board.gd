@@ -94,6 +94,7 @@ var tweens: Dictionary = {}
 var obstacles: Node3D
 var tokens: Node3D
 var turn_coin: Node3D
+var survival_counter: Node3D
 var obstacle_signature = ""
 var token_signature = ""
 var pick_cells: Dictionary = {}
@@ -158,6 +159,8 @@ func _ready() -> void:
 	obstacles = world.get_node("Obstacles")
 	tokens = world.get_node("Tokens")
 	turn_coin = world.get_node("TurnCoin")
+	survival_counter = world.get_node("Board/SurvivalCounter")
+	survival_counter.setup(book)
 	# Preserve the artist-authored base material and isolate runtime highlights.
 	for i in 64:
 		var tile: MeshInstance3D = world.get_node("Board/Cells/Cell_%02d" % i)
@@ -439,6 +442,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 		reserve_positions.clear()
 		reset_view(0.70 if s.phase == "deployment" else 1.0)
 	book.set_state(s)
+	survival_counter.sync(s,reset)
 	piece_reference.sync(s)
 	for card in budget_cards:
 		card.sync(s)
@@ -1328,6 +1332,7 @@ func return_to_start_menu(loadable: bool) -> void:
 		departure.tween_property(deck,"position:z",deck_home.z+reading_size()+deck.card_depth,0.48)
 	await animate_return_coin(false)
 	deck.clear_cards()
+	survival_counter.clear()
 	deck.position = deck_home
 	clear_budget_cards()
 	start_menu = true

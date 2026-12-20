@@ -289,3 +289,7 @@ The start camera travels from the closed book to a temporary arrangement under T
 ### Continuity between the bands, the board and the book
 
 Band withdrawal uses the destination camera framing. The far planks remain part of the table. The campaign deck keeps its pending and read stacks through book zoom, page changes and closing. The piles slide away with the return coin when leaving the campaign. One set of localized bookmarks stays on the book. Headless checks cover the last visible band frame, deck placement and bookmark identity. The browser test captures the open campaign book.
+
+## Victory and survival feedback
+
+Replaced the inline progression button with an animated victory print. The survival counter rolls at the end of full rounds, including enemy passes, and restores from combat state. The browser fixture at ?qa=survival isolates its save in user://turn-over-survival-qa.save. Use both sides manually for the last round. Browser evidence includes the counter and completed campaign. Native tests also exercise Continue and a newly added successor on an old save.

@@ -120,3 +120,7 @@ Los valores son números finitos entre **0 y 2000**. El parser valida la cabecer
 ## Ampliación de campaña
 
 Las cuatro misiones iniciales son el contenido original, no un límite del catálogo. Para incorporar un nuevo encuentro, añadir su configuración y filas de formación/preset/obstáculos con el mismo ID, y actualizar el `next_level_id` del predecesor. El último nivel tiene ese campo vacío. El validador deriva el orden por referencias y rechaza enlaces incorrectos, ciclos o islas. Ver [pasos de integración Godot](../game/README.md#añadir-niveles-de-campaña-sin-modificar-código). La secuencia y selección reales se generan a partir de ese catálogo, sin añadir constantes de niveles al código.
+
+## Indicador físico de supervivencia
+
+El marcador de ruedas en el borde del tablero muestra las rondas completas que faltan. La cifra se calcula con el objetivo del catálogo y las rondas ya resueltas por el motor. Al eliminar al rival antes de tiempo, la victoria conserva las rondas que quedaban. El contador no admite ajustes manuales.

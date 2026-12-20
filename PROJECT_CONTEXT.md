@@ -247,3 +247,7 @@ Faction selection is part of the continuous 3D table. Keep the closed book, the 
 ## Continuous tabletop transitions
 
 Keep physical props attached during camera travel. The closed cover and open notebook share the same three bookmarks. Reading leaves both message piles in place and suspends card picking. Only leaving the campaign withdraws the piles. Temporary faction props must clear the destination frame before cleanup. Check intermediate frames and object identity when testing transitions.
+
+## Victory and survival
+
+Campaign wins use one foreground print animation. Continue resolves the next encounter from the active catalogue and preserves the existing carry rules. The terminal win returns through the book to the saved main menu. The mechanical counter belongs to Board/SurvivalCounter and derives remaining rounds from the turn engine. Never decrement on individual player actions.
