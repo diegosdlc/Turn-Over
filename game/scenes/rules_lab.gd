@@ -365,7 +365,7 @@ func update_victory() -> void:
 		return
 	if victory_state != null:
 		victory.dismiss()
-		board_3d.set_process_input(true)
+		board_3d.set_process_input(not phase_notice.visible)
 		victory_state = null
 	if not state.finished or state.turnResult == null or state.turnResult.winner != "player" or not content.is_campaign_level(state.level.id):
 		return

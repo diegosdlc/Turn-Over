@@ -277,6 +277,10 @@ func _run() -> void:
 		await process_frame
 	lab.victory.button.pressed.emit()
 	await create_timer(0.3).timeout
+	if not lab.phase_notice.visible or board.is_processing_input():
+		push_error("A new mission must block touches until the deployment notice clears")
+		quit(1)
+		return
 	if lab.state.level.id != "tutorial-01" or not lab.carried.is_empty() or Deploy.roster(lab.state,"player").size() != 4 or board.deck.cards.size() != 1 or board.deck.cards[0].lesson != "":
 		push_error("Training must lead to a fresh Destruction mission with only its briefing")
 		quit(1)
