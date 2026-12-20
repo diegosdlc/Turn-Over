@@ -15,6 +15,8 @@ var encroachmentSeed: int = 0
 var matchSeed: int = 0
 var turnResult: Variant = null
 var selectedId: Variant = null
+# Presentation progress is saved separately from deterministic combat snapshots.
+var training_read: Array = []
 var deploymentMode = "classic"
 var deploymentRound = 1
 var deploymentTurn = "player"
@@ -38,6 +40,7 @@ static func hash_seed(value: String) -> int:
 	return h
 
 func reset() -> void:
+	training_read.clear()
 	units = level.get("units", []).duplicate(true)
 	boardElements = level.get("boardElements", []).duplicate(true)
 	currentTurn = "player"

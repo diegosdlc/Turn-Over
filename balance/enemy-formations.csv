@@ -1,4 +1,8 @@
 level_id,unit_id,piece_type,faction,facing,evolution_stage,x,y
+tutorial-00,enemy-king,king,player,south,base,4,0
+tutorial-00,enemy-pawn-a,pawn,player,south,base,2,1
+tutorial-00,enemy-pawn-b,pawn,player,south,base,4,1
+tutorial-00,enemy-pawn-c,pawn,player,south,base,6,1
 tutorial-01,enemy-king,king,red,south,base,5,0
 tutorial-01,enemy-queen,queen,red,south,base,4,0
 tutorial-01,enemy-pawn,pawn,red,south,base,4,1

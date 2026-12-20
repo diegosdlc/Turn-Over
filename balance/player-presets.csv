@@ -1,4 +1,8 @@
 level_id,unit_id,piece_type,faction,facing,evolution_stage
+tutorial-00,player-king,king,player,north,base
+tutorial-00,player-queen,queen,player,north,base
+tutorial-00,player-pawn,pawn,player,north,base
+tutorial-00,player-special,special,player,north,base
 tutorial-01,player-king,king,player,north,base
 tutorial-01,player-queen,queen,player,north,base
 tutorial-01,player-pawn,pawn,player,north,base

@@ -281,6 +281,16 @@ func _run() -> void:
 	if menu_board.budget_cards.size() != 2 or not menu_board.budget_cards[0].visible or not menu_board.budget_cards[1].visible:
 		fail("Two physical budget cards visible in deployment")
 		return
+	var deck = menu_board.deck
+	if not deck.is_open() or deck.cards.size() != 1 or deck.cards[0].lesson != "area" or deck.can_navigate(1):
+		fail("Training opens only the first lesson on arrival")
+		return
+	await create_timer(0.55).timeout
+	deck.close_card()
+	await create_timer(0.55).timeout
+	if menu.state.training_read != ["area"] or deck.read_cards.size() != 1:
+		fail("First lesson goes into the review pile")
+		return
 	var player_budget = menu_board.budget_cards[1]
 	if player_budget.data.budget != Deploy.limit(menu.state) or player_budget.data.quota != Deploy.quota(menu.state,"player"):
 		fail("Budget card uses authoritative limits")
@@ -321,7 +331,14 @@ func _run() -> void:
 	if reference.is_open() or not reference_model.global_transform.is_equal_approx(reference_home) or menu.state.snapshot() != reference_state:
 		fail("Reference returns to its original position without changing game state")
 		return
-	var deck = menu_board.deck
+	# Separate multi-card fixture exercises both piles and navigation without
+	# exposing future training lessons in a real match.
+	var messages := []
+	for i in 5:
+		messages.append({"title":"ui.welcome.eyebrow","body":"deck.welcome.tutorial_01"})
+	deck.set_cards(messages)
+	deck.play_entry()
+	await deck.entry_motion.finished
 	if deck.entering or deck.entry_pending or deck.get_children().any(func(child): return child is Label3D):
 		fail("Deck arrival settles without floating pile labels")
 		return
@@ -433,9 +450,9 @@ func _run() -> void:
 				fail("Authored tutorial card must fit at full font size")
 				return
 	# Every authored tutorial/mission message must fit at full size in both languages.
-	for key in ["deck.welcome.tutorial_01","deck.welcome.tutorial_02","deck.welcome.tutorial_03","deck.welcome.tutorial_04","deck.tutorial.budget","deck.tutorial.area","deck.tutorial.movement","deck.tutorial.capture"]:
+	for key in ["deck.welcome.tutorial_01","deck.welcome.tutorial_02","deck.welcome.tutorial_03","deck.welcome.tutorial_04","deck.tutorial.budget","deck.tutorial.area","deck.tutorial.movement","deck.tutorial.capture","deck.tutorial.obstacles"]:
 		for language in ["es","en"]:
-			var copy: String = deck.localized(key,language,true).replace("{row}","8").replace("{rounds}","999")
+			var copy: String = deck.localized(key,language,true).replace("{row}","8").replace("{rounds}","999").replace("{quota}","7")
 			if copy.length()>140 or not deck.text_fits(copy,deck.BODY_AREA,deck.body.get_theme_font("font"),deck.BODY_MAX):
 				fail("Authored card must be concise and fit at full font size: "+key)
 				return
@@ -564,7 +581,7 @@ func _run() -> void:
 		return
 	menu_board.tap_cell(menu_board.project_menu("load"))
 	await wait_transition(menu_board)
-	if menu.state == null or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available or menu_board.return_enabled():
+	if menu.state == null or deck.is_open() or deck.read_cards.size() != 1 or menu.state.training_read != ["area"] or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available or menu_board.return_enabled():
 		fail("Resume exact deployment after returning")
 		return
 	menu_board.toggle_book()
@@ -897,6 +914,7 @@ func _run() -> void:
 	if not lab.content_ok:
 		fail("CSV content for physical deployment")
 		return
+	lab.mission.select(lab.content.campaign_ids.find("tutorial-01"))
 	lab.start_new()
 	await process_frame
 	await process_frame

@@ -52,7 +52,7 @@ pieceAssets: {
 
 `AssetRegistry.pieceAsset()` resolves `faction -> pieceType -> facing` and keeps compatibility with the older single-string artwork shape. The green pawn now uses turquoise glass WebP assets (`pawn-north.webp` for rear three-quarter view, `pawn-south.webp` for front three-quarter view), independently of team. Other production pieces still fall back to CSS chess-token graphics.
 
-When both sides are green, player green uses the light fallback palette and AI green uses the dark fallback palette.
+In Godot, `faction=player` in an enemy formation uses the player's chosen faction at encounter creation. Training uses this for every rival. Whenever both bands share a color, player-controlled pieces, prisoners and the player coin face use a lighter shade. The enemy keeps the base shade. This preserves faction IDs, the picker palette and shared Blender materials.
 
 ## Movement and AI
 

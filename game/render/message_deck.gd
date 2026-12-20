@@ -1,6 +1,7 @@
 extends Node3D
 ## A real two-sided card travels from the physical stack to the camera.
 signal open_changed(active: bool)
+signal lesson_read(key: String)
 const INK := Color("#49392c")
 const PAPER := Color("#ebd8b0")
 const RED := Color("#994b3c")
@@ -256,7 +257,7 @@ func balance_parts(parts: Array[String],count: int) -> Array[String]:
 		parts.insert(longest+1,value.substr(middle).strip_edges())
 	return parts
 
-func set_cards(value: Array,params: Dictionary = {}) -> void:
+func set_cards(value: Array,params: Dictionary = {},already_read: int = 0) -> void:
 	cancel_entry()
 	reset_card()
 	for model in pending_cards+read_cards:
@@ -267,18 +268,8 @@ func set_cards(value: Array,params: Dictionary = {}) -> void:
 	ordered_cards.clear()
 	cards.clear()
 	substitutions = params.duplicate(true)
-	for source in value:
-		var es := split_body(localized(source.body,"es",true))
-		var en := split_body(localized(source.body,"en",true))
-		var count := maxi(es.size(),en.size())
-		es = balance_parts(es,count)
-		en = balance_parts(en,count)
-		for i in count:
-			var data := {"title":source.title,"es":es[i],"en":en[i]}
-			cards.append(data)
-			var model := create_card(data)
-			ordered_cards.append(model)
-			pending_cards.append(model)
+	for i in value.size():
+		add_message(value[i],i < already_read)
 	visible = not cards.is_empty()
 	layout_piles()
 	redraw()
@@ -286,6 +277,23 @@ func set_cards(value: Array,params: Dictionary = {}) -> void:
 	# Stage the new pile invisibly until the gameplay camera is ready.
 	for model in ordered_cards:
 		model.hide()
+
+# Append without changing the order or identity of the cards already on the table.
+func add_message(source: Dictionary,was_read: bool = false) -> void:
+	var es := split_body(localized(source.body,"es",true))
+	var en := split_body(localized(source.body,"en",true))
+	var count := maxi(es.size(),en.size())
+	es = balance_parts(es,count)
+	en = balance_parts(en,count)
+	for i in count:
+		var data := {"title":source.title,"es":es[i],"en":en[i],"lesson":source.get("lesson","")}
+		cards.append(data)
+		var model := create_card(data)
+		ordered_cards.append(model)
+		if was_read:
+			read_cards.push_front(model)
+		else:
+			pending_cards.append(model)
 
 func cancel_entry() -> void:
 	if entry_motion != null and entry_motion.is_running():
@@ -315,6 +323,8 @@ func play_entry() -> void:
 	entry_motion.finished.connect(func():
 		entering = false
 		layout_piles()
+		if not pending_cards.is_empty() and not pending_cards[0].get_meta("message").lesson.is_empty():
+			open_card()
 	)
 
 func clear_cards() -> void:
@@ -425,6 +435,9 @@ func finish_read(next: Node3D = null) -> void:
 	if source_pile == "pending":
 		pending_cards.erase(card_model)
 		read_cards.push_front(card_model)
+		var key: String = card_model.get_meta("message").lesson
+		if not key.is_empty():
+			lesson_read.emit(key)
 	else:
 		read_cards.erase(card_model)
 		read_cards.push_back(card_model)
@@ -525,6 +538,6 @@ func redraw() -> void:
 		fit_label(body,str(card.get(book.language,card.es)),BODY_MAX,BODY_MIN)
 		update_arrow(previous,can_navigate(-1))
 		update_arrow(following,can_navigate(1))
-		fit_label(hint,book.tr_book("deck.rotate"),24)
+		fit_label(hint,book.tr_book("deck.rotate" if card.lesson.is_empty() else "deck.dismiss"),24)
 	face_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	back_view.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -293,3 +293,9 @@ Band withdrawal uses the destination camera framing. The far planks remain part 
 ## Victory and survival feedback
 
 Replaced the inline progression button with an animated victory print. The survival counter rolls at the end of full rounds, including enemy passes, and restores from combat state. The browser fixture at ?qa=survival isolates its save in user://turn-over-survival-qa.save. Use both sides manually for the last round. Browser evidence includes the counter and completed campaign. Native tests also exercise Continue and a newly added successor on an old save.
+
+## Entrenamiento previo a Destrucción (2026-12-20)
+
+La campaña comienza en `tutorial-00`. El rival usa la facción elegida, con un rey y tres peones. Las cartas se abren al entrar, al colocar la primera pieza, al iniciar el combate, al elegir el primer blanco y al aparecer la primera casilla naranja. El primer cierre se produce tras la tercera acción. Las dos últimas cartas siguen el orden real de juego. Las leídas se conservan en el mazo y en el guardado.
+
+Se puede atravesar una casilla que solo contiene un prisionero rival, pero no terminar en ella. Las reglas de combate siguen intactas. Al ganar, Destrucción recibe la banda inicial sin bajas, incorporaciones ni promociones. Los guardados previos mantienen su misión. El tono claro del jugador también se aplica fuera del entrenamiento cuando coinciden las facciones.

@@ -8,7 +8,7 @@ A level may require one band to choose its starting formation before turn 1. Dur
 
 Pieces not chosen remain in **reserve**. Reserve pieces still belong to the campaign band but are inactive for the current encounter: they do not occupy cells, generate legal actions, count for victory or enter AI evaluation.
 
-Deployment is a lifecycle phase, not a sequence of normal moves. Movement rules, AI turns and tutorial progression do not begin until deployment is explicitly confirmed.
+Deployment is a lifecycle phase, not a sequence of normal moves. Combat starts after the last deployment confirmation. The rival deploys first in each wave. In training, a card introduces placement and a second explains points and confirmation after the first placement.
 
 ## Level configuration
 

@@ -30,6 +30,7 @@ const PIECE_SCENES = {
 	"queen": preload("res://render/pieces/queen.tscn"),
 	"king": preload("res://render/pieces/king.tscn")
 }
+const MIRROR_LIGHT := 0.43
 const FACTION = {"green":Color("#728c5c"),"red":Color("#b06151"),"yellow":Color("#cba44e")}
 const TEAM = {"player":Color("#314c37"),"enemy":Color("#783e39")}
 var view: SubViewport
@@ -303,13 +304,15 @@ func cell_position(x: int,y: int) -> Vector3:
 func base_color(x: int,y: int) -> Color:
 	return tile_base_colors[y*8+x]
 
-func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null) -> Node3D:
+func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null, lighter: bool = false) -> Node3D:
 	var root: Node3D = PIECE_SCENES[u.pieceType].instantiate()
 	if parent == null:
 		parent = pieces
 	parent.add_child(root)
 	var rim: Color = TEAM.get(u.team,Color("#4f4a40"))
 	var color: Color = FACTION.get(u.get("faction", "green" if u.team=="player" else "red"),rim.lightened(0.25))
+	if lighter:
+		color = color.lightened(MIRROR_LIGHT)
 	var palette = {"rim":rim,"body":color,"pale":color.lightened(0.19),"dark":color.darkened(0.18)}
 	if dimmed:
 		for role in palette:
@@ -328,7 +331,7 @@ func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null) -> N
 			var model := imported.instantiate() as Node3D
 			model.name = "FactionModel"
 			root.add_child(model)
-			configure_faction_model(model, dimmed)
+			configure_faction_model(model, dimmed, lighter)
 	root.get_node("EvolutionRing").visible = u.get("evolutionStage") == "evolved"
 	root.get_node("MissionRing").visible = u.get("missionKing",false)
 	return root
@@ -355,7 +358,7 @@ func prisoner_offset(index: int,count: int) -> Vector3:
 		2: return Vector3(-along,0,-edge)
 		_: return Vector3(edge,0,-along)
 
-func sync_prisoners(s,reset: bool) -> void:
+func sync_prisoners(s,reset: bool,mirror_match: bool) -> void:
 	var frozen: Array = []
 	var by_cell := {}
 	for u in s.units:
@@ -366,7 +369,7 @@ func sync_prisoners(s,reset: bool) -> void:
 		if not by_cell.has(coord):
 			by_cell[coord] = []
 		by_cell[coord].append(u)
-	var frozen_key := JSON.stringify(frozen)
+	var frozen_key := JSON.stringify([mirror_match,frozen])
 	if not reset and frozen_key == token_signature:
 		return
 	token_signature = frozen_key
@@ -375,7 +378,7 @@ func sync_prisoners(s,reset: bool) -> void:
 		var prisoners: Array = by_cell[coord]
 		for i in prisoners.size():
 			var u: Dictionary = prisoners[i]
-			var model := make_piece(u,false,tokens)
+			var model := make_piece(u,false,tokens,mirror_match and u.team == "player")
 			model.set_meta("prisoner_id",u.id)
 			model.set_meta("prisoner_cell",coord)
 			model.position = cell_position(coord.x,coord.y)+prisoner_offset(i,prisoners.size())
@@ -392,18 +395,21 @@ func apply_piece_palette(node: Node, palette: Dictionary) -> void:
 	for child in node.get_children():
 		apply_piece_palette(child,palette)
 
-func configure_faction_model(node: Node, dimmed: bool) -> void:
+func configure_faction_model(node: Node, dimmed: bool, lighter: bool) -> void:
 	if node is MeshInstance3D:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if dimmed and node.mesh != null:
+		if (dimmed or lighter) and node.mesh != null:
 			for i in node.mesh.get_surface_count():
 				var original := node.get_active_material(i) as StandardMaterial3D
 				if original != null:
-					var muted := original.duplicate() as StandardMaterial3D
-					muted.albedo_color = muted.albedo_color.lerp(Color("#514d45"), 0.62)
-					node.set_surface_override_material(i, muted)
+					var local := original.duplicate() as StandardMaterial3D
+					if lighter:
+						local.albedo_color = local.albedo_color.lightened(MIRROR_LIGHT)
+					if dimmed:
+						local.albedo_color = local.albedo_color.lerp(Color("#514d45"), 0.62)
+					node.set_surface_override_material(i, local)
 	for child in node.get_children():
-		configure_faction_model(child, dimmed)
+		configure_faction_model(child, dimmed, lighter)
 
 func clear_nodes(parent: Node3D) -> void:
 	for child in parent.get_children():
@@ -411,7 +417,7 @@ func clear_nodes(parent: Node3D) -> void:
 		child.queue_free()
 
 # Resolve team identity from encounter data, not from fixed player/enemy colors.
-func coin_color(s,side: String) -> Color:
+func faction_color(s,side: String) -> Color:
 	var faction_id: String = str(s.level.get("teams",{}).get(side,""))
 	if not FACTION.has(faction_id):
 		for u in s.units:
@@ -447,7 +453,10 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 	for card in budget_cards:
 		card.sync(s)
 	update_budget_visibility()
-	turn_coin.set_colors(coin_color(s,"player"),coin_color(s,"enemy"))
+	var player_color := faction_color(s,"player")
+	var enemy_color := faction_color(s,"enemy")
+	var mirror_match := player_color == enemy_color
+	turn_coin.set_colors(player_color.lightened(MIRROR_LIGHT) if mirror_match else player_color,enemy_color)
 	var side: String = s.deploymentTurn if s.phase == "deployment" else s.currentTurn
 	turn_coin.set_turn(side,not s.finished,reset)
 	if s.phase != "play":
@@ -476,7 +485,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			var color = Color("#696359") if e.get("type") == "encroachment" else Color("#8d826c")
 			box(obstacles,Vector3(0.72,0.31,0.66),p+Vector3(0,0.16,0),color,Vector3(0,9,0))
 			box(obstacles,Vector3(0.53,0.12,0.49),p+Vector3(-0.04,0.35,0.03),color.lightened(0.10),Vector3(0,-12,0))
-	sync_prisoners(s,reset)
+	sync_prisoners(s,reset,mirror_match)
 	var previous_reserves := reserve_positions.duplicate()
 	reserve_positions.clear()
 	var slots := {}
@@ -505,14 +514,15 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			dest = cell_position(u.x,u.y)
 		var entry: Dictionary = deployment_info.get(u.id,{})
 		var dimmed: bool = in_reserve and not entry.get("editable",false)
-		var signature = str([u.pieceType,u.team,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false),dimmed])
+		var lighter: bool = mirror_match and u.team == "player"
+		var signature = str([u.pieceType,u.team,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false),dimmed,lighter])
 		var node: Node3D = piece_nodes.get(u.id)
 		if node == null or signatures.get(u.id) != signature:
 			var start = dest
 			if node != null:
 				start = node.position
 				remove_piece(u.id)
-			node = make_piece(u,dimmed)
+			node = make_piece(u,dimmed,null,lighter)
 			node.position = start
 			piece_nodes[u.id] = node
 			signatures[u.id] = signature

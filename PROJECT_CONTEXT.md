@@ -75,11 +75,11 @@ Detailed contracts:
 10. The current Godot development build opens directly on the 3D table. Keep in-progress session state separate from campaign progression; final UX remains pending.
 11. The UI language is paper-cut collage with pencil/handmade treatment.
 12. Playable factions are **Verde**, **Roja** and **Amarilla**; their special pieces are alfil, torre and caballo.
-13. A new starting band contains rey, reina, peón and the faction special piece. The tutorial opponent is always Verde.
+13. A new starting band contains rey, reina, peón and the faction special piece. Training mirrors the chosen faction. All matching factions use a lighter player shade.
 14. `team`, origin `faction` and `facing` are independent unit properties.
 15. Facing is explicit state (`north` / `south`) and changes only through explicit mechanics.
 16. Piece artwork may resolve as `faction -> pieceType -> facing`; CSS tokens remain the fallback.
-17. Levels may define pre-match deployment. Movement/AI/tutorial logic starts only after explicit deployment confirmation.
+17. Levels may define pre-match deployment. Combat starts after deployment confirmation. The opponent deploys in waves and training cards guide deployment.
 18. Blocking `boardElements` are authoritative for both movement and deployment validity.
 19. Mechanics labs must use production engine operations and generic hooks, never hard-coded lab-id branches in core systems.
 20. Evolution is generic per-piece state shared by player rules, AI and persistence.
@@ -161,7 +161,7 @@ For hosted browser smoke, use the Ubuntu 24.04 runner's preinstalled runtime lib
 
 ## Extensible production campaign
 
-The original campaign contains `tutorial-01` (elimination/destruction), `tutorial-02` (escort-king), `tutorial-03` (capture-king) and `tutorial-04` (survive). New levels use the same CSV contract and are discovered by stable ID and `next_level_id`; the catalogue validates one connected linear chain and derives ordering/entry from links, not row order. No fixed count or production ID list. The runtime starts from the validated root, builds selected levels and resolves the successor of a saved encounter from the current catalogue. Keep CSV IDs stable to preserve progression and session compatibility. Independent synthetic QA fixtures remain separate. See [integration instructions](game/README.md#añadir-niveles-de-campaña-sin-modificar-código). 
+The practice encounter `tutorial-00` precedes Destruction and preserves the original starting roster. The original campaign contains `tutorial-01` (elimination/destruction), `tutorial-02` (escort-king), `tutorial-03` (capture-king) and `tutorial-04` (survive). New levels use the same CSV contract and are discovered by stable ID and `next_level_id`; the catalogue validates one connected linear chain and derives ordering/entry from links, not row order. No fixed count or production ID list. The runtime starts from the validated root, builds selected levels and resolves the successor of a saved encounter from the current catalogue. Keep CSV IDs stable to preserve progression and session compatibility. Independent synthetic QA fixtures remain separate. See [integration instructions](game/README.md#añadir-niveles-de-campaña-sin-modificar-código).
 
 ## Mission king rules
 

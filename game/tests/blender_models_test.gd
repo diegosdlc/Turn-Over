@@ -16,6 +16,23 @@ func run_test() -> void:
 			board.free()
 			quit(1)
 			return
+		# Per-instance tinting must leave the shared imported asset untouched.
+		var unit := {"pieceType":kind,"team":"player","faction":faction}
+		var light: Node3D = board.make_piece(unit,false,holder,true)
+		var normal: Node3D = board.make_piece(unit,false,holder)
+		var tinted = light.get_node("FactionModel").find_children("*","MeshInstance3D",true,false)
+		var originals = normal.get_node("FactionModel").find_children("*","MeshInstance3D",true,false)
+		if tinted.is_empty() or tinted.size() != originals.size():
+			push_error("Missing imported surfaces")
+			quit(1)
+			return
+		for i in tinted.size():
+			var base = originals[i].get_active_material(0)
+			var shade = tinted[i].get_active_material(0)
+			if base == shade or not shade.albedo_color.is_equal_approx(base.albedo_color.lightened(board.MIRROR_LIGHT)):
+				push_error("Shared or incorrect Blender tint: "+faction+"/"+kind)
+				quit(1)
+				return
 	var fallback: Node3D = board.make_piece({"pieceType":"rook","team":"enemy","faction":"red"}, false, holder)
 	if fallback.has_node("FactionModel") or not fallback.has_node("Body"):
 		push_error("Native fallback not preserved")

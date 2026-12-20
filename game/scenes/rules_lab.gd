@@ -98,12 +98,18 @@ func _ready() -> void:
 		if state != null and board_3d.survival_counter.visible:
 			refresh()
 	)
+	board_3d.deck.lesson_read.connect(func(key: String):
+		if state != null and state.level.id == Content.TRAINING and not state.training_read.has(key):
+			state.training_read.append(key)
+			save_progress()
+	)
 	board_3d.deck.open_changed.connect(func(active):
 		notebook_button.disabled = active
 		faction.disabled = active
 		mission.disabled = active
 		restart.disabled = active
 		position_attack_menu()
+		call_deferred("report_table_after_layout")
 	)
 	board_3d.budget_focus_changed.connect(func(active):
 		notebook_button.disabled = active
@@ -294,6 +300,7 @@ func enter_game(action: String) -> void:
 		board_3d.book.set_difficulty(ai_difficulty)
 		state = State.new(saved_level,saved.match_seed)
 		state.restore(saved.snapshot)
+		state.training_read = saved.get("training_read",[]).duplicate()
 		state.deploymentMode = saved.deployment.mode
 		state.deploymentRound = saved.deployment.round
 		state.deploymentTurn = saved.deployment.turn
@@ -394,7 +401,8 @@ func next_level() -> void:
 	var next = content.next_campaign_level(state.level.get("id"))
 	if next == null:
 		return
-	carried = Campaign.next_band(state.units,state.level.id)
+	# Sparring does not cost, promote or recruit campaign pieces.
+	carried = [] if state.level.id == Content.TRAINING else Campaign.next_band(state.units,state.level.id)
 	prior_band = carried.duplicate(true)
 	mission.select(content.campaign_ids.find(next))
 	reset_lab()
@@ -418,25 +426,66 @@ func reset_lab() -> void:
 	message = ""
 	refresh()
 
+const LESSON_TITLES := {
+	"area":"deck.training",
+	"budget":"notebook.rules.deploy.title",
+	"movement":"notebook.rules.movement.title",
+	"capture":"notebook.rules.capture.title",
+	"obstacles":"deck.obstacles"
+}
+
+func lesson(key: String) -> Dictionary:
+	return {"title":LESSON_TITLES[key],"body":"deck.tutorial."+key,"lesson":key}
+
+func next_lesson() -> String:
+	if state.finished or state.level.id != Content.TRAINING:
+		return ""
+	if state.phase == "deployment":
+		if not state.training_read.has("area"):
+			return "area"
+		if not state.training_read.has("budget") and not Deploy.placed(state,"player").is_empty():
+			return "budget"
+	elif not state.training_read.has("movement"):
+		return "movement"
+	elif state.pendingClosure != null and not state.training_read.has("obstacles"):
+		return "obstacles"
+	elif state.currentTurn == "player" and not pending.is_empty() and not state.training_read.has("capture"):
+		return "capture"
+	return ""
+
 func prepare_tutorial_deck() -> void:
 	var id: String = state.level.id
-	var welcome_key = "deck.welcome."+id.replace("-","_")
-	if not board_3d.book.texts.has(welcome_key):
-		# Generic objective copy for newly authored missions without custom narrative.
-		welcome_key = "deck.objective."+str(state.rules().victory)
-	var cards: Array = [{"title":"ui.welcome.eyebrow","body":welcome_key}]
-	if id == "tutorial-01":
-		cards.append_array([
-			{"title":"notebook.rules.deploy.title","body":"deck.tutorial.budget"},
-			{"title":"notebook.rules.deploy.title","body":"deck.tutorial.area"},
-			{"title":"notebook.rules.movement.title","body":"deck.tutorial.movement"},
-			{"title":"notebook.rules.capture.title","body":"deck.tutorial.capture"}
-		])
+	var deck = board_3d.deck
 	var rules: Dictionary = state.rules()
-	board_3d.deck.set_cards(cards,{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
-	board_3d.deck.visible = not board_3d.start_menu and not board_3d.deck.cards.is_empty()
-	if board_3d.deck.visible:
-		board_3d.deck.play_entry()
+	if id == Content.TRAINING:
+		var cards := []
+		for key in state.training_read:
+			if LESSON_TITLES.has(key):
+				cards.append(lesson(key))
+		var read_count := cards.size()
+		var key := next_lesson()
+		if not key.is_empty():
+			cards.append(lesson(key))
+		deck.set_cards(cards,{"quota":str(int(Deploy.quota(state,"player")))},read_count)
+	else:
+		var welcome_key = "deck.welcome."+id.replace("-","_")
+		if not board_3d.book.texts.has(welcome_key):
+			welcome_key = "deck.objective."+str(rules.victory)
+		deck.set_cards([{"title":"ui.welcome.eyebrow","body":welcome_key}],{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
+	deck.visible = not board_3d.start_menu and not deck.cards.is_empty()
+	if deck.visible:
+		deck.play_entry()
+
+func show_contextual_lesson() -> void:
+	var deck = board_3d.deck
+	if board_3d.start_menu or board_3d.card_is_open() or deck.entering or deck.entry_pending:
+		return
+	var key := next_lesson()
+	if key.is_empty():
+		return
+	deck.add_message(lesson(key))
+	deck.layout_piles()
+	deck.open_card()
 
 func reset_synthetic() -> void:
 	board_3d.deck.clear_cards()
@@ -751,6 +800,7 @@ func refresh() -> void:
 			if a.unitId == selected:
 				available[Vector2i(a.x,a.y)] = true
 	board_3d.sync(state,selected,available,deployment_visual_info())
+	show_contextual_lesson()
 	position_attack_menu()
 	var turn = "JUGADOR" if state.currentTurn == "player" else "RIVAL"
 	if state.finished:
@@ -769,10 +819,13 @@ func refresh() -> void:
 	if not message.is_empty():
 		status.text += "\n"+message
 	update_deployment_ui()
+	save_progress()
+	call_deferred("report_table_after_layout")
+
+func save_progress() -> void:
 	if not qa_fixture and not skip_start_menu and content.is_campaign_level(state.level.get("id")):
 		if not Session.write(state,carried,prior_band,faction.selected,save_path):
 			status.text += " · "+board_3d.book.tr_book("book.start.save_error")
-	call_deferred("report_table_after_layout")
 
 # Read-only browser diagnostics used by smoke tests; input still goes through
 # the actual canvas, selection and shared engine, never an injected action.
@@ -868,6 +921,8 @@ func report_table_web() -> void:
 		var cover_point: Vector2 = bounds.position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
 		data["book_cover_point"] = [cover_point.x,cover_point.y]
 	data["level_id"] = state.level.get("id","")
+	var deck = board_3d.deck
+	data["lesson"] = deck.card_model.get_meta("message").lesson if deck.is_open() else ""
 	if board_3d.survival_counter.visible:
 		data["rounds_remaining"] = board_3d.survival_counter.remaining
 	if victory.visible and victory.ready_to_continue:

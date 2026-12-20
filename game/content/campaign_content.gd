@@ -1,6 +1,7 @@
 extends RefCounted
 ## Canonical staged CSVs; no duplicate editable balance.
 const Campaign = preload("res://core/campaign.gd")
+const TRAINING := "tutorial-00"
 const SPECIAL = {"green":"bishop","red":"rook","yellow":"knight"}
 const PIECES = {"king":["Rey","♚","king","royal"],"queen":["Reina","♛","queen","royal"],"bishop":["Alfil","♝","diagonal","bishop"],"knight":["Caballo","♞","knight","knight"],"rook":["Torre","♜","orthogonal","rook"],"pawn":["Peón","♟","pawn","pawn"]}
 const HEADERS = {"pieces":"piece_type,base,evolved","levels":"level_id,kind,name,name_key,victory,next_level_id,point_limit,target_row,survive_rounds,ai_depth,ai_randomness,ai_think_delay_ms,mission_king_x,mission_king_y,encroachment_start_action,ai_aggression,ai_profile","enemy-formations":"level_id,unit_id,piece_type,faction,facing,evolution_stage,x,y","obstacles":"level_id,obstacle_id,x,y,type,blocking,asset,scale,y_offset","player-presets":"level_id,unit_id,piece_type,faction,facing,evolution_stage"}
@@ -118,7 +119,7 @@ func load_all() -> bool:
 	if topology.has("error"):
 		return fail(topology.error)
 	for r in rows("enemy-formations"):
-		if not enemies.has(r.level_id) or not PIECES.has(r.piece_type) or not SPECIAL.has(r.faction) or r.facing not in ["north","south"] or r.evolution_stage not in ["base","evolved"] or r.unit_id.is_empty() or not coord(r) or int(r.y)>1:
+		if not enemies.has(r.level_id) or not PIECES.has(r.piece_type) or (r.faction != "player" and not SPECIAL.has(r.faction)) or r.facing not in ["north","south"] or r.evolution_stage not in ["base","evolved"] or r.unit_id.is_empty() or not coord(r) or int(r.y)>1:
 			return fail("Formación rival inválida")
 		var roster = enemies[r.level_id]
 		if has_id(roster,r.unit_id) or has_cell(roster,int(r.x),int(r.y)):
@@ -215,15 +216,19 @@ func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -
 	elif use_preset:
 		band = preset_band(id,faction)
 	else:
-		band = starting_band(faction,id != campaign_ids[0])
+		band = starting_band(faction,id != campaign_ids[0] and id != next_campaign_level(TRAINING))
 	if not r.mission_king_x.is_empty():
 		var mission = piece(id+"-mission-king","player","king",faction,"north","base",int(r.mission_king_x),int(r.mission_king_y))
 		mission.merge({"missionKing":true,"evolutionProfile":null,"evolutionStage":null},true)
 		band.append(mission)
-	band.append_array(enemies[id].duplicate(true))
+	var rivals: Array = enemies[id].duplicate(true)
+	for rival in rivals:
+		if rival.faction == "player":
+			rival.faction = faction
+	band.append_array(rivals)
 	var rules = {"victory":r.victory,"captureChoice":true,"encroachmentStartAction":null if r.encroachment_start_action.is_empty() else int(r.encroachment_start_action)}
 	if not r.target_row.is_empty():
 		rules["targetRow"] = int(r.target_row)
 	if not r.survive_rounds.is_empty():
 		rules["surviveRounds"] = int(r.survive_rounds)
-	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":enemies[id][0].faction},"deployment":{"team":"player","mode":"alternating","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":walls[id].duplicate(true),"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}
+	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":rivals[0].faction},"deployment":{"team":"player","mode":"alternating","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":walls[id].duplicate(true),"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}

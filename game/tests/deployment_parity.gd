@@ -42,6 +42,18 @@ func snap(s) -> Dictionary:
 		out[key] = s.get(key)
 	return out.duplicate(true)
 
+func dismiss_lesson(deck,key: String) -> bool:
+	if not deck.is_open() or deck.card_model.get_meta("message").lesson != key or deck.can_navigate(1):
+		push_error("Expected only the current lesson: "+key)
+		quit(1)
+		return false
+	while deck.travelling:
+		await process_frame
+	deck.close_card()
+	while deck.travelling:
+		await process_frame
+	return true
+
 func _run() -> void:
 	var content = Content.new()
 	if not content.load_all():
@@ -107,8 +119,8 @@ func _run() -> void:
 		push_error("Manual campaign lab failed to initialize")
 		quit(1)
 		return
-	if lab.state.level.id != "tutorial-01":
-		push_error("Default campaign must start at the destruction mission")
+	if lab.state.level.id != "tutorial-00":
+		push_error("Default campaign must start in training")
 		quit(1)
 		return
 	var board = lab.board_3d
@@ -152,6 +164,8 @@ func _run() -> void:
 		push_error("No eligible reserve pieces available in the opening wave")
 		quit(1)
 		return
+	if not await dismiss_lesson(board.deck,"area"):
+		return
 	# Exercise all real deployment waves; the original ledgers stay visible
 	# when combat starts and after a casualty, including a reconstructed view.
 	var enemy_deploy = preload("res://core/enemy_deployment.gd")
@@ -160,20 +174,16 @@ func _run() -> void:
 			push_error("Budget combat fixture: enemy deployment")
 			quit(1)
 			return
+		lab.refresh()
 		if round == 0:
-			var placed := false
-			for unit in Deploy.roster(lab.state,"player"):
-				for y in 8:
-					for x in 8:
-						if Deploy.place(lab.state,unit,x,y):
-							placed = true
-							break
-					if placed:
-						break
-				if placed:
-					break
-			if not placed:
-				push_error("Budget combat fixture: player placement")
+			lab.drop_deployment_piece("player-queen",50,"")
+			if not await dismiss_lesson(board.deck,"budget"):
+				return
+		elif round == 1:
+			lab.select_reserve_piece("player-king")
+			lab.press_cell(63)
+			if board.deck.is_open() or lab.state.unit_by_id("player-king").inReserve:
+				push_error("Second placement must not repeat the lesson")
 				quit(1)
 				return
 		if round < 2 and not Deploy.advance(lab.state):
@@ -189,11 +199,32 @@ func _run() -> void:
 		quit(1)
 		return
 	lab.refresh()
-	for unit in lab.state.units:
-		if unit.team == "enemy":
-			unit.destroyed = true
-			break
-	lab.refresh()
+	if not await dismiss_lesson(board.deck,"movement"):
+		return
+	lab.press_cell(50)
+	lab.press_cell(10)
+	if lab.attack_menu.visible or lab.state.combatActionsCompleted != 0 or not await dismiss_lesson(board.deck,"capture"):
+		push_error("Capture lesson must precede the choice")
+		quit(1)
+		return
+	if not lab.attack_menu.visible:
+		push_error("Closing the lesson must restore the attack choice")
+		quit(1)
+		return
+	lab.choose("capture")
+	lab.press_cell(14)
+	lab.press_cell(22)
+	if lab.state.pendingClosure == null or not lab.state.boardElements.is_empty() or not await dismiss_lesson(board.deck,"obstacles"):
+		push_error("Obstacle lesson must appear at the warning, before closure")
+		quit(1)
+		return
+	lab.press_cell(10)
+	lab.press_cell(12)
+	lab.choose("destroy")
+	if lab.state.boardElements.size() != 1 or board.deck.is_open() or board.deck.read_cards.size() != 5 or not lab.state.unit_by_id("enemy-pawn-a").captured:
+		push_error("Closure, capture and lessons resolve exactly once")
+		quit(1)
+		return
 	for i in 2:
 		var card = board.budget_cards[i]
 		var previous: Dictionary = before_cards[i]
@@ -206,6 +237,42 @@ func _run() -> void:
 			push_error("Budget card cannot reconstruct original budget in combat")
 			quit(1)
 			return
+	# Practice results, including the prisoner, never change the initial band.
+	lab.state.finished = true
+	lab.state.turnResult = {"winner":"player","reason":"test"}
+	lab.refresh()
+	while not lab.victory.ready_to_continue:
+		await process_frame
+	lab.victory.button.pressed.emit()
+	await create_timer(0.3).timeout
+	if lab.state.level.id != "tutorial-01" or not lab.carried.is_empty() or Deploy.roster(lab.state,"player").size() != 4 or board.deck.cards.size() != 1 or board.deck.cards[0].lesson != "":
+		push_error("Training must lead to a fresh Destruction mission with only its briefing")
+		quit(1)
+		return
+	for faction in lab.FACTIONS:
+		for id in ["tutorial-00","tutorial-01","tutorial-02"]:
+			var encounter = State.new(content.build(id,faction,[],false))
+			var same: bool = encounter.level.teams.enemy == faction
+			if id == "tutorial-00" and not encounter.units.all(func(u): return u.faction == faction):
+				push_error("Both training bands must use the chosen faction")
+				quit(1)
+				return
+			enemy_deploy.place_wave(encounter)
+			Deploy.finish_enemy(encounter)
+			Deploy.place(encounter,encounter.unit_by_id("player-king"),0,7)
+			board.sync(encounter,null,{})
+			var player: Color = board.FACTION[faction]
+			var enemy: Color = board.FACTION[encounter.level.teams.enemy]
+			var expected: Color = player.lightened(board.MIRROR_LIGHT) if same else player
+			var player_body = board.piece_nodes["player-king"].get_node("Body").material_override
+			var enemy_body = board.piece_nodes["enemy-king"].get_node("Body").material_override
+			if not (player_body.albedo_color.is_equal_approx(expected)
+					and enemy_body.albedo_color.is_equal_approx(enemy)
+					and board.turn_coin.player_face.material_override.albedo_color.is_equal_approx(expected)
+					and board.turn_coin.enemy_face.material_override.albedo_color.is_equal_approx(enemy)):
+				push_error("Unexpected piece or coin color for "+faction+" in "+id)
+				quit(1)
+				return
 	# Direct mission selection starts a fresh band at that mission; victory carries it forward.
 	lab.mission.select(lab.content.campaign_ids.find("tutorial-02"))
 	lab.start_new()

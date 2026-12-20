@@ -9,6 +9,7 @@ static func write(state, carried: Array, prior_band: Array, faction: int, path: 
 		"level":state.level,
 		"match_seed":state.matchSeed,
 		"snapshot":state.snapshot(),
+		"training_read":state.training_read,
 		"deployment":{"mode":state.deploymentMode,"round":state.deploymentRound,"turn":state.deploymentTurn,"committed":state.deploymentCommittedIds,"initial_enemy":state.initialEnemyDeploymentIds,"wave_spent":state.deploymentWaveSpent},
 		"carried":carried,"prior_band":prior_band,"faction":faction
 	}
@@ -38,6 +39,8 @@ static func read(path: String = PATH) -> Dictionary:
 	if not data.get("match_seed") is int or not data.get("faction") is int or data.faction < 0 or data.faction > 2:
 		return {}
 	if not data.get("carried") is Array or not data.get("prior_band") is Array:
+		return {}
+	if not data.get("training_read",[]) is Array:
 		return {}
 	var s: Dictionary = data.snapshot
 	var required := {"units":TYPE_ARRAY,"boardElements":TYPE_ARRAY,"teamEvolution":TYPE_DICTIONARY,"currentTurn":TYPE_STRING,"phase":TYPE_STRING,"finished":TYPE_BOOL,"roundsElapsed":TYPE_INT,"combatActionsCompleted":TYPE_INT,"encroachmentSeed":TYPE_INT}

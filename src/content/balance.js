@@ -166,7 +166,7 @@ export function parseBalanceTables({ pieces, levels, enemies, obstacles, playerP
   const occupied = new Map();
   for (const row of rowsFor(enemies, 'enemies')) {
     const id = row.level_id, piece = PIECES[row.piece_type];
-    if (!enemyFormations[id] || !piece || !getFaction(row.faction) ||
+    if (!enemyFormations[id] || !piece || (row.faction !== 'player' && !getFaction(row.faction)) ||
         !['north', 'south'].includes(row.facing) ||
         !['base', 'evolved'].includes(row.evolution_stage) || !row.unit_id) {
       throw new Error('Pieza rival inválida en ' + id + ': ' + row.unit_id);
@@ -280,11 +280,11 @@ export function aiProfileForLevel(levelId) {
   return profile;
 }
 
-export function enemyBandForLevel(levelId) {
+export function enemyBandForLevel(levelId, playerFactionId = 'green') {
   const formation = BALANCE.enemyFormations[levelId];
   if (!formation) throw new Error('No hay formación rival para ' + levelId);
   return formation.map(({ pieceType, ...unit }) => ({
-    ...unit, team: 'enemy', pieceType,
+    ...unit, faction: unit.faction === 'player' ? playerFactionId : unit.faction, team: 'enemy', pieceType,
     name: PIECES[pieceType].name, fallbackGlyph: PIECES[pieceType].fallbackGlyph,
     moveProfile: PIECES[pieceType].moveProfile,
     evolutionProfile: PIECES[pieceType].evolutionProfile ?? null

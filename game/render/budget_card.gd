@@ -1,5 +1,6 @@
 extends Node3D
 ## Printed landscape deployment ledger. Only the pencil marks are handwritten.
+const Content = preload("res://content/campaign_content.gd")
 const Deploy = preload("res://core/deployment.gd")
 const State = preload("res://core/combat_state.gd")
 const FACE := Vector2(960,640)
@@ -88,7 +89,7 @@ func sync(value) -> void:
 	if not is_finite(mission_budget) or not is_finite(wave_quota):
 		hide()
 		return
-	data = {"mission":str(state.level.get("id","")).get_slice("-",1).to_int(),"budget":mission_budget,"quota":wave_quota,"waves":waves,"initial":initial_points,"language":book.language}
+	data = {"training":state.level.id == Content.TRAINING,"mission":str(state.level.get("id","")).get_slice("-",1).to_int(),"budget":mission_budget,"quota":wave_quota,"waves":waves,"initial":initial_points,"language":book.language}
 	var key := JSON.stringify(data)
 	if signature != key or new_state:
 		signature = key
@@ -203,7 +204,7 @@ func paint_face() -> void:
 	var accent := GREEN if team == "player" else RED
 	panel(Vector2.ZERO,FACE,PAPER,PAPER)
 	panel(Vector2(12,12),FACE-Vector2(24,24),PAPER,accent,7,30)
-	label(book.tr_book("budget.mission").replace("{n}",str(data.mission)),Vector2(100,24),Vector2(760,67),54,accent)
+	label(book.tr_book("deck.training") if data.get("training",false) else book.tr_book("budget.mission").replace("{n}",str(data.mission)),Vector2(100,24),Vector2(760,67),54,accent)
 	line(Vector2(220,100),Vector2(740,100),accent,5)
 	label(book.tr_book("budget.title"),Vector2(100,111),Vector2(760,42),35)
 	label(number(data.budget),Vector2(100,152),Vector2(760,88),76)

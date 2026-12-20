@@ -60,7 +60,7 @@ export function createTutorialEncounter({
   const aiProfile = aiProfileForLevel(id);
   if (balance.kind !== 'campaign') throw new Error('Nivel de campaña inválido: ' + id);
   const playerUnits = cleanCarriedBand(playerBand, playerFactionId);
-  const enemyUnits = enemyBandForLevel(id);
+  const enemyUnits = enemyBandForLevel(id, playerFactionId);
   const missionKing = balance.missionKingPosition ? {
     id: id + '-mission-king',
     team: 'player',
