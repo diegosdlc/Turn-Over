@@ -62,7 +62,7 @@ func reset() -> void:
 	selectedId = null
 	deploymentMode = level.get("deployment",{}).get("mode","classic")
 	deploymentRound = 1
-	deploymentTurn = "enemy" if phase == "deployment" and deploymentMode == "alternating" else "player"
+	deploymentTurn = "player"
 	deploymentCommittedIds = []
 	initialEnemyDeploymentIds = []
 	deploymentWaveSpent = {"player":[null,null,null],"enemy":[null,null,null]}

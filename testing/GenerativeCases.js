@@ -56,11 +56,6 @@ function deploy(state,seed,trace){
   const rng=createSeededRandom(deriveSeed(seed,'deployment-choices'));
   deploymentChecks(state);
   for(let round=1;round<=3;round++){
-    const placements=deployEnemyWave(state,state.level,{randomizeTies:true});
-    trace.push({kind:'deployment.enemy-wave',placements,round});
-    deploymentChecks(state);
-    requireInvariant(state.finishEnemyDeploymentRound(),'INV-08','enemy round refused');
-    deploymentChecks(state);
     while(true){
       const eligible=[];
       for(const u of state.deploymentRoster('player').filter(u=>u.inReserve)){
@@ -72,14 +67,17 @@ function deploy(state,seed,trace){
       requireInvariant(state.placeDeploymentUnit(u,x,y),'INV-08','generated placement refused');
       deploymentChecks(state);
     }
-    if(round<3){
-      trace.push({kind:'deployment.confirm',round});
-      requireInvariant(state.canFinishDeploymentRound()&&state.advanceDeploymentRound(),'INV-08','player round refused');
-      deploymentChecks(state);
-    }
+    trace.push({kind:'deployment.confirm',round});
+    requireInvariant(state.canFinishDeploymentRound()&&state.advanceDeploymentRound(),'INV-08','player round refused');
+    deploymentChecks(state);
+    const placements=deployEnemyWave(state,state.level,{randomizeTies:true});
+    trace.push({kind:'deployment.enemy-wave',placements,round});
+    deploymentChecks(state);
+    requireInvariant(state.finishEnemyDeploymentRound(),'INV-08','enemy round refused');
+    deploymentChecks(state);
   }
   trace.push({kind:'combat.started'});
-  requireInvariant(state.beginPlay(),'INV-08','full deployment cannot start');
+  requireInvariant(state.phase==='play'&&state.currentTurn==='player','INV-08','full deployment cannot start');
 }
 function checkRestore(state){
   const restored=new GameState(state.level);

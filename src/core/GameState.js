@@ -176,7 +176,7 @@ export class GameState {
     this.phase = this.level.deployment ? 'deployment' : 'play';
     this.deploymentMode = this.level.deployment?.mode ?? 'classic';
     this.deploymentRound = 1;
-    this.deploymentTurn = this.isAlternatingDeployment() ? 'enemy' : 'player';
+    this.deploymentTurn = this.isAlternatingDeployment() ? (this.level.deployment.firstTeam ?? 'player') : 'player';
     this.deploymentCommittedIds = [];
     this.initialEnemyDeploymentIds = [];
 
@@ -311,10 +311,10 @@ export class GameState {
   }
 
   advanceDeploymentRound() {
-    if (!this.isAlternatingDeployment() || this.deploymentTurn !== 'player' || this.deploymentRound >= 3) return false;
+    if (!this.canFinishDeploymentRound() || (this.legacyEnemyFirst && this.deploymentRound === 3)) return false;
     this.deploymentCommittedIds.push(...this.deploymentUnits('player')
       .filter(unit => !this.isDeploymentCommitted(unit)).map(unit => unit.id));
-    this.deploymentRound += 1;
+    if (this.legacyEnemyFirst) this.deploymentRound += 1;
     this.deploymentTurn = 'enemy';
     this.clearSelection();
     return true;
@@ -324,13 +324,18 @@ export class GameState {
     if (!this.isAlternatingDeployment() || this.deploymentTurn !== 'player') return false;
     if (this.selected()?.inReserve) return false;
     if (this.deploymentRound < 3) return true;
-    return this.deploymentComplete();
+    return this.legacyEnemyFirst ? this.deploymentComplete() : this.playerLineupReady();
   }
 
   finishEnemyDeploymentRound() {
     if (!this.isAlternatingDeployment() || this.deploymentTurn !== 'enemy') return false;
+    if (this.enemyDeploymentPlan().waves[this.deploymentRound - 1].some(id => this.units.find(u => u.id === id)?.inReserve)) return false;
+    const final = !this.legacyEnemyFirst && this.deploymentRound === 3;
+    if (final && !this.deploymentComplete()) return false;
     this.deploymentCommittedIds.push(...this.deploymentUnits('enemy')
       .filter(unit => !this.isDeploymentCommitted(unit)).map(unit => unit.id));
+    if (final) return this.beginPlay();
+    if (!this.legacyEnemyFirst) this.deploymentRound++;
     this.deploymentTurn = 'player';
     return true;
   }
@@ -429,25 +434,31 @@ export class GameState {
     return true;
   }
 
-  deploymentComplete() {
+  playerLineupReady() {
     const units = this.deploymentUnits();
     if (!units.some(unit => !unit.missionKing)) return false;
     const limit = this.deploymentPointLimit();
     if (limit != null && this.deploymentPointsSpent() > limit) return false;
-    if (this.isAlternatingDeployment()) {
-      if (this.deploymentRound !== 3 || this.deploymentTurn !== 'player') return false;
-      if (this.deploymentRoster('enemy').some(unit => unit.inReserve)) return false;
-      const enemies = this.deploymentUnits('enemy');
-      if (!enemies.every(unit => this.isDeploymentCell(unit.x, unit.y, unit) && !this.deploymentCellBlocked(unit.x, unit.y, unit.id))) return false;
-    }
     if (!units.every(unit => this.isDeploymentCell(unit.x, unit.y, unit) && !this.deploymentCellBlocked(unit.x, unit.y, unit.id))) return false;
     const occupiedCells = new Set(units.map(unit => `${unit.x},${unit.y}`));
     return occupiedCells.size === units.length;
   }
 
+  deploymentComplete() {
+    if (!this.playerLineupReady()) return false;
+    if (this.isAlternatingDeployment()) {
+      if (this.deploymentRound !== 3 || this.deploymentTurn !== (this.legacyEnemyFirst ? 'player' : 'enemy')) return false;
+      if (this.deploymentRoster('enemy').some(unit => unit.inReserve)) return false;
+      const enemies = this.deploymentUnits('enemy');
+      if (!enemies.every(unit => this.isDeploymentCell(unit.x, unit.y, unit) && !this.deploymentCellBlocked(unit.x, unit.y, unit.id))) return false;
+    }
+    return true;
+  }
+
   beginPlay() {
     if (!this.isDeploying() || this.selected()?.inReserve || !this.deploymentComplete()) return false;
     this.phase = 'play';
+    this.deploymentTurn = 'player';
     this.currentTurn = 'player';
     this.roundsElapsed = 0;
     this.teamEvolution = createTeamEvolutionState(this.units.filter(unit => this.active(unit)));

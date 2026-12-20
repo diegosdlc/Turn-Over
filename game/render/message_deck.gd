@@ -323,8 +323,6 @@ func play_entry() -> void:
 	entry_motion.finished.connect(func():
 		entering = false
 		layout_piles()
-		if not pending_cards.is_empty() and not pending_cards[0].get_meta("message").lesson.is_empty():
-			open_card()
 	)
 
 func clear_cards() -> void:

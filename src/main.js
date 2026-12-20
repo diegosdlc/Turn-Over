@@ -542,7 +542,7 @@ export class GameApp {
     if (this.deploymentStart) {
       const available = alternating ? this.state.canFinishDeploymentRound() && !selected?.inReserve : complete;
       this.deploymentStart.hidden = !available;
-      this.deploymentStart.textContent = t(alternating && this.state.deploymentRound < 3 ? 'ui.deployment.confirm_round' : 'ui.deployment.start');
+      this.deploymentStart.textContent = t(alternating ? 'ui.deployment.confirm_round' : 'ui.deployment.start');
     }
   }
 
@@ -624,12 +624,17 @@ export class GameApp {
   }
 
   startDeployedGame() {
-    if (this.state?.isAlternatingDeployment() && this.state.deploymentRound < 3) {
+    if (this.state?.isAlternatingDeployment()) {
       if (!this.state.canFinishDeploymentRound() || !this.state.advanceDeploymentRound()) return;
       this.recordReplay({kind:'deployment.confirm'});
       this.logEvent('deployment.confirm');
       this.deployEnemy();
       this.tutorial.notify('deployment-round-confirmed');
+      if (!this.state.isDeploying()) {
+        this.logEvent('combat.started');
+        this.resolveTurn();
+        return;
+      }
       this.saveSession();
       this.render();
       return;

@@ -89,6 +89,7 @@ export function createTutorialEncounter({
     deployment: {
       team: 'player',
       mode: 'alternating',
+      firstTeam: 'player',
       rounds: 3,
       initialEnemyPieceTypes: ['king'],
       rows: [6, 7],

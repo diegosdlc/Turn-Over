@@ -42,37 +42,40 @@ function placePlayers(state, quota) {
   return placed;
 }
 
-test('three alternating rounds: enemy first, quotas, locked pieces, then combat', () => {
+test('three alternating rounds: player first, quotas, locked pieces, then combat', () => {
   const level = getLevel('tutorial-01');
   const state = new GameState(level);
   const king = state.deploymentRoster('enemy').find(unit => unit.pieceType === 'king');
-  assert.equal(state.deploymentTurn, 'enemy');
+  assert.equal(state.deploymentTurn, 'player');
   assert.ok(king && !king.inReserve && state.isDeploymentCommitted(king));
   for (let round = 1; round <= 3; round++) {
     assert.equal(state.deploymentRound, round);
-    deployEnemyWave(state, level);
-    assert.ok(state.deploymentRoundPlaced('enemy') > 0);
-    assert.ok(state.deploymentRoundPlaced('enemy') <= state.deploymentRoundQuota('enemy'));
-    assert.equal(state.finishEnemyDeploymentRound(), true);
     assert.equal(state.deploymentTurn, 'player');
+    assert.equal(state.finishEnemyDeploymentRound(), false);
     assert.equal(placePlayers(state, 1), 1);
     assert.ok(state.deploymentRoundPlaced('player') > 0);
     assert.ok(state.deploymentRoundPlaced('player') <= state.deploymentRoundQuota('player'));
     assert.equal(state.canFinishDeploymentRound(), true);
-    if (round < 3) {
-      const previous = [...state.deploymentUnits('player')];
-      assert.equal(state.advanceDeploymentRound(), true);
-      for (const unit of previous) {
-        assert.ok(state.isDeploymentCommitted(unit));
-        assert.equal(state.canDeployAt(unit, unit.x, unit.y), false);
-        assert.equal(state.reserveDeploymentUnit(unit), false);
-      }
+    const previous = [...state.deploymentUnits('player')];
+    assert.equal(state.advanceDeploymentRound(), true);
+    assert.equal(state.deploymentTurn, 'enemy');
+    assert.equal(state.deploymentRound, round);
+    assert.equal(state.finishEnemyDeploymentRound(), false);
+    assert.equal(state.beginPlay(), false);
+    for (const unit of previous) {
+      assert.ok(state.isDeploymentCommitted(unit));
+      assert.equal(state.canDeployAt(unit, unit.x, unit.y), false);
+      assert.equal(state.reserveDeploymentUnit(unit), false);
     }
+    deployEnemyWave(state, level);
+    assert.ok(state.deploymentRoundPlaced('enemy') > 0);
+    assert.ok(state.deploymentRoundPlaced('enemy') <= state.deploymentRoundQuota('enemy'));
+    assert.equal(state.finishEnemyDeploymentRound(), true);
   }
   assert.equal(state.deploymentRoster('enemy').some(unit => unit.inReserve), false);
-  assert.equal(state.deploymentComplete(), true);
-  assert.equal(state.beginPlay(), true);
   assert.equal(state.phase, 'play');
+  assert.equal(state.currentTurn, 'player');
+  assert.equal(state.combatActionsCompleted, 0);
 });
 
 test('round quotas cover roster sizes and missing configured garrison', () => {
@@ -105,8 +108,6 @@ test('player can place multiple cheap pieces, limited only by points per round',
   const pawn = base.units.find(unit => unit.team === 'player' && unit.pieceType === 'pawn');
   const players = Array.from({ length: 6 }, (_, i) => ({ ...pawn, id: 'pawn-' + i }));
   const state = new GameState({ ...base, units: [...players, ...base.units.filter(unit => unit.team === 'enemy')] });
-  deployEnemyWave(state, base);
-  state.finishEnemyDeploymentRound();
   assert.equal(state.deploymentRoundQuota('player'), 7);
   assert.equal(placePlayers(state, 3), 3);
   assert.equal(state.deploymentRoundPlaced('player'), 6);
@@ -128,16 +129,24 @@ test('player can place multiple cheap pieces, limited only by points per round',
   state.finishEnemyDeploymentRound();
   assert.equal(placePlayers(state, 1), 1);
   assert.equal(state.deploymentRoundPlaced('player'), 2);
-  assert.equal(state.beginPlay(), true);
+  assert.equal(state.advanceDeploymentRound(), true);
+  deployEnemyWave(state, base);
+  assert.equal(state.finishEnemyDeploymentRound(), true);
+  assert.equal(state.phase, 'play');
 });
 
 test('enemy uses three affordable point-budgeted waves without leaving reserve units', () => {
-  for (const id of ['tutorial-01', 'tutorial-02', 'tutorial-03', 'tutorial-04']) {
+  for (const id of ['tutorial-00', 'tutorial-01', 'tutorial-02', 'tutorial-03', 'tutorial-04']) {
     const level = getLevel(id);
     const state = new GameState(level);
     const plan = state.enemyDeploymentPlan();
     assert.ok(plan.waves.every(wave => wave.length > 0), id);
     for (let round = 1; round <= 3; round++) {
+      if (round === 3) {
+        assert.equal(state.advanceDeploymentRound(), false, 'a real player piece is required');
+        assert.equal(placePlayers(state, 1), 1);
+      }
+      assert.equal(state.advanceDeploymentRound(), true);
       assert.equal(state.deploymentTurn, 'enemy');
       deployEnemyWave(state, level);
       const placed = state.deploymentUnits('enemy')
@@ -145,26 +154,23 @@ test('enemy uses three affordable point-budgeted waves without leaving reserve u
       assert.deepEqual(placed.map(unit => unit.id).sort(), [...plan.waves[round - 1]].sort(), id + ': wave ' + round);
       assert.ok(state.deploymentRoundPlaced('enemy') <= state.deploymentRoundQuota('enemy'));
       assert.equal(state.finishEnemyDeploymentRound(), true);
-      if (round < 3) {
-        assert.equal(state.advanceDeploymentRound(), true);
-      }
     }
     assert.equal(state.deploymentRoster('enemy').some(unit => unit.inReserve), false);
   }
 });
 
-test('all four CSV playtest bands have an affordable player piece in every wave', () => {
-  for (const id of ['tutorial-01', 'tutorial-02', 'tutorial-03', 'tutorial-04']) {
+test('all CSV playtest bands have an affordable player piece in every wave', () => {
+  for (const id of ['tutorial-00', 'tutorial-01', 'tutorial-02', 'tutorial-03', 'tutorial-04']) {
     const level = getLevel(id, { playerBand: playerPresetBandForLevel(id, 'green') });
     const state = new GameState(level);
     for (let round = 1; round <= 3; round++) {
-      deployEnemyWave(state, level);
-      assert.equal(state.finishEnemyDeploymentRound(), true, id + ': enemy wave ' + round);
       assert.equal(placePlayers(state, 1), 1, id + ': player wave ' + round);
       assert.ok(state.deploymentRoundPlaced('player') <= state.deploymentRoundQuota('player'));
-      if (round < 3) assert.equal(state.advanceDeploymentRound(), true);
+      assert.equal(state.advanceDeploymentRound(), true);
+      deployEnemyWave(state, level);
+      assert.equal(state.finishEnemyDeploymentRound(), true, id + ': enemy wave ' + round);
     }
-    assert.equal(state.beginPlay(), true, id + ': combat starts');
+    assert.equal(state.phase, 'play', id + ': combat starts');
   }
 });
 
@@ -172,9 +178,10 @@ test('schema-7 saves resume deployment and preserve locked pieces', () => withLo
   const level = getLevel('tutorial-01');
   const store = new GameSessionStore('test:alternating', 7, ['green', 'red', 'yellow']);
   const state = new GameState(level);
-  deployEnemyWave(state, level);
-  state.finishEnemyDeploymentRound();
   assert.equal(placePlayers(state, 1), 1);
+  assert.equal(state.advanceDeploymentRound(), true);
+  deployEnemyWave(state, level);
+  assert.equal(state.finishEnemyDeploymentRound(), true);
   assert.equal(state.advanceDeploymentRound(), true);
   store.save(level, state);
   const saved = store.load();

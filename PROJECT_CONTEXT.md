@@ -251,3 +251,7 @@ Keep physical props attached during camera travel. The closed cover and open not
 ## Victory and survival
 
 Campaign wins use one foreground print animation. Continue resolves the next encounter from the active catalogue and preserves the existing carry rules. The terminal win returns through the book to the saved main menu. The mechanical counter belongs to Board/SurvivalCounter and derives remaining rounds from the turn engine. Never decrement on individual player actions.
+
+## Campaign phase transitions
+
+Every campaign encounter opens with a deployment notice. The player confirms each of three waves with the coin before the AI deploys. After the last AI placement, announce play and give the player the first move automatically. Announcements wait for table animations and precede training cards. Restoring a saved phase skips its notice. Saves without `deployment.firstTeam` may already have the current enemy wave committed.

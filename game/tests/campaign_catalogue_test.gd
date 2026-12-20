@@ -106,6 +106,10 @@ func _run() -> void:
 		return
 	if not require(lab.board_3d.deck.pending_cards.size() > 0 and not str(lab.board_3d.deck.cards[0].es).begins_with("deck."), "New mission receives translated objective briefing"):
 		return
+	if not require(lab.phase_notice.visible, "Deployment notice also appears in added missions"):
+		return
+	while lab.phase_notice.visible:
+		await process_frame
 	var counter = lab.board_3d.survival_counter
 	if not require(not counter.visible and not lab.victory.visible, "No countdown during deployment"):
 		return

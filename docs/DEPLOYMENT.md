@@ -8,7 +8,7 @@ A level may require one band to choose its starting formation before turn 1. Dur
 
 Pieces not chosen remain in **reserve**. Reserve pieces still belong to the campaign band but are inactive for the current encounter: they do not occupy cells, generate legal actions, count for victory or enter AI evaluation.
 
-Deployment is a lifecycle phase, not a sequence of normal moves. Combat starts after the last deployment confirmation. The rival deploys first in each wave. In training, a card introduces placement and a second explains points and confirmation after the first placement.
+Deployment is a lifecycle phase, not a sequence of normal moves. A brief **Fase de despliegue** notice opens each encounter. The player starts each of three waves and taps the turn coin to let the rival finish that wave. After the last rival placement the table announces **Inicio de la fase de juego** and the player moves first. Both notices dismiss automatically. In training, a card introduces placement and a second explains points and confirmation after the first placement.
 
 ## Level configuration
 
@@ -28,7 +28,7 @@ deployment: {
 
 Production level limits are resolved through `src/content/balance.js` from `balance/levels.csv`. A level not listed there falls back to the calculated value of its enemy band. Explicit configured limits are compared with the enemy value and produce a console warning when they diverge.
 
-The four campaign levels deploy the player on rows `6` and `7`, nearest the player; budgets are configured in `balance/levels.csv`. Alternating deployment uses three waves, each limited to one third of the total budget in **points**, not a fixed number of pieces. Unspent points do not carry between waves. The opponent uses its own calculated budget, large enough to distribute the reserve across three point-limited waves. Their enemy formations and blocking cells are also CSV-driven.
+Campaign encounters deploy the player on rows `6` and `7`, nearest the player; budgets are configured in `balance/levels.csv`. Alternating deployment uses three waves, each limited to one third of the total budget in **points**, not a fixed number of pieces. Unspent points do not carry between waves. The opponent uses its own calculated budget, large enough to distribute the reserve across three point-limited waves. Their enemy formations and blocking cells are also CSV-driven.
 
 ## Point costs and lineup selection
 
@@ -86,7 +86,7 @@ Deployment is complete when:
 
 Reserve pieces are intentionally excluded from completion checks.
 
-Only then is **Iniciar partida** available. If the player has selected an additional reserve piece for placement, the start action stays hidden until that candidate is placed or deselected.
+The turn coin requires a placed or deselected candidate. The last player confirmation requires a valid lineup with at least one regular piece. The opponent then finishes deployment and starts combat automatically.
 
 Calling the start action transitions the state to `phase = 'play'`, rebuilds team evolution state from participating active units, clears selection and starts normal turn resolution.
 
@@ -104,7 +104,7 @@ During deployment:
 - deployment rows/cells receive board highlighting;
 - the start button appears when the current lineup is complete.
 
-After **Iniciar partida**, the normal notebook sections return.
+When combat starts, the normal notebook sections return.
 
 ## Session persistence
 
@@ -157,7 +157,7 @@ Reserve pieces are excluded from `state.active()`. Consequently they do not cont
 
 ### Tutorial
 
-Tutorial guidance may appear during deployment. In level 1 it explains selecting a reserve piece, placing it on a legal square, and confirming the point-limited three-round deployment. Level 2 begins with an explanation of upgraded pieces and their abilities. Combat lessons only become active after **Iniciar partida**; a contextual tip about permanent closing squares appears when the first closure warning is shown.
+Training opens its first lesson after the deployment notice and introduces budgets after the first placement. Movement follows the play notice. The first attack and the first closing-square warning each trigger a contextual card. Resuming a phase restores the pending lesson without replaying the notice.
 
 ## Notebook access during deployment
 

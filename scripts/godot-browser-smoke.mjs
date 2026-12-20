@@ -128,6 +128,8 @@ try {
   await page.screenshot({path:'testing-artifacts/godot-faction-detail.png'});
   await clickLogical(chosen.confirm,chosen);
   await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.level_id==='tutorial-00' && window.turnOverTableLab.phase==='deployment',null,{timeout:90000});
+  await page.waitForFunction(()=>window.turnOverTableLab?.phase_notice==='deployment');
+  await page.screenshot({path:'testing-artifacts/godot-phase-deployment.png'});
   await page.waitForFunction(()=>window.turnOverTableLab?.lesson==='area');
   const opening = await page.evaluate(()=>window.turnOverTableLab);
   await page.waitForTimeout(750);
@@ -172,6 +174,29 @@ try {
   assert.equal(resumedCampaign.deployment_round,campaign.deployment_round);
   assert.equal(resumedCampaign.deployment_turn,campaign.deployment_turn);
   assert.deepEqual(Object.keys(resumedCampaign.reserves).sort(),Object.keys(campaign.reserves).sort());
+  assert.equal(resumedCampaign.phase_notice,'');
+  await clickLogical(resumedCampaign.reserves['player-queen'].point,resumedCampaign);
+  await page.waitForFunction(()=>window.turnOverTableLab?.selected==='player-queen');
+  await clickLogical(resumedCampaign.points[50],resumedCampaign);
+  await page.waitForFunction(()=>window.turnOverTableLab?.lesson==='budget');
+  await page.waitForTimeout(1000);
+  await clickLogical([resumedCampaign.board_rect[0]+12,resumedCampaign.board_rect[1]+12],resumedCampaign);
+  await page.waitForFunction(()=>window.turnOverTableLab?.lesson==='');
+  for (let round=1;round<=3;round++) {
+    await page.waitForFunction(round=>{
+      const s=window.turnOverTableLab;
+      return s?.deployment_turn==='player' && s.deployment_round===round && s.coin?.confirmable && s.coin.motion==='rest';
+    },round,{timeout:20000});
+    const wave=await page.evaluate(()=>window.turnOverTableLab);
+    await clickLogical(wave.coin.point,wave);
+  }
+  await page.waitForFunction(()=>window.turnOverTableLab?.phase_notice==='play',null,{timeout:20000});
+  await page.screenshot({path:'testing-artifacts/godot-phase-play.png'});
+  await page.waitForFunction(()=>window.turnOverTableLab?.lesson==='movement');
+  const playing=await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(playing.turn,'player');
+  assert.equal(playing.actions,0);
+  assert.equal(playing.phase_notice,'');
   const fixture = new URL(gameUrl);
   fixture.searchParams.set('qa','synthetic');
   await page.goto(fixture.toString());

@@ -64,7 +64,7 @@ export function restoreSessionState(state, savedState) {
   state.deploymentRound = Number.isInteger(savedState.deploymentRound)
     && savedState.deploymentRound >= 1 && savedState.deploymentRound <= 3
     ? savedState.deploymentRound : 1;
-  state.deploymentTurn = state.isAlternatingDeployment() && savedState.deploymentTurn === 'enemy'
+  state.deploymentTurn = state.isAlternatingDeployment() && savedState.deploymentFirstTeam === 'player' && savedState.deploymentTurn === 'enemy'
     ? 'enemy' : 'player';
   const knownIds = new Set(state.units.map(unit => unit.id));
   state.deploymentCommittedIds = Array.isArray(savedState.deploymentCommittedIds)
@@ -117,6 +117,7 @@ export class GameSessionStore {
           deploymentMode: state.deploymentMode,
           deploymentRound: state.deploymentRound,
           deploymentTurn: state.deploymentTurn,
+          deploymentFirstTeam: 'player',
           deploymentCommittedIds: state.deploymentCommittedIds,
           teamEvolution: state.teamEvolution,
           roundsElapsed: state.roundsElapsed

@@ -40,6 +40,7 @@ var message = ""
 var content = Content.new()
 var content_ok = false
 var faction: OptionButton
+var phase_notice := preload("res://render/phase_notice.gd").new()
 var victory := preload("res://render/victory_overlay.gd").new()
 var victory_state = null
 var carry_label: Label
@@ -150,6 +151,7 @@ func _ready() -> void:
 	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(carry_label)
 	create_attack_menu()
+	add_child(phase_notice)
 	add_child(victory)
 	victory.continued.connect(continue_victory)
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
@@ -304,6 +306,11 @@ func enter_game(action: String) -> void:
 		state.deploymentMode = saved.deployment.mode
 		state.deploymentRound = saved.deployment.round
 		state.deploymentTurn = saved.deployment.turn
+		# Older saves opened each wave with the rival. Keep any placements
+		# already paid for and let the player finish the current round.
+		if state.phase == "deployment" and not saved_level.deployment.has("firstTeam"):
+			state.deploymentTurn = "player"
+			state.level.deployment["firstTeam"] = "player"
 		state.deploymentCommittedIds = saved.deployment.committed
 		state.initialEnemyDeploymentIds = saved.deployment.initial_enemy
 		state.deploymentWaveSpent = saved.deployment.get("wave_spent",{"player":[null,null,null],"enemy":[null,null,null]}).duplicate(true)
@@ -320,7 +327,9 @@ func enter_game(action: String) -> void:
 	else:
 		mission.select(0)
 		start_new()
-	board_3d.leave_start_menu(state.phase == "deployment")
+	await board_3d.leave_start_menu(state.phase == "deployment")
+	if action == "load":
+		show_contextual_lesson()
 
 func return_to_menu() -> void:
 	if board_3d.start_menu or not board_3d.return_enabled() or state == null or qa_fixture or skip_start_menu:
@@ -424,7 +433,38 @@ func reset_lab() -> void:
 	selected = null
 	pending = []
 	message = ""
+	announce_phase()
 	refresh()
+
+func announce_phase() -> void:
+	var encounter = state
+	phase_notice.sheet.hide()
+	phase_notice.show()
+	board_3d.set_process_input(false)
+	board_3d.touches.clear()
+	board_3d.mouse_button = 0
+	board_3d.clear_piece_drag()
+	var focus = get_viewport().gui_get_focus_owner()
+	if focus != null:
+		focus.release_focus()
+	# Wait for the camera, the last piece and the coin to settle first.
+	await get_tree().process_frame
+	while state == encounter and (board_3d.start_menu or board_3d.book_transition or board_3d.is_animating() or board_3d.turn_coin.motion != "rest" or board_3d.deck.entering):
+		await get_tree().process_frame
+	if state != encounter:
+		return
+	var book = board_3d.book
+	var deploy: bool = state.phase == "deployment"
+	var title: String = book.tr_book("manual.deployment" if deploy else "ui.phase.play")
+	var detail: String = book.tr_book("ui.phase.deploy_first" if deploy else "ui.turn."+state.currentTurn)
+	call_deferred("report_table_after_layout")
+	await phase_notice.present(title,detail)
+	if state != encounter:
+		return
+	phase_notice.hide()
+	board_3d.set_process_input(true)
+	show_contextual_lesson()
+	call_deferred("report_table_after_layout")
 
 const LESSON_TITLES := {
 	"area":"deck.training",
@@ -478,16 +518,19 @@ func prepare_tutorial_deck() -> void:
 
 func show_contextual_lesson() -> void:
 	var deck = board_3d.deck
-	if board_3d.start_menu or board_3d.card_is_open() or deck.entering or deck.entry_pending:
+	if phase_notice.visible or board_3d.start_menu or board_3d.card_is_open() or deck.entering or deck.entry_pending:
 		return
 	var key := next_lesson()
 	if key.is_empty():
 		return
-	deck.add_message(lesson(key))
-	deck.layout_piles()
+	if deck.pending_cards.is_empty():
+		deck.add_message(lesson(key))
+		deck.layout_piles()
 	deck.open_card()
 
 func reset_synthetic() -> void:
+	phase_notice.hide()
+	board_3d.set_process_input(true)
 	board_3d.deck.clear_cards()
 	var kind = SYNTHETIC_VICTORIES[mission.selected]
 	var units = [piece("p-king","player","king",3,6,true),piece("p-queen","player","queen",4,6,true),piece("p-rook","player","rook",1,5),piece("p-bishop","player","bishop",5,5,true),piece("p-knight","player","knight",6,6),piece("p-pawn","player","pawn",2,4),piece("e-king","enemy","king",4,1,true),piece("e-queen","enemy","queen",3,1,true),piece("e-rook","enemy","rook",1,2,true),piece("e-bishop","enemy","bishop",5,2),piece("e-knight","enemy","knight",6,1),piece("e-pawn","enemy","pawn",2,3,true)]
@@ -624,20 +667,13 @@ func return_reserve() -> void:
 		message = ""
 		refresh()
 
-func enemy_wave_ready() -> bool:
-	for id in enemy_wave_ids():
-		var u = state.unit_by_id(id)
-		if u.inReserve:
-			return false
-	return true
-
 func can_confirm_wave() -> bool:
 	if state == null or state.phase != "deployment" or state.finished or automatic_enemy_turn():
 		return false
-	return enemy_wave_ready() if state.deploymentTurn == "enemy" else Deploy.can_finish(state)
+	return Deploy.enemy_ready(state) if state.deploymentTurn == "enemy" else Deploy.can_finish(state)
 
 func confirm_coin() -> void:
-	if state == null or state.phase != "deployment" or automatic_enemy_turn():
+	if phase_notice.visible or board_3d.card_is_open() or state == null or state.phase != "deployment" or automatic_enemy_turn():
 		return
 	if not can_confirm_wave():
 		message = "Completa el despliegue o deselecciona la pieza antes de confirmar."
@@ -645,25 +681,19 @@ func confirm_coin() -> void:
 		return
 	finish_wave()
 
-func finish_wave() -> void:
-	if state.phase != "deployment":
-		return
-	if state.deploymentTurn == "enemy":
-		if not enemy_wave_ready():
-			return
-		Deploy.finish_enemy(state)
-	elif state.deploymentRound < 3:
-		if not Deploy.can_finish(state):
-			return
-		Deploy.advance(state)
-	else:
-		if not Deploy.begin(state):
-			return
-		EngineRules.resolve(state)
+func finish_wave() -> bool:
+	var accepted: bool = Deploy.finish_enemy(state) if state.deploymentTurn == "enemy" else Deploy.advance(state)
+	if not accepted:
+		return false
 	selected = null
 	state.selectedId = null
 	message = ""
+	if state.phase == "play":
+		EngineRules.resolve(state)
+		if not state.finished:
+			announce_phase()
 	refresh()
+	return true
 
 func update_deployment_ui() -> void:
 	board_3d.set_coin_confirmable(can_confirm_wave())
@@ -709,7 +739,7 @@ func change_difficulty(value: String) -> void:
 		refresh()
 
 func can_run_ai() -> bool:
-	return automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.card_is_open() and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
+	return not phase_notice.visible and automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.card_is_open() and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
 
 func _process(_delta: float) -> void:
 	if not ai_busy and can_run_ai():
@@ -726,17 +756,11 @@ func run_enemy_turn() -> void:
 		return is_inside_tree() and state == current and ai_generation == ticket and automatic_enemy_turn() and current.phase == phase and current.combatActionsCompleted == action_count and current.deploymentRound == wave and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.card_is_open()
 	if phase == "deployment":
 		# Placement uses the same quota and legal cells as manual deployment.
-		var ready: bool = EnemyDeploy.place_wave(current)
-		if ready:
-			Deploy.finish_enemy(current)
-			selected = null
-			current.selectedId = null
-			message = ""
-		else:
+		ai_busy = false
+		if not EnemyDeploy.place_wave(current) or not finish_wave():
 			ai_failed_state = current
 			message = "No se pudo completar el despliegue rival."
-		ai_busy = false
-		refresh()
+			refresh()
 		return
 	# Resolve immobility using the engine before asking the search for an action.
 	var resolution: Dictionary = EngineRules.resolve(current)
@@ -834,6 +858,9 @@ func report_table_after_layout() -> void:
 		return
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# Publish the final clickable positions once deployment animations settle.
+	while is_inside_tree() and state != null and state.phase == "deployment" and (board_3d.turn_coin.motion in ["flip","settle"] or board_3d.is_animating() or board_3d.deck.travelling):
+		await get_tree().process_frame
 	if is_inside_tree():
 		report_table_web()
 
@@ -921,6 +948,7 @@ func report_table_web() -> void:
 		var cover_point: Vector2 = bounds.position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
 		data["book_cover_point"] = [cover_point.x,cover_point.y]
 	data["level_id"] = state.level.get("id","")
+	data["phase_notice"] = state.phase if phase_notice.visible and phase_notice.sheet.visible else ""
 	var deck = board_3d.deck
 	data["lesson"] = deck.card_model.get_meta("message").lesson if deck.is_open() else ""
 	if board_3d.survival_counter.visible:

@@ -131,7 +131,8 @@ static func reserve(s,u: Variant,manual_enemy: bool=false) -> bool:
 	return true
 
 static func record_wave(s,team: String) -> void:
-	if alternating(s):
+	# On an older save the opponent may already have paid for this wave.
+	if alternating(s) and s.deploymentWaveSpent[team][s.deploymentRound-1] == null:
 		s.deploymentWaveSpent[team][s.deploymentRound-1] = spent(s,team,true)
 
 # Live wave points include refunds; completed waves are frozen at confirmation.
@@ -141,7 +142,7 @@ static func wave_spent(s,team: String,round: int) -> Variant:
 		return saved
 	if s.phase == "deployment" and round == s.deploymentRound and team == s.deploymentTurn:
 		return spent(s,team,true)
-	if round > s.deploymentRound or (round == s.deploymentRound and s.deploymentTurn == "enemy" and team == "player"):
+	if round > s.deploymentRound or (round == s.deploymentRound and s.deploymentTurn == "player" and team == "enemy"):
 		return 0.0
 	return null
 
@@ -167,33 +168,39 @@ static func commit_wave(s,team: String) -> void:
 		if not committed(s,u):
 			s.deploymentCommittedIds.append(u.id)
 
-static func finish_enemy(s) -> bool:
+static func enemy_ready(s) -> bool:
 	if not alternating(s) or s.deploymentTurn != "enemy":
 		return false
+	for id in enemy_plan(s).waves[s.deploymentRound-1]:
+		if s.unit_by_id(id).inReserve:
+			return false
+	return true
+
+static func finish_enemy(s) -> bool:
+	if not enemy_ready(s):
+		return false
+	if s.deploymentRound == 3:
+		return begin(s)
 	commit_wave(s,"enemy")
+	s.deploymentRound += 1
 	s.deploymentTurn = "player"
+	s.selectedId = null
 	return true
 
 static func advance(s) -> bool:
-	if not alternating(s) or s.deploymentTurn != "player" or s.deploymentRound >= 3:
+	if not can_finish(s):
 		return false
 	commit_wave(s,"player")
-	s.deploymentRound += 1
 	s.deploymentTurn = "enemy"
 	s.selectedId = null
 	return true
 
-static func complete(s) -> bool:
+# The player must commit a valid lineup before the last enemy wave exists.
+static func player_ready(s) -> bool:
 	var team = s.level.deployment.get("team","player")
 	var own = placed(s,team)
 	if not own.any(func(u):return not u.get("missionKing",false)) or spent(s,team)>limit(s):
 		return false
-	if alternating(s):
-		if s.deploymentRound != 3 or s.deploymentTurn != "player" or roster(s,"enemy").any(func(u):return u.inReserve):
-			return false
-		for u in placed(s,"enemy"):
-			if u.x == null or u.y == null or not valid_cell(s,u,int(u.x),int(u.y)):
-				return false
 	var seen = {}
 	for u in own:
 		if u.x == null or u.y == null or not valid_cell(s,u,int(u.x),int(u.y)):
@@ -204,15 +211,28 @@ static func complete(s) -> bool:
 		seen[pos] = true
 	return true
 
+static func complete(s) -> bool:
+	if not player_ready(s):
+		return false
+	if alternating(s):
+		if s.deploymentRound != 3 or s.deploymentTurn != "enemy":
+			return false
+		for u in roster(s,"enemy"):
+			if u.inReserve or u.x == null or u.y == null or not valid_cell(s,u,int(u.x),int(u.y)):
+				return false
+	return true
+
 static func can_finish(s) -> bool:
 	var selected = s.unit_by_id(s.selectedId)
-	return alternating(s) and s.deploymentTurn == "player" and (selected == null or not selected.inReserve) and (s.deploymentRound < 3 or complete(s))
+	return alternating(s) and s.deploymentTurn == "player" and (selected == null or not selected.inReserve) and (s.deploymentRound < 3 or player_ready(s))
 
 static func begin(s) -> bool:
 	var selected = s.unit_by_id(s.selectedId)
 	if s.phase != "deployment" or (selected != null and selected.inReserve) or not complete(s):
 		return false
-	record_wave(s,str(s.level.deployment.get("team","player")))
+	if alternating(s):
+		commit_wave(s,"enemy")
+	s.deploymentTurn = "player"
 	s.phase = "play"
 	s.currentTurn = "player"
 	s.roundsElapsed = 0

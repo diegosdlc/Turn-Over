@@ -106,6 +106,8 @@ export function replayMatch(match) {
     // Hydrate the exact recorded state instead of constructing a new campaign
     // or invoking migration logic. Only explicitly allowed state fields copied.
     const state=Object.assign(Object.create(GameState.prototype),{level,selectedId:null,pendingCapture:null});
+    // Historical replay headers predate the player-first campaign order.
+    state.legacyEnemyFirst = level.deployment?.mode === 'alternating' && !level.deployment.firstTeam;
     for(const key of STATE_KEYS) if(Object.hasOwn(header.initial,key)) state[key]=jsonCopy(header.initial[key]);
     let index=0, awaitingLifecycle=false, lastSeq=0;
     for(const event of match.events){

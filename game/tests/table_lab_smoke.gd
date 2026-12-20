@@ -282,6 +282,11 @@ func _run() -> void:
 		fail("Two physical budget cards visible in deployment")
 		return
 	var deck = menu_board.deck
+	if not menu.phase_notice.visible or deck.is_open():
+		fail("Opening notice and lesson cannot overlap")
+		return
+	while menu.phase_notice.visible:
+		await process_frame
 	if not deck.is_open() or deck.cards.size() != 1 or deck.cards[0].lesson != "area" or deck.can_navigate(1):
 		fail("Training opens only the first lesson on arrival")
 		return
@@ -353,13 +358,15 @@ func _run() -> void:
 		fail("Tutorial welcome card opens")
 		return
 	var before_card: Dictionary = menu.state.snapshot()
-	# Even an automatic opponent must wait while a message is open.
+	# Simulate a pending enemy wave to check that the reader blocks the AI.
+	menu.state.deploymentTurn = "enemy"
 	menu.manual_opponent = false
 	if not menu.automatic_enemy_turn() or menu.can_run_ai():
 		fail("Open message blocks automatic enemy turn")
 		return
 	await process_frame
 	menu.manual_opponent = true
+	menu.state.deploymentTurn = "player"
 	await create_timer(0.55).timeout
 	if deck.travelling or deck.card_model.global_transform.is_equal_approx(resting) or not deck.card_model.global_transform.is_equal_approx(deck.reading_transform()):
 		fail("Physical card travels to the camera")
@@ -484,6 +491,8 @@ func _run() -> void:
 	if not return_fixture_placed:
 		fail("Return menu deployment fixture")
 		return
+	# The two-pile navigation fixture above stands in for already-read lessons.
+	menu.state.training_read.append("budget")
 	menu.refresh()
 	var active_budget = menu_board.budget_cards[0 if menu.state.deploymentTurn == "enemy" else 1]
 	if active_budget.marks[menu.state.deploymentRound-1] != roundi(Deploy.spent(menu.state,menu.state.deploymentTurn,true)):
@@ -581,7 +590,7 @@ func _run() -> void:
 		return
 	menu_board.tap_cell(menu_board.project_menu("load"))
 	await wait_transition(menu_board)
-	if menu.state == null or deck.is_open() or deck.read_cards.size() != 1 or menu.state.training_read != ["area"] or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available or menu_board.return_enabled():
+	if menu.state == null or deck.is_open() or deck.read_cards.size() != 2 or menu.state.training_read != ["area","budget"] or menu.state.snapshot() != expected or menu.state.deploymentCommittedIds != committed or not menu_board.return_available or menu_board.return_enabled():
 		fail("Resume exact deployment after returning")
 		return
 	menu_board.toggle_book()
@@ -916,8 +925,8 @@ func _run() -> void:
 		return
 	lab.mission.select(lab.content.campaign_ids.find("tutorial-01"))
 	lab.start_new()
-	await process_frame
-	await process_frame
+	while lab.phase_notice.visible:
+		await process_frame
 	if lab.state.phase != "deployment" or board.reserve_positions.is_empty() or board.zoom_factor != 0.70:
 		fail("Physical reserves and initial deployment framing")
 		return
@@ -925,11 +934,16 @@ func _run() -> void:
 	if not Rect2(Vector2.ZERO,board.size).has_point(coin_point) or not board.coin_at(coin_point):
 		fail("Turn coin is visible and pickable during deployment")
 		return
-	if coin.confirmable:
-		fail("Incomplete opening enemy wave cannot confirm")
+	if not coin.confirmable or lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 1:
+		fail("Player opens deployment")
 		return
 	board.tap_cell(coin_point)
-	if lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != 1:
+	await create_timer(0.62).timeout
+	if coin.confirmable or lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != 1:
+		fail("Player confirms before enemy deployment in the same round")
+		return
+	board.tap_cell(board.project_coin())
+	if lab.state.deploymentTurn != "enemy":
 		fail("Premature coin tap bypassed deployment rules")
 		return
 	var available_id := ""
@@ -1032,12 +1046,12 @@ func _run() -> void:
 	board.handle_touch(touch,coin_point)
 	touch.pressed = false
 	board.handle_touch(touch,coin_point)
-	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 1 or coin.team != "player" or coin.motion != "flip":
+	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 2 or coin.team != "player" or coin.motion != "flip":
 		fail("Coin touch confirms enemy wave and flips")
 		return
 	# A second tap during the flip cannot immediately skip the next wave.
 	board.tap_cell(board.project_coin())
-	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 1:
+	if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != 2:
 		fail("Coin accepted second confirmation during flip")
 		return
 	await create_timer(0.62).timeout

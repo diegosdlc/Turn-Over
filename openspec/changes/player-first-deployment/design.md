@@ -1,0 +1,3 @@
+El jugador confirma cada ronda con la ficha. La IA la cierra. Solo entonces cambia el número de ronda o comienza el combate. La última confirmación del jugador exige una banda válida, incluso si al rival aún le quedan reservas. La IA y el control manual de pruebas comparten la misma transición.
+
+Los guardados anteriores conservan las piezas y los puntos ya comprometidos. Las oleadas ya desplegadas no generan un segundo gasto. El aviso de despliegue espera a la cámara y precede a la primera carta. El de juego espera al aterrizaje de las piezas y precede a la carta de movimiento. Ambos se retiran automáticamente.

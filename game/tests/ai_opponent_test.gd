@@ -31,9 +31,7 @@ func _run() -> void:
 			return
 		var s = State.new(definition,0)
 		for wave in 3:
-			if not require(EnemyDeploy.place_wave(s),"Enemy wave "+id+" "+str(wave)):
-				return
-			if not require(Deploy.finish_enemy(s),"Enemy wave confirmation"):
+			if not require(s.deploymentTurn == "player" and s.deploymentRound == wave+1 and not EnemyDeploy.place_wave(s),"Player opens every wave"):
 				return
 			if wave==0:
 				var placed := false
@@ -51,9 +49,11 @@ func _run() -> void:
 						break
 				if not require(placed,"Player formation "+id):
 					return
-			if wave<2 and not require(Deploy.advance(s),"Player confirms wave"):
+			if not require(Deploy.advance(s) and s.deploymentTurn == "enemy" and s.deploymentRound == wave+1,"Player confirms wave"):
 				return
-		if not require(Deploy.begin(s),"Begin battle "+id):
+			if not require(EnemyDeploy.place_wave(s) and Deploy.finish_enemy(s),"Enemy closes wave "+id+" "+str(wave)):
+				return
+		if not require(s.phase == "play" and s.currentTurn == "player" and s.combatActionsCompleted == 0,"Begin battle "+id):
 			return
 		s.currentTurn = "enemy"
 		var legal: Array = Moves.legal_actions(s)

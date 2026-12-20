@@ -532,7 +532,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			if tweens.has(u.id) and tweens[u.id].is_valid():
 				tweens[u.id].kill()
 			var tween = create_tween()
-			if in_reserve != previous_reserves.has(u.id) and s.phase == "deployment":
+			if in_reserve != previous_reserves.has(u.id):
 				# Lift above the board edge, travel, then settle on the new surface.
 				var lift: float = maxf(node.position.y,dest.y)+0.55
 				tween.tween_property(node,"position",Vector3(node.position.x,lift,node.position.z),0.10).set_trans(Tween.TRANS_SINE)

@@ -2,6 +2,8 @@ extends SceneTree
 const State = preload("res://core/combat_state.gd")
 const Content = preload("res://content/campaign_content.gd")
 const Deploy = preload("res://core/deployment.gd")
+const Session = preload("res://systems/session_store.gd")
+const EnemyDeploy = preload("res://core/enemy_deployment.gd")
 const Lab = preload("res://scenes/table_lab.tscn")
 
 func _initialize() -> void:
@@ -164,17 +166,27 @@ func _run() -> void:
 		push_error("No eligible reserve pieces available in the opening wave")
 		quit(1)
 		return
+	if not lab.phase_notice.visible or board.deck.is_open() or lab.state.deploymentTurn != "player":
+		push_error("Deployment notice precedes training")
+		quit(1)
+		return
+	while lab.phase_notice.visible:
+		await process_frame
+	if lab.phase_notice.title.text != board.book.tr_book("manual.deployment"):
+		push_error("Missing deployment heading")
+		quit(1)
+		return
 	if not await dismiss_lesson(board.deck,"area"):
 		return
 	# Exercise all real deployment waves; the original ledgers stay visible
 	# when combat starts and after a casualty, including a reconstructed view.
 	var enemy_deploy = preload("res://core/enemy_deployment.gd")
+	var before_cards: Array = []
 	for round in 3:
-		if not enemy_deploy.place_wave(lab.state) or not Deploy.finish_enemy(lab.state):
-			push_error("Budget combat fixture: enemy deployment")
+		if lab.state.deploymentTurn != "player" or lab.state.deploymentRound != round+1:
+			push_error("Player must open every wave")
 			quit(1)
 			return
-		lab.refresh()
 		if round == 0:
 			lab.drop_deployment_piece("player-queen",50,"")
 			if not await dismiss_lesson(board.deck,"budget"):
@@ -199,19 +211,26 @@ func _run() -> void:
 				push_error("Tapping a highlighted deployment tile must take priority over the adjacent king")
 				quit(1)
 				return
-		if round < 2 and not Deploy.advance(lab.state):
-			push_error("Budget combat fixture: advance")
+		lab.confirm_coin()
+		if lab.state.deploymentTurn != "enemy" or lab.state.deploymentRound != round+1 or not enemy_deploy.place_wave(lab.state):
+			push_error("Rival must close this wave")
 			quit(1)
 			return
-	lab.refresh()
-	var before_cards: Array = []
-	for card in board.budget_cards:
-		before_cards.append(card.data.duplicate(true))
-	if not Deploy.begin(lab.state):
-		push_error("Budget combat fixture: begin")
+		lab.refresh()
+		if round == 2:
+			for card in board.budget_cards:
+				before_cards.append(card.data.duplicate(true))
+		lab.confirm_coin()
+	if lab.state.phase != "play" or lab.state.currentTurn != "player" or not lab.phase_notice.visible or board.deck.is_open():
+		push_error("Final enemy wave must trigger play notice before movement")
 		quit(1)
 		return
-	lab.refresh()
+	while lab.phase_notice.visible:
+		await process_frame
+	if lab.phase_notice.title.text != board.book.tr_book("ui.phase.play") or lab.phase_notice.detail.text != board.book.tr_book("ui.turn.player"):
+		push_error("Missing play phase or player turn")
+		quit(1)
+		return
 	if not await dismiss_lesson(board.deck,"movement"):
 		return
 	lab.press_cell(50)
@@ -262,6 +281,8 @@ func _run() -> void:
 		push_error("Training must lead to a fresh Destruction mission with only its briefing")
 		quit(1)
 		return
+	while lab.phase_notice.visible:
+		await process_frame
 	for faction in lab.FACTIONS:
 		for id in ["tutorial-00","tutorial-01","tutorial-02"]:
 			var encounter = State.new(content.build(id,faction,[],false))
@@ -270,8 +291,6 @@ func _run() -> void:
 				push_error("Both training bands must use the chosen faction")
 				quit(1)
 				return
-			enemy_deploy.place_wave(encounter)
-			Deploy.finish_enemy(encounter)
 			Deploy.place(encounter,encounter.unit_by_id("player-king"),0,7)
 			board.sync(encounter,null,{})
 			var player: Color = board.FACTION[faction]
@@ -297,6 +316,8 @@ func _run() -> void:
 		push_error("New mission starts physical message deck arrival")
 		quit(1)
 		return
+	while lab.phase_notice.visible:
+		await process_frame
 	var expected_band: Array = preload("res://core/campaign.gd").next_band(lab.state.units,lab.state.level.id)
 	lab.state.finished = true
 	lab.state.turnResult = {"winner":"player","reason":"test"}
@@ -319,6 +340,40 @@ func _run() -> void:
 		push_error("Campaign continuation did not carry the band into the next mission")
 		quit(1)
 		return
-	DirAccess.remove_absolute(lab.save_path)
+	# Resume an opponent-first save in which the first enemy wave was paid.
+	var old = State.new(content.build("tutorial-01","green",[],false))
+	old.level.deployment.erase("firstTeam")
+	old.deploymentTurn = "enemy"
+	if not EnemyDeploy.place_wave(old):
+		push_error("Could not prepare original enemy deployment")
+		quit(1)
+		return
+	Deploy.commit_wave(old,"enemy")
+	old.deploymentTurn = "player"
+	var cost = old.deploymentWaveSpent.enemy[0]
+	var locked = old.deploymentCommittedIds.duplicate()
+	if not Session.write(old,[],[],0,lab.save_path):
+		push_error("Could not save legacy wave")
+		quit(1)
+		return
+	var resumed = Lab.instantiate()
+	resumed.save_path = lab.save_path
+	lab.queue_free()
+	root.add_child(resumed)
+	while resumed.board_3d.start_intro_active:
+		await process_frame
+	await resumed.enter_game("load")
+	if resumed.phase_notice.visible or resumed.state.deploymentTurn != "player" or resumed.state.deploymentCommittedIds != locked:
+		push_error("Incorrect legacy wave restoration")
+		quit(1)
+		return
+	resumed.confirm_coin()
+	while resumed.state.deploymentTurn == "enemy" and resumed.ai_failed_state == null:
+		await process_frame
+	if resumed.state.deploymentRound != 2 or resumed.state.deploymentCommittedIds != locked or resumed.state.deploymentWaveSpent.enemy[0] != cost:
+		push_error("Restored enemy wave was replayed or charged twice")
+		quit(1)
+		return
+	DirAccess.remove_absolute(resumed.save_path)
 	print("PASS: %d real encounter/faction fixtures, %d deployment commands, campaign default and continuation" % [fixtures.size(),count])
 	quit(0)
