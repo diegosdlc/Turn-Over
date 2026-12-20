@@ -209,3 +209,7 @@ Budget cards can be focused by tapping their physical face; the camera animates 
 ## Entering deployment from the Godot start menu
 
 New games preview the three starting bands on the far side of the table. The campaign controller creates the first encounter only after confirmation, using the selected faction. Preview models are temporary children of the table prop and never enter the board piece registry. Loading a save restores the stored deployment directly.
+
+## 3D deployment picking
+
+During deployment, tapping an available highlighted cell or dropping a piece targets the board plane, even when a nearby figure overlaps that cell in the camera view. The placement rules still validate occupancy and cost. Combat and ordinary piece selection keep their figure hit areas.

@@ -565,13 +565,23 @@ func is_animating() -> bool:
 			return true
 	return false
 
-func pick(local: Vector2) -> int:
+func pick(local: Vector2,dropping: bool = false) -> int:
 	if not initialized or size.x<=0 or size.y<=0:
 		return -1
 	var uv = local/size*Vector2(view.size)
 	var origin = camera.project_ray_origin(uv)
 	var direction = camera.project_ray_normal(uv)
-	# Prefer visible figure volume; otherwise project onto the board surface.
+	# During placement a tall figure in front can cover the center of a
+	# highlighted square. Resolve the intended destination on the board plane.
+	var ground = Plane(Vector3.UP,SURFACE).intersects_ray(origin,direction)
+	var tile := -1
+	if ground != null:
+		var cell := Vector2i(floori(ground.x+4.0),floori(ground.z+4.0))
+		if Rect2i(0,0,8,8).has_point(cell):
+			tile = cell.y*8+cell.x
+			if last_state != null and last_state.phase == "deployment" and (dropping or last_available.has(cell)):
+				return tile
+	# Outside placement the visible figure keeps priority.
 	var nearest = INF
 	var hit_index = -1
 	for coord in pick_cells:
@@ -583,14 +593,7 @@ func pick(local: Vector2) -> int:
 			if distance < nearest:
 				nearest = distance
 				hit_index = coord.y*8+coord.x
-	if hit_index>=0:
-		return hit_index
-	var ground = Plane(Vector3.UP,SURFACE).intersects_ray(origin,direction)
-	if ground == null:
-		return -1
-	var x = floori(ground.x+4.0)
-	var y = floori(ground.z+4.0)
-	return y*8+x if x>=0 and x<8 and y>=0 and y<8 else -1
+	return hit_index if hit_index >= 0 else tile
 
 func project_cell(index: int,height: float=0.0) -> Vector2:
 	var p = cell_position(index%8,floori(float(index)/8.0))+Vector3.UP*height
@@ -659,7 +662,7 @@ func finish_piece_drag(local: Vector2) -> void:
 	clear_piece_drag()
 	if id.is_empty() or not Rect2(Vector2.ZERO,size).has_point(local):
 		return
-	var index := pick(local)
+	var index := pick(local,true)
 	deployment_drop.emit(id,index,reserve_zone_at(local) if index < 0 else "")
 
 func set_coin_confirmable(value: bool) -> void:

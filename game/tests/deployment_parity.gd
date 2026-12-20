@@ -186,6 +186,19 @@ func _run() -> void:
 				push_error("Second placement must not repeat the lesson")
 				quit(1)
 				return
+			while board.is_animating():
+				await process_frame
+			lab.select_reserve_piece("player-pawn")
+			var behind_king: Vector2 = board.project_cell(54)
+			if board.pick(behind_king,true) != 54:
+				push_error("Dropping behind a tall piece must reach the board")
+				quit(1)
+				return
+			board.tap_cell(behind_king)
+			if lab.state.active_at(6,6) != lab.state.unit_by_id("player-pawn"):
+				push_error("Tapping a highlighted deployment tile must take priority over the adjacent king")
+				quit(1)
+				return
 		if round < 2 and not Deploy.advance(lab.state):
 			push_error("Budget combat fixture: advance")
 			quit(1)
