@@ -311,3 +311,6 @@ El contador descansa sobre la mesa, centrado y paralelo a la fila de despliegue 
 ## Despliegue automático y salida de reservas (2026-12-21)
 
 La prueba `?qa=survival-deployment` abre Supervivencia desde la primera oleada. La prueba `?qa=survival` comienza en la última ronda. Ambas usan la IA de campaña, incluso al reiniciar o cambiar de misión, y un guardado separado. Las reservas se deslizan fuera de cámara antes del aviso de combate en todos los niveles. En Supervivencia, el contador entra después de las reservas con un tamaño un 28 % menor.
+
+## Adaptive audio (2026-12-21)
+The physical speaker now controls MusicManager independently of the book. Optional level intros, base loops, trap layers, bridges and one-shot result cues are loaded by level ID; missing music uses the existing provisional MP3. SFXManager has live presentation hooks, optional numbered variants and a player pool. Settings credits replace the book's music page. Real adaptive stems and SFX are not included yet; select CC0 sources and test real audio in browsers before release. See docs/AUDIO.md.

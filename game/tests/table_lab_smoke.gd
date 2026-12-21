@@ -25,7 +25,7 @@ func _run() -> void:
 	menu_board.tap_cell(menu_board.project_menu("new"))
 	menu_board.tap_cell(menu_board.project_menu("rules"))
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
-	if menu.state != null or menu_board.book_focused or menu_board.book.music_enabled:
+	if menu.state != null or menu_board.book_focused or menu_board.audio.music_enabled:
 		fail("Start intro rejects menu actions")
 		return
 	await create_timer(2.5).timeout
@@ -75,16 +75,16 @@ func _run() -> void:
 		fail("Speaker sits separately above the notebook")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
-	if not menu_board.book.music_enabled or not menu_board.book.music.playing or menu_board.book.music_level != 3 or not menu_board.speaker.sound_mark.visible or menu_board.speaker.mute_mark.visible:
+	if not menu_board.audio.music_enabled or not menu_board.audio.music.playing or menu_board.audio.music_level != 3 or not menu_board.speaker.sound_mark.visible or menu_board.speaker.mute_mark.visible:
 		fail("Speaker unmutes the shared music controller")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("up"))
-	if menu_board.book.music_level != 4 or menu_board.book.music.volume_db <= -16.0:
+	if menu_board.audio.music_level != 4 or menu_board.audio.music.volume_db <= -16.0:
 		fail("Speaker raises actual music volume")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("down"))
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
-	if menu_board.book.music_enabled or not menu_board.book.music.stream_paused or menu_board.book.music_level != 3 or not menu_board.speaker.mute_mark.visible or menu_board.speaker.sound_mark.visible or menu_board.book_focused or menu.state != null:
+	if menu_board.audio.music_enabled or not menu_board.audio.music.stream_paused or menu_board.audio.music_level != 3 or not menu_board.speaker.mute_mark.visible or menu_board.speaker.sound_mark.visible or menu_board.book_focused or menu.state != null:
 		fail("Mute preserves volume and does not activate the menu")
 		return
 	# A tap on the leather cover itself opens basic rules.
@@ -140,7 +140,7 @@ func _run() -> void:
 		fail("Reading zoom-out restores full spread")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
-	if not menu_board.book_focused or not menu_board.book.music_enabled or menu_board.book.music.stream_paused or not menu_board.speaker.global_position.is_equal_approx(speaker_home):
+	if not menu_board.book_focused or not menu_board.audio.music_enabled or menu_board.audio.music.stream_paused or not menu_board.speaker.global_position.is_equal_approx(speaker_home):
 		fail("Speaker works in reading view without closing the notebook")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
@@ -188,19 +188,22 @@ func _run() -> void:
 	if not menu_board.book_focused or menu_board.book.section != "options" or not menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
 		fail("Start notebook options remain available")
 		return
-	menu_board.book.change_page(1)
-	await create_timer(0.75).timeout
-	menu_board.tap_cell(book_point(menu_board,Vector2(780,203)))
-	if not menu_board.book.music_enabled or not menu_board.speaker.sound_mark.visible or menu_board.speaker.mute_mark.visible:
-		fail("Notebook music control updates the speaker")
+	if not menu_board.book.targets.has("credits"):
+		fail("Settings exposes a credits link")
 		return
+	menu_board.tap_cell(book_point(menu_board,Vector2(259,660)))
+	await create_timer(0.75).timeout
+	if menu_board.book.targets.has("music") or menu_board.book.page != 1:
+		fail("Settings credits replace notebook music control")
+		return
+	menu_board.tap_cell(menu_board.project_speaker("mute"))
 	for i in 3:
 		menu_board.tap_cell(menu_board.project_speaker("down"))
-	if menu_board.book.music_enabled or menu_board.book.music_level != 0:
+	if menu_board.audio.music_enabled or menu_board.audio.music_level != 0:
 		fail("Speaker volume is clamped at zero and mutes")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("up"))
-	if not menu_board.book.music_enabled or menu_board.book.music_level != 1 or not menu_board.book_focused:
+	if not menu_board.audio.music_enabled or menu_board.audio.music_level != 1 or not menu_board.book_focused:
 		fail("Raising volume from zero restores music without closing options")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("mute"))
@@ -525,7 +528,7 @@ func _run() -> void:
 	menu_board.handle_touch(press,speaker_touch)
 	press.pressed = false
 	menu_board.handle_touch(press,speaker_touch)
-	if not menu_board.book.music_enabled or menu.state.snapshot() != expected or menu_board.book_focused:
+	if not menu_board.audio.music_enabled or menu.state.snapshot() != expected or menu_board.book_focused:
 		fail("Speaker touch works in overview without changing the campaign")
 		return
 	menu_board.tap_cell(menu_board.project_speaker("mute"))

@@ -22,7 +22,7 @@ var menu_loadable := false
 var menu_coins: Node3D
 var menu_labels: Dictionary = {}
 signal language_changed
-signal music_changed
+signal sound_requested(event: String)
 signal content_changed
 signal difficulty_changed(value: String)
 const DIFFICULTIES = ["easy","normal","hard"]
@@ -47,13 +47,6 @@ var turn_under_right: MeshInstance3D
 var turn_front: MeshInstance3D
 var turn_back: MeshInstance3D
 const PAGE_FLIP_DURATION := 0.62
-var music: AudioStreamPlayer
-const MUSIC_MAX_LEVEL := 5
-const MUSIC_DEFAULT_LEVEL := 3
-const MUSIC_DEFAULT_DB := -16.0
-var music_enabled := false
-var music_level := MUSIC_DEFAULT_LEVEL
-var last_music_level := MUSIC_DEFAULT_LEVEL
 var motion: Tween
 @onready var cover: Node3D = $Cover
 @onready var left_base: Node3D = $LeftBase
@@ -81,14 +74,6 @@ func _ready() -> void:
 	sheet.hide()
 	left_base.hide()
 	hide_turn_pages()
-	music = AudioStreamPlayer.new()
-	music.stream = load("res://staged/music.mp3")
-	music.volume_db = MUSIC_DEFAULT_DB
-	music.finished.connect(func():
-		if music_enabled:
-			music.play()
-	)
-	add_child(music)
 
 func make_paper_viewport() -> SubViewport:
 	var viewport := SubViewport.new()
@@ -183,6 +168,8 @@ func set_state(value) -> void:
 		redraw()
 
 func set_open(value: bool) -> void:
+	if opened != value:
+		sound_requested.emit("book_open" if value else "book_close")
 	opened = value
 	if motion != null and motion.is_valid():
 		motion.kill()
@@ -222,6 +209,7 @@ func change_page(direction: int) -> void:
 	var next := clampi(page+direction,0,page_count()-1)
 	if not opened or busy or next == page:
 		return
+	sound_requested.emit("page_turn")
 	busy = true
 	var forward := next > page
 	var old_page := page
@@ -366,6 +354,7 @@ func redraw() -> void:
 	else:
 		label_at(tr_book("book.options.hint"),Vector2(62,285),Vector2(395,300),32)
 		if page == 0:
+			action("credits",tr_book("book.credits"),Rect2(62,620,395,80),PAPER.darkened(0.14))
 			label_at(tr_book("ui.settings.language"),Vector2(555,75),Vector2(450,70),38)
 			label_at(tr_book("ui.language."+language),Vector2(555,160),Vector2(450,86),32,true)
 			targets["language"] = Rect2(555,160,450,86)
@@ -374,10 +363,9 @@ func redraw() -> void:
 			targets["difficulty"] = Rect2(555,385,450,86)
 			label_at(tr_book("ai.difficulty.hint"),Vector2(555,495),Vector2(450,210),25)
 		else:
-			label_at(tr_book("book.music"),Vector2(555,75),Vector2(450,70),38)
-			label_at(tr_book("book.on" if music_enabled else "book.off"),Vector2(555,160),Vector2(450,86),32,true)
-			targets["music"] = Rect2(555,160,450,86)
-			label_at(tr_book("book.options.note"),Vector2(555,500),Vector2(450,180),27)
+			label_at(tr_book("book.credits"),Vector2(555,50),Vector2(450,80),39)
+			label_at(tr_book("book.credits.audio"),Vector2(555,145),Vector2(450,520),28)
+
 	label_at("%d / %d" % [page+1,page_count()],Vector2(655,750),Vector2(250,65),28,true)
 	surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -407,46 +395,18 @@ func activate(point: Vector2) -> void:
 			update_menu_labels()
 			language_changed.emit()
 			redraw()
+		elif id == "credits":
+			change_page(1)
 		elif id == "difficulty":
 			difficulty = DIFFICULTIES[(DIFFICULTIES.find(difficulty)+1)%DIFFICULTIES.size()]
 			difficulty_changed.emit(difficulty)
 			redraw()
-		elif id == "music":
-			toggle_music()
 		return
 	if point.x < 520:
 		change_page(-1)
 	elif point.x < 1040:
 		change_page(1)
 
-
-# One audio controller for the physical speaker and notebook settings.
-func toggle_music() -> void:
-	if not music_enabled and music_level == 0:
-		music_level = last_music_level
-	music_enabled = not music_enabled
-	apply_music_state()
-
-func adjust_music_level(delta: int) -> void:
-	music_level = clampi(music_level+delta,0,MUSIC_MAX_LEVEL)
-	if music_level > 0:
-		last_music_level = music_level
-	music_enabled = music_level > 0
-	apply_music_state()
-
-func apply_music_state() -> void:
-	if music_enabled:
-		music.volume_db = MUSIC_DEFAULT_DB+linear_to_db(float(music_level)/MUSIC_DEFAULT_LEVEL)
-		music.stream_paused = false
-		if not music.playing:
-			music.play()
-	else:
-		# Pause rather than restart the track when the speaker is unmuted.
-		if music.playing:
-			music.stream_paused = true
-	if opened and section == "options" and page == 1 and not busy:
-		redraw()
-	music_changed.emit()
 
 func menu_label(parent: Node3D, at: Vector3, value: String, ink: Color, pixel: float, font: int) -> Label3D:
 	var label := Label3D.new()

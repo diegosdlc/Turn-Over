@@ -255,3 +255,6 @@ Campaign wins use one foreground print animation. Continue resolves the next enc
 ## Campaign phase transitions
 
 Every campaign encounter opens with a deployment notice. The player confirms each of three waves with the coin before the AI deploys. After the last AI placement, slide unused reserves out of view, then bring in the survival counter if applicable. Announce play and give the player the first move automatically. Survival test links must retain the campaign AI across restarts and mission changes. Announcements wait for table animations and precede training cards. Restoring a saved phase skips its notice. Saves without `deployment.firstTeam` may already have the current enemy wave committed.
+
+## Adaptive Godot audio
+Music and SFX are independent presentation controllers attached to the tabletop; the physical speaker is the sole music control. The book contains localized audio credits, not music playback. Per-level OGG stems/fanfares, event-named SFX and source/license records follow [docs/AUDIO.md](docs/AUDIO.md). Keep audio out of simulation, AI and saves; preserve Web compatibility and safe missing-asset behavior.

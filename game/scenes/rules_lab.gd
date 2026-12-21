@@ -279,12 +279,14 @@ func enter_game(action: String) -> void:
 		return
 	if action not in ["new","load"]:
 		return
+	board_3d.sfx.play_event("menu_coin")
 	if action == "new":
 		board_3d.open_bands(content,FACTIONS)
 		var choice: int = await board_3d.picker.finished
 		if choice < 0:
 			board_3d.return_from_bands()
 			return
+		board_3d.sfx.play_event("faction_select")
 		faction.select(choice)
 	for control in hud:
 		control.show()
@@ -355,6 +357,7 @@ func return_to_menu() -> void:
 	victory_state = null
 	for control in hud:
 		control.hide()
+	board_3d.audio.set_menu()
 	board_3d.return_to_start_menu(true)
 
 func start_new() -> void:
@@ -575,6 +578,7 @@ func press_cell(i: int) -> void:
 			selected = unit.id
 			state.selectedId = selected
 		else:
+			board_3d.sfx.play_event("invalid")
 			message = "Casilla o pieza no disponible para esta oleada."
 		refresh()
 		return
@@ -657,6 +661,7 @@ func drop_deployment_piece(id: String,index: int,reserve_team: String) -> void:
 		state.selectedId = null
 		message = ""
 	else:
+		board_3d.sfx.play_event("invalid")
 		message = "Destino no válido. La pieza vuelve a su posición."
 	refresh()
 
@@ -802,12 +807,16 @@ func run_enemy_turn() -> void:
 func execute(action: Dictionary) -> void:
 	var result = EngineRules.play(state,action)
 	if result == null:
+		board_3d.sfx.play_event("invalid")
 		cancel_attack()
 		return
+	if action.kind == "royal-swap":
+		board_3d.sfx.play_event("royal_swap")
 	selected = null
 	pending = []
 	message = "Acción: "+action.kind
 	if result.transition.rejected:
+		board_3d.sfx.play_event("shield")
 		message += " · escudo de torre"
 	if result.lifecycle.get("skippedTeam") != null:
 		message += " · turno omitido: "+result.lifecycle.skippedTeam
@@ -871,7 +880,7 @@ func speaker_diagnostics() -> Dictionary:
 	for action in ["mute","down","up"]:
 		var point: Vector2 = board_3d.get_global_rect().position+board_3d.project_speaker(action)
 		points[action] = [point.x,point.y]
-	return {"points":points,"enabled":board_3d.book.music_enabled,"level":board_3d.book.music_level}
+	return {"points":points,"enabled":board_3d.audio.music_enabled,"level":board_3d.audio.music_level}
 
 func report_table_web() -> void:
 	if not OS.has_feature("web") or board_3d == null or not board_3d.initialized or board_3d.size.x <= 0 or board_3d.size.y <= 0:

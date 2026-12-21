@@ -1,0 +1,5 @@
+- [x] Extract music controller and wire speaker
+- [x] Implement level music and SFX contracts and event routing
+- [x] Add localized credits in Settings
+- [x] Validate imports and local tests
+- [ ] Verify Web export and Pages publication

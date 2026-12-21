@@ -412,6 +412,7 @@ func can_navigate(direction: int) -> bool:
 func navigate(direction: int) -> void:
 	if not opened or travelling or not can_navigate(direction):
 		return
+	board.sfx.play_event("card_turn")
 	var next := ordered_cards[ordered_cards.find(card_model)+direction]
 	return_to_read(next)
 

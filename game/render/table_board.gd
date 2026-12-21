@@ -38,6 +38,8 @@ var world: Node3D
 var camera: Camera3D
 var book: Node3D
 var speaker: Node3D
+var audio: Node
+var sfx: Node
 var deck: Node3D
 var piece_reference: Node3D
 var budget_cards: Array[Node3D] = []
@@ -133,10 +135,16 @@ func _ready() -> void:
 	book = world.get_node("TableProps/Left/Notebook")
 	book_home = book.global_transform
 	speaker = world.get_node("TableProps/Left/Speaker")
-	speaker.setup(book)
-	book.music_changed.connect(func(): camera_changed.emit())
+	audio = preload("res://systems/music_manager.gd").new()
+	sfx = preload("res://systems/sfx_manager.gd").new()
+	add_child(audio)
+	add_child(sfx)
+	speaker.setup(audio)
+	audio.music_changed.connect(func(): camera_changed.emit())
+	book.sound_requested.connect(sfx.play_event)
 	deck = world.get_node("TableProps/Left/MessageDeck")
 	deck.setup(self,book)
+	deck.open_changed.connect(func(active): sfx.play_event("card_open" if active else "card_close"))
 	piece_reference = preload("res://render/piece_reference.gd").new()
 	piece_reference.name = "PieceReference"
 	world.get_node("TableProps/Right").add_child(piece_reference)
@@ -439,6 +447,8 @@ func set_ai_thinking(value: bool) -> void:
 
 func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> void:
 	var reset: bool = s != last_state
+	audio.sync(s)
+	sfx.observe(s,selected)
 	last_state = s
 	last_selected = selected
 	last_available = available.duplicate()
@@ -945,6 +955,7 @@ func tap_cell(local: Vector2) -> void:
 			return
 		var speaker_action: String = speaker.action_at(camera.project_ray_origin(uv),camera.project_ray_normal(uv))
 		if not speaker_action.is_empty():
+			sfx.play_event("speaker")
 			speaker.activate(speaker_action)
 			return
 		if start_menu and not book_focused:
