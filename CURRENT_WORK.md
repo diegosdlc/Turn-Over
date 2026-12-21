@@ -1,6 +1,6 @@
 # Turn Over — Current Work
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 ## Project naming
 
@@ -303,3 +303,7 @@ Se puede atravesar una casilla que solo contiene un prisionero rival, pero no te
 ## Orden de despliegue y avisos (2026-12-20)
 
 En toda la campaña, «Fase de despliegue» precede a la primera colocación. El jugador abre cada ronda y la confirma con la moneda. La IA la cierra. Tras la tercera, «Inicio de la fase de juego» da paso al primer movimiento del jugador. Los avisos desaparecen solos y preceden a las cartas de entrenamiento. Al cargar se respetan los gastos y posiciones anteriores.
+
+## Contador de supervivencia (2026-12-21)
+
+El contador descansa sobre la mesa, centrado y paralelo a la fila de despliegue del jugador. La caja se inclina sobre su base para mostrar las ruedas y el lateral. La prueba de campaña proyecta la geometría con la cámara del tablero y comprueba que quede fuera del marco.

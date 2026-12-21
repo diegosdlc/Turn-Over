@@ -22,6 +22,22 @@ func require(ok: bool, message: String) -> bool:
 		quit(1)
 	return ok
 
+# Orthographic zoom and pan preserve separation along the projected edge normal.
+func clear_of_board(board) -> bool:
+	var rim: MeshInstance3D = board.world.get_node("Board/BottomCard")
+	var edge := rim.get_aabb().end
+	var camera: Camera3D = board.camera
+	var start := camera.unproject_position(rim.to_global(Vector3(-edge.x,rim.get_aabb().position.y,edge.z)))
+	var end := camera.unproject_position(rim.to_global(Vector3(edge.x,rim.get_aabb().position.y,edge.z)))
+	var outward := (start-end).orthogonal().normalized()
+	for part in board.survival_counter.find_children("*","MeshInstance3D",true,false):
+		var bounds: AABB = part.get_aabb()
+		for i in 8:
+			var point := camera.unproject_position(part.to_global(bounds.get_endpoint(i)))
+			if (point-start).dot(outward) <= 0.0:
+				return false
+	return true
+
 func _run() -> void:
 	var base := Content.new()
 	if not require(base.load_all(), "Canonical campaign catalogue"):
@@ -122,6 +138,9 @@ func _run() -> void:
 	lab.state = State.new(match_level,123)
 	lab.refresh()
 	if not require(counter.visible and counter.remaining == 20 and counter.digits.size() == 2, "Physical 20-round counter"):
+		return
+	var axle: Vector3 = counter.digits[0].global_basis.x.normalized()
+	if not require(axle.is_equal_approx(Vector3.RIGHT) and clear_of_board(lab.board_3d), "Counter follows player edge without covering the rim"):
 		return
 	var moves = preload("res://core/movement_rules.gd")
 	lab.execute(moves.legal_actions(lab.state).front())

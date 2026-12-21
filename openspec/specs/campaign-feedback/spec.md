@@ -24,3 +24,6 @@ The board SHALL display remaining full rounds using mechanical digits in surviva
 #### Scenario: Restore or change encounter
 - WHEN a survival combat is restored
 - THEN the wheels show the saved count immediately and stay hidden during deployment and in other modes.
+#### Scenario: Placement on the table
+- WHEN the player views the countdown in combat
+- THEN its axle is parallel to the player’s back rank, the casing shows its side and the entire counter clears the projected board rim.

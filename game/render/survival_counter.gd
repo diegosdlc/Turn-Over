@@ -1,5 +1,5 @@
 extends Node3D
-## A mechanical countdown clipped to the board. Only the rules advance time.
+## A mechanical countdown resting beside the player’s deployment edge. Only the rules advance time.
 const FONT = preload("res://manual/fonts/alegreya/Alegreya.ttf")
 const INK := Color("#172a26")
 const BRASS := Color("#d6a253")
@@ -57,11 +57,20 @@ func build(count: int) -> void:
 	assembly.scale = Vector3.ONE*minf(1.0,3.0/count)
 	var width := count*PITCH+0.52
 	var half := width*0.5
-	block(assembly,Vector3.ZERO,Vector3(width,1.31,0.68),WOOD)
-	block(assembly,Vector3(0,0.12,0.36),Vector3(width-0.18,0.86,0.08),BRASS)
-	block(assembly,Vector3(0,0.12,0.411),Vector3(width-0.25,0.75,0.04),INK)
+	# The plinth sits flat on the table. Tilt only the housing about the
+	# drum axle so the readout follows the player's back rank at every zoom.
+	block(assembly,Vector3(0.04,0.008,0.045),Vector3(width+0.21,0.016,1.63),Color("#482c20"))
+	block(assembly,Vector3(0,0.085,0),Vector3(width+0.14,0.17,1.58),WOOD)
+	block(assembly,Vector3(0,0.36,-0.29),Vector3(width-0.16,0.42,0.86),Color("#492f21"))
+	var housing := Node3D.new()
+	housing.position.y = 0.77
+	housing.rotation_degrees.x = -63
+	assembly.add_child(housing)
+	block(housing,Vector3.ZERO,Vector3(width,1.31,0.68),WOOD)
+	block(housing,Vector3(0,0.12,0.36),Vector3(width-0.18,0.86,0.08),BRASS)
+	block(housing,Vector3(0,0.12,0.411),Vector3(width-0.25,0.75,0.04),INK)
 	for side in [-1,1]:
-		block(assembly,Vector3(side*(half-0.065),0,0),Vector3(0.13,1.32,0.72),BRASS)
+		block(housing,Vector3(side*(half-0.065),0,0),Vector3(0.13,1.32,0.72),BRASS)
 		var pin := CylinderMesh.new()
 		pin.top_radius = 0.20
 		pin.bottom_radius = 0.20
@@ -72,15 +81,16 @@ func build(count: int) -> void:
 		hardware.rotation.z = PI/2
 		hardware.position = Vector3(side*(half+0.08),0.12,0.12)
 		var metal := StandardMaterial3D.new()
-		metal.albedo_color = BRASS
+		metal.albedo_color = Color("#93602f")
 		hardware.material_override = metal
-		assembly.add_child(hardware)
-	caption = lettering(assembly,Vector3(0,-0.47,0.355),"",0.0021,CREAM)
+		housing.add_child(hardware)
+		block(housing,Vector3(side*(half+0.165),0.12,0.12),Vector3(0.024,0.06,0.25),BRASS)
+	caption = lettering(housing,Vector3(0,-0.47,0.355),"",0.0023,CREAM)
 	translate_label()
 	for index in count:
 		var wheel := Node3D.new()
 		wheel.position = Vector3((index-(count-1)*0.5)*PITCH,0.12,0.12)
-		assembly.add_child(wheel)
+		housing.add_child(wheel)
 		# Two adjacent faces of a quarter-turn drum. The outgoing digit is
 		# reused as the next face once the axle settles.
 		for face_index in 2:
@@ -88,7 +98,7 @@ func build(count: int) -> void:
 			wheel.add_child(face)
 			face.rotation.x = face_index*PI/2
 			block(face,Vector3(0,0,RADIUS),Vector3(PITCH-0.04,2*RADIUS,0.025),INK.lightened(0.08))
-			lettering(face,Vector3(0,-0.005,RADIUS+0.022),"0",0.0075,CREAM)
+			lettering(face,Vector3(0,-0.005,RADIUS+0.022),"0",0.0082,CREAM)
 		digits.append(wheel)
 
 func set_digit(wheel: Node3D, index: int, value: String) -> void:
