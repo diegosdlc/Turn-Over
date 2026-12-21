@@ -83,6 +83,7 @@ jobs:
           for file in index.html index.js index.wasm index.pck; do
             test -s "$dest/$file"
           done
+          python3 scripts/stage-mechanics-lab.py "$dest"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -125,7 +126,7 @@ jobs:
           dest="$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"
           jq -n --arg sha "$GITHUB_SHA" --arg run_id "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
             '{sha:$sha,run_id:$run_id,attempt:$attempt}' > "$dest/build-info.json"
-          (cd "$dest" && sha256sum index.html index.js index.wasm index.pck > SHA256SUMS)
+          (cd "$dest" && sha256sum index.html index.js index.wasm index.pck lab/index.html > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:

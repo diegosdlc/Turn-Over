@@ -23,4 +23,4 @@
 }
 ```
 
-For escort use `"victory":"protect-neutral","neutralId":"neutral-guide"` and a neutral `{"id":"neutral-guide","pieceType":"king","x":3,"y":4,"goal":{"kind":"reach","x":7,"y":0}}`. Goal zones may contain any number of configured cells. QA: open the web build with `?qa=synthetic` (manual opponent) or `?qa=ai` (AI opponent) and select Escoltar rey neutral / Capturar banderas; the latter includes three flags.
+For escort use `"victory":"protect-neutral","neutralId":"neutral-guide"` and a neutral `{"id":"neutral-guide","pieceType":"king","x":3,"y":4,"goal":{"kind":"reach","x":7,"y":0}}`. Goal zones may contain any number of configured cells. Open the dedicated `/lab/` view and select Escoltar rey neutral or Capturar banderas; the latter includes three flags. The QA query parameters remain available for automated regression tests.

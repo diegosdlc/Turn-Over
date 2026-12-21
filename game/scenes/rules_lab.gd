@@ -71,8 +71,10 @@ func _ready() -> void:
 	col.add_child(top)
 	mission = OptionButton.new()
 	# Campaign items follow validated links, not CSV row order or objective type.
+	# A dedicated path keeps the playable lab separate from the campaign.
+	var in_lab: bool = bool(JavaScriptBridge.eval("['lab','index.html'].includes(window.location.pathname.split('/').filter(Boolean).slice(-1)[0]) && window.location.pathname.split('/').filter(Boolean).slice(-2).includes('lab')")) if OS.has_feature("web") else false
 	var qa = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa')") if OS.has_feature("web") else null
-	qa_ai_fixture = qa == "ai"
+	qa_ai_fixture = in_lab or qa == "ai"
 	qa_fixture = qa_ai_fixture or qa == "synthetic"
 	faction.visible = skip_start_menu or qa_fixture
 	if qa_fixture:
@@ -81,6 +83,8 @@ func _ready() -> void:
 	else:
 		for id in content.campaign_ids:
 			mission.add_item(content.levels[id].name)
+	if in_lab:
+		mission.select(4) # Start with the newly authored neutral-king scenario.
 	mission.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mission.item_selected.connect(func(_i): start_new())
 	top.add_child(mission)
@@ -976,6 +980,8 @@ func report_table_web() -> void:
 		var cover_center: Vector3 = board_3d.book.to_global(Vector3(1.34,0.32,0))
 		var cover_point: Vector2 = bounds.position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
 		data["book_cover_point"] = [cover_point.x,cover_point.y]
+	data["lab_options"] = Array(OBJECTIVE_LABELS) if qa_fixture else []
+	data["objective"] = state.rules().get("victory","")
 	data["level_id"] = state.level.get("id","")
 	data["phase_notice"] = state.phase if phase_notice.visible and phase_notice.sheet.visible else ""
 	var deck = board_3d.deck
