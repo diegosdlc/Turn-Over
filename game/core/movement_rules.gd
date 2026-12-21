@@ -136,6 +136,8 @@ static func legal_actions(s) -> Array:
 				action.kind = "capture"
 				action["targetId"] = target.id
 				actions.append(action)
+				if target.team == "neutral" and target.pieceType == "flag":
+					continue
 				var destroy = action.duplicate()
 				destroy.kind = "destroy"
 				actions.append(destroy)

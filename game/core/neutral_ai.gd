@@ -33,7 +33,7 @@ static func safety(s,p: Vector2i,team: String) -> float:
 
 static func advance(s) -> void:
 	for u in s.units:
-		if u.team != "neutral" or not s.active(u):
+		if u.team != "neutral" or u.pieceType != "king" or not s.active(u):
 			continue
 		var origin := Vector2i(u.x,u.y)
 		var dest := origin

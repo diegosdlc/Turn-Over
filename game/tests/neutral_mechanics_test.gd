@@ -41,10 +41,6 @@ func _initialize() -> void:
 	n.neutralGoal = {"kind":"flee","team":"player"}
 	Neutral.advance(flee)
 	check(n.x == 3 and n.y == 3 or n.x > 3,"Flee increases distance when safe; never attacks")
-	var capture = scenario("capture-neutral")
-	capture.boardElements.clear()
-	check(Rules.play(capture,{"unitId":"p","kind":"capture","targetId":"n","x":3,"y":3}) != null and capture.turnResult.winner == "player","Capture neutral wins")
-	check(Campaign.next_band(capture.units,"test").size() == 1,"Neutral prisoners never become recruits")
 	var protect = scenario("protect-neutral")
 	protect.boardElements.clear()
 	protect.unit_by_id("n").neutralGoal = {"kind":"reach","x":4,"y":3}
@@ -59,7 +55,7 @@ func _initialize() -> void:
 	var content = Content.new()
 	check(content.load_all(),"Additive mechanics catalogue loads")
 	var level_id = content.campaign_ids[0]
-	var configured := {"neutrals":[{"id":"neutral-guide","pieceType":"pawn","x":2,"y":3,"goal":{"kind":"flee","team":"enemy"}}],"victory":"protect-neutral","neutralId":"neutral-guide","surviveRounds":3}
+	var configured := {"neutrals":[{"id":"neutral-guide","pieceType":"king","x":2,"y":3,"goal":{"kind":"reach","x":7,"y":0}}],"victory":"protect-neutral","neutralId":"neutral-guide"}
 	# A validated catalogue entry is assembled into a deployable encounter.
 	var open_cell := false
 	for y in range(2,6):
@@ -75,5 +71,45 @@ func _initialize() -> void:
 	var level: Dictionary = content.build(level_id,"green")
 	var deployed = State.new(level)
 	check(deployed.unit_by_id("neutral-guide") != null and deployed.active(deployed.unit_by_id("neutral-guide")) and level.rules.victory == "protect-neutral","Neutral is deployed and mission configurable")
+	var flag_config := {"neutrals":[{"id":"neutral-banner","pieceType":"flag","x":configured.neutrals[0].x,"y":configured.neutrals[0].y}],"victory":"capture-flags","flagGoals":{"player":[{"x":0,"y":7}],"enemy":[{"x":7,"y":0}]}}
+	check(content.apply_mechanics({level_id:flag_config}),"Flag catalogue validates")
+	var flag_level: Dictionary = content.build(level_id,"green")
+	var flag_deployed = State.new(flag_level)
+	check(flag_deployed.active(flag_deployed.unit_by_id("neutral-banner")) and flag_level.rules.flagGoals.player.size() == 1,"Flag deploys with configurable goals")
+	test_flags()
 	print("Neutral mechanics failures: ",failures)
 	quit(1 if failures else 0)
+
+func flag(id: String,x: int,y: int) -> Dictionary:
+	return {"id":id,"team":"neutral","pieceType":"flag","moveProfile":"none","x":x,"y":y,"facing":"north"}
+
+func flag_game():
+	return State.new({"board":{"size":8},"rules":{"victory":"capture-flags","flagGoals":{"player":[{"x":0,"y":7}],"enemy":[{"x":7,"y":0}]}},"units":[unit("p","player",0,3,"orthogonal"),unit("e","enemy",3,0,"orthogonal"),flag("a",3,3),flag("b",4,4),flag("c",6,6)]})
+
+func test_flags() -> void:
+	var s = flag_game()
+	var first := {"unitId":"p","kind":"capture","targetId":"a","x":3,"y":3}
+	check(Moves.legal_actions(s).has(first) and not Moves.legal_actions(s).has({"unitId":"p","kind":"destroy","targetId":"a","x":3,"y":3}),"Flag capture only")
+	check(Rules.play(s,first) != null and s.unit_by_id("a").carrierId == "p" and not s.finished,"Capture carries, no points yet")
+	check(s.prisoners_at(3,3).is_empty(),"Flags aren't frozen prisoners")
+	var clone = s.fork()
+	check(Rules.play(clone,{"unitId":"e","kind":"destroy","targetId":"p","x":3,"y":3}) != null and clone.unit_by_id("a").carrierId == "e" and s.unit_by_id("a").carrierId == "p","Destroy transfers only on clone")
+	check(Rules.play(s,{"unitId":"e","kind":"capture","targetId":"p","x":3,"y":3}) != null and s.unit_by_id("a").carrierId == "e","Capture transfers flag")
+	check(Rules.play(s,{"unitId":"e","kind":"move","x":7,"y":3}) != null and s.unit_by_id("a").x == 7,"Flag follows movement even after player turn skipped")
+	check(Rules.play(s,{"unitId":"e","kind":"move","x":7,"y":0}) != null and s.unit_by_id("a").deliveredBy == "enemy" and s.unit_by_id("a").carrierId == null,"Delivery fixes flag")
+	check(Rules.play(s,{"unitId":"e","kind":"move","x":7,"y":1}) != null and s.unit_by_id("a").y == 0 and s.active_at(7,0) == null,"Delivered flag remains fixed and non-blocking")
+	var f = s.unit_by_id("b")
+	Neutral.advance(s)
+	check(f.x == 4 and f.y == 4,"Free flags never move")
+	check(Victory.result(s) == null,"One delivered flag does not end three-flag mission")
+	f.deliveredBy = "player"
+	f.captured = true
+	s.unit_by_id("c").deliveredBy = "enemy"
+	s.unit_by_id("c").captured = true
+	check(Victory.result(s).winner == "enemy","Most delivered flags wins")
+	check(Campaign.next_band(s.units,"test").is_empty(),"Flags never become recruits")
+	var tie = flag_game()
+	tie.units.pop_back()
+	tie.unit_by_id("a").deliveredBy = "player"
+	tie.unit_by_id("b").deliveredBy = "enemy"
+	check(Victory.result(tie).winner == null,"Equal flag score draws")

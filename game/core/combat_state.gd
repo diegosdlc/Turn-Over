@@ -59,6 +59,9 @@ func reset() -> void:
 		u["destroyed"] = false
 		u["capturedBy"] = null
 		u["recruitedBy"] = null
+		if u.team == "neutral" and u.pieceType == "flag":
+			u["carrierId"] = null
+			u["deliveredBy"] = null
 	selectedId = null
 	deploymentMode = level.get("deployment",{}).get("mode","classic")
 	deploymentRound = 1
@@ -163,7 +166,7 @@ func active_at(x: int, y: int) -> Variant:
 func prisoners_at(x: int, y: int) -> Array:
 	var result = []
 	for u in units:
-		if u.get("captured", false) and not u.get("destroyed", false) and u.x == x and u.y == y:
+		if u.pieceType != "flag" and u.get("captured", false) and not u.get("destroyed", false) and u.x == x and u.y == y:
 			result.append(u)
 	return result
 

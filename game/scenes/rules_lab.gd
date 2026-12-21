@@ -23,8 +23,8 @@ var qa_fixture := false
 var qa_ai_fixture := false
 var hud: Array[Control] = []
 var menu_save: Dictionary = {}
-const SYNTHETIC_VICTORIES = ["elimination","escort-king","capture-king","survive","protect-neutral","capture-neutral"]
-const OBJECTIVE_LABELS = ["Destrucción","Escolta","Captura","Supervivencia","Proteger neutral","Capturar neutral"]
+const SYNTHETIC_VICTORIES = ["elimination","escort-king","capture-king","survive","protect-neutral","capture-flags"]
+const OBJECTIVE_LABELS = ["Destrucción","Escolta","Captura","Supervivencia","Escoltar rey neutral","Capturar banderas"]
 const FACTIONS = ["green","red","yellow"]
 const PROFILES = {"king":"king","queen":"queen","rook":"orthogonal","bishop":"diagonal","knight":"knight","pawn":"pawn"}
 
@@ -252,6 +252,7 @@ func position_attack_menu() -> void:
 		return
 	attack_menu.show()
 	capture_button.visible = pending.any(func(a): return a.kind == "capture")
+	destroy_button.visible = pending.any(func(a): return a.kind in ["destroy","destroy-obstacle"])
 	var anchor: Vector2 = bounds.position+local
 	var extent: Vector2 = Vector2(96,44)
 	var gap: float = clampf(board_3d.size.y / board_3d.camera.size * 0.42,14.0,32.0)
@@ -515,7 +516,7 @@ func prepare_tutorial_deck() -> void:
 		deck.set_cards(cards,{"quota":str(int(Deploy.quota(state,"player")))},read_count)
 	else:
 		var welcome_key = "deck.welcome."+id.replace("-","_")
-		if rules.victory in ["protect-neutral","capture-neutral"] or not board_3d.book.texts.has(welcome_key):
+		if rules.victory in ["protect-neutral","capture-flags"] or not board_3d.book.texts.has(welcome_key):
 			welcome_key = "deck.objective."+str(rules.victory)
 		deck.set_cards([{"title":"ui.welcome.eyebrow","body":welcome_key}],{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
 	deck.visible = not board_3d.start_menu and not deck.cards.is_empty()
@@ -544,12 +545,15 @@ func reset_synthetic() -> void:
 		var escort = piece("mission","player","king",2,7)
 		escort["missionKing"] = true
 		units.append(escort)
-	if kind in ["protect-neutral","capture-neutral"]:
-		var neutral = piece("neutral-target","neutral","pawn",3,4)
-		neutral.merge({"faction":"neutral","evolutionProfile":null,"evolutionStage":null,"neutralGoal":{"kind":"reach","x":7,"y":0} if kind == "protect-neutral" else {"kind":"flee","team":"player"}},true)
+	if kind == "protect-neutral":
+		var neutral = piece("neutral-target","neutral","king",3,4)
+		neutral.merge({"faction":"neutral","evolutionProfile":null,"evolutionStage":null,"neutralGoal":{"kind":"reach","x":7,"y":0}},true)
 		units.append(neutral)
+	elif kind == "capture-flags":
+		for f in [Vector2i(1,3),Vector2i(3,4),Vector2i(6,4)]:
+			units.append({"id":"flag-%d-%d" % [f.x,f.y],"team":"neutral","faction":"neutral","pieceType":"flag","moveProfile":"none","facing":"north","x":f.x,"y":f.y})
 	invalidate_ai()
-	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":null if kind in ["protect-neutral","capture-neutral"] else 10,"neutralId":"neutral-target"},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true,"destructible":kind in ["protect-neutral","capture-neutral"]}]},123)
+	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":null if kind in ["protect-neutral","capture-flags"] else 10,"neutralId":"neutral-target","flagGoals":{"player":[{"x":0,"y":7},{"x":1,"y":7}],"enemy":[{"x":6,"y":0},{"x":7,"y":0}]} if kind == "capture-flags" else {}},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true,"destructible":kind in ["protect-neutral","capture-flags"]}]},123)
 	selected = null
 	pending = []
 	message = ""
@@ -592,9 +596,9 @@ func press_cell(i: int) -> void:
 		for a in Moves.legal_actions(state):
 			if a.unitId == selected and a.x == x and a.y == y:
 				choices.append(a)
-		if choices.size() > 1 or (choices.size() == 1 and choices[0].kind == "destroy-obstacle"):
+		if choices.size() > 1 or (choices.size() == 1 and choices[0].kind in ["destroy-obstacle","capture"]):
 			pending = choices
-			message = "Elige capturar o destruir." if choices.size() > 1 else "Destruir obstáculo."
+			message = "Elige capturar o destruir." if choices.size() > 1 else ("Capturar bandera." if choices[0].kind == "capture" else "Destruir obstáculo.")
 			refresh()
 			return
 		if choices.size() == 1:
@@ -860,6 +864,9 @@ func refresh() -> void:
 	var selected_piece = state.unit_by_id(selected)
 	if state.phase == "deployment" and selected_piece != null:
 		status.text += " · %s: %.2f pts" % [selected_piece.name,Deploy.cost(state,selected_piece)]
+	if state.rules().get("victory") == "capture-flags":
+		var tally := preload("res://core/flag_rules.gd").tally(state)
+		status.text += " | Banderas: %d - %d / %d" % [tally.player,tally.enemy,tally.total]
 	if not message.is_empty():
 		status.text += "\n"+message
 	update_deployment_ui()

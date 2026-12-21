@@ -9,15 +9,30 @@ The engine SHALL expose a destroy-only action for reachable destructible terrain
 
 #### Scenario: Permanent terrain
 - WHEN terrain is permanent or created by encroachment
-- THEN the terrain remains impassable and no destroy action is offered.
+- THEN no destroy action is offered.
 
-### Requirement: Autonomous neutral pieces
-The engine SHALL move active neutrals deterministically after an enemy turn according to an authored reach or flee objective, independently of faction actions.
+### Requirement: Neutral kings
+The engine SHALL move active neutral kings deterministically by at most one adjacent step after an enemy turn, without attacking.
 
-#### Scenario: Neutral movement is blocked
-- WHEN all candidate destinations are occupied or blocked
-- THEN the neutral stays in place and never creates capture or destruction actions.
+#### Scenario: Escort
+- WHEN the designated king reaches its configured cell
+- THEN the player wins; capture or destruction of that king is defeat.
 
-#### Scenario: Neutral mission
-- WHEN the designated neutral is captured, destroyed, reaches its destination, or completes its configured protection duration
-- THEN the corresponding protection or capture mission resolves according to its objective.
+### Requirement: Neutral flags and delivery
+The engine SHALL support multiple stationary flags and configurable delivery cells per side.
+
+#### Scenario: Capture and transport
+- WHEN a faction captures a free flag
+- THEN it moves onto its carrier and follows the carrier without awarding a point.
+
+#### Scenario: Carrier falls
+- WHEN a flag carrier is captured or destroyed
+- THEN all of its carried flags transfer to the attacker.
+
+#### Scenario: Delivery
+- WHEN a carrier enters its own delivery zone
+- THEN all carried flags are deposited, fixed in place, awarded to that side and cannot be recaptured.
+
+#### Scenario: Score
+- WHEN all flags are delivered or play can no longer continue
+- THEN the side with the most delivered flags wins, or the game draws if equal.

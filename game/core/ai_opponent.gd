@@ -1,6 +1,7 @@
 extends RefCounted
 ## Pure enemy decision search. The live state is never mutated.
 const State = preload("res://core/combat_state.gd")
+const Flags = preload("res://core/flag_rules.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const EngineRules = preload("res://core/turn_engine.gd")
 const Victory = preload("res://core/victory.gd")
@@ -156,7 +157,24 @@ func evaluate(s,result: Variant) -> float:
 			if captor != null and captor.team == u.capturedBy and reachable(s,options,u.team,u.x,u.y,"capture"):
 				total += sign*(value(u)+value(captor)*0.5)*weight("prisoner_safety")
 	match objective:
-		"protect-neutral", "capture-neutral":
+		"capture-flags":
+			var tally := Flags.tally(s)
+			total += 5000.0*(tally.enemy-tally.player)*weight("objective")
+			for flag in s.units:
+				if flag.team != "neutral" or flag.pieceType != "flag" or flag.get("deliveredBy") != null:
+					continue
+				var carrier = s.unit_by_id(flag.get("carrierId"))
+				if carrier == null:
+					total += 120.0*(proximity(enemy,[flag])-proximity(player,[flag]))*weight("objective")
+				else:
+					var sign_flag := 1.0 if carrier.team == "enemy" else -1.0
+					var distance_to_goal := 8.0
+					for goal in s.rules().get("flagGoals",{}).get(carrier.team,[]):
+						distance_to_goal = minf(distance_to_goal,maxf(absf(carrier.x-goal.x),absf(carrier.y-goal.y)))
+					total += sign_flag*(1200.0-100.0*distance_to_goal)*weight("objective")
+					if carrier.team == "player":
+						total += 150.0*proximity(enemy,[carrier])*weight("objective")
+		"protect-neutral":
 			var neutral = s.unit_by_id(rules.get("neutralId"))
 			if neutral != null and s.active(neutral):
 				# Both missions reward the opponent for intercepting the target.

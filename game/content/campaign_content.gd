@@ -192,10 +192,13 @@ func apply_mechanics(data: Variant) -> bool:
 				return fail("Obstáculo destruible inválido: "+str(obstacle_id))
 		var roster := []
 		for n in neutrals:
-			if not n is Dictionary or not n.get("id") is String or not n.id.begins_with("neutral-") or has_id(roster,n.id) or has_id(enemies[id],n.id) or not PIECES.has(n.get("pieceType")):
+			if not n is Dictionary or not n.get("id") is String or not n.id.begins_with("neutral-") or has_id(roster,n.id) or has_id(enemies[id],n.id) or n.get("pieceType") not in ["king","flag"]:
 				return fail("Pieza neutral inválida")
 			if not valid_square(n) or int(n.y) < 2 or int(n.y) > 5 or has_cell(roster,int(n.x),int(n.y)) or has_cell(walls[id],int(n.x),int(n.y)):
 				return fail("Posición neutral inválida")
+			if n.pieceType == "flag":
+				roster.append({"id":n.id,"team":"neutral","faction":"neutral","pieceType":"flag","name":"Bandera","moveProfile":"none","facing":"north","x":int(n.x),"y":int(n.y)})
+				continue
 			var goal = n.get("goal")
 			if not goal is Dictionary or goal.get("kind") not in ["reach","flee"]:
 				return fail("Objetivo neutral inválido")
@@ -206,17 +209,25 @@ func apply_mechanics(data: Variant) -> bool:
 			roster.append(u)
 		var objective = config.get("victory")
 		var target = config.get("neutralId")
-		if objective != null:
-			if objective not in ["protect-neutral","capture-neutral"] or levels[id].victory != "elimination" or not has_id(roster,target if target is String else ""):
-				return fail("Misión neutral inválida")
-			var unit = roster.filter(func(u): return u.id == target)[0]
-			if objective == "protect-neutral" and unit.neutralGoal.kind == "flee" and not positive_integer(config.get("surviveRounds")):
-				return fail("Protección neutral requiere duración")
-		mechanics[id] = {"units":roster,"obstacles":obstacles,"victory":objective,"neutralId":target,"surviveRounds":config.get("surviveRounds")}
+		var zones = config.get("flagGoals",{})
+		if objective != null and (objective not in ["protect-neutral","capture-flags"] or levels[id].victory != "elimination"):
+			return fail("Misión neutral inválida")
+		if objective == "protect-neutral":
+			var matches := roster.filter(func(u): return u.id == target and u.pieceType == "king")
+			if matches.size() != 1 or matches[0].neutralGoal.kind != "reach":
+				return fail("La escolta requiere un rey neutral y un destino")
+		if objective == "capture-flags":
+			if not roster.any(func(u): return u.pieceType == "flag") or not zones is Dictionary:
+				return fail("La misión requiere banderas y zonas")
+			for side in ["player","enemy"]:
+				var cells = zones.get(side)
+				if not cells is Array or cells.is_empty():
+					return fail("Falta zona de entrega: "+side)
+				for cell in cells:
+					if not cell is Dictionary or not valid_square(cell) or walls[id].any(func(e): return e.blocking and e.x == cell.x and e.y == cell.y):
+						return fail("Zona de entrega inválida")
+		mechanics[id] = {"units":roster,"obstacles":obstacles,"victory":objective,"neutralId":target,"flagGoals":zones}
 	return true
-
-func positive_integer(value: Variant) -> bool:
-	return (value is int or value is float) and value >= 1 and value <= 2147483647 and value == int(value)
 
 func valid_square(value: Dictionary) -> bool:
 	for axis in ["x","y"]:
@@ -295,6 +306,6 @@ func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -
 	if extra.get("victory") != null:
 		rules["victory"] = extra.victory
 		rules["neutralId"] = extra.neutralId
-		if extra.get("surviveRounds") != null:
-			rules["surviveRounds"] = int(extra.surviveRounds)
+		if extra.victory == "capture-flags":
+			rules["flagGoals"] = extra.flagGoals.duplicate(true)
 	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":rivals[0].faction},"deployment":{"team":"player","mode":"alternating","firstTeam":"player","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":elements,"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}
