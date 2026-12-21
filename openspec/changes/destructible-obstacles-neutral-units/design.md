@@ -24,3 +24,5 @@
 ```
 
 For escort use `"victory":"protect-neutral","neutralId":"neutral-guide"` and a neutral `{"id":"neutral-guide","pieceType":"king","x":3,"y":4,"goal":{"kind":"reach","x":7,"y":0}}`. Goal zones may contain any number of configured cells. Open the dedicated `/lab/` view and select Escoltar rey neutral or Capturar banderas; the latter includes three flags. The QA query parameters remain available for automated regression tests.
+
+The neutral-king lab starts with its objective protected from immediate attack; a regression test examines every legal opening and enemy response to preserve multiple viable ways to begin the escort.

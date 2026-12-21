@@ -550,7 +550,14 @@ func reset_synthetic() -> void:
 		escort["missionKing"] = true
 		units.append(escort)
 	if kind == "protect-neutral":
-		var neutral = piece("neutral-target","neutral","king",3,4)
+		# A focused escort puzzle: the rival bishop is a threat to manage,
+		# but the initial position does not force an immediate loss.
+		units = units.filter(func(u): return u.team == "player" or u.id in ["e-king","e-bishop"])
+		for rival in units:
+			if rival.id == "e-king":
+				rival.x = 0
+				rival.y = 0
+		var neutral = piece("neutral-target","neutral","king",3,5)
 		neutral.merge({"faction":"neutral","evolutionProfile":null,"evolutionStage":null,"neutralGoal":{"kind":"reach","x":7,"y":0}},true)
 		units.append(neutral)
 	elif kind == "capture-flags":
