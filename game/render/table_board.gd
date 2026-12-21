@@ -325,6 +325,9 @@ func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null, ligh
 	var color: Color = FACTION.get(u.get("faction", "green" if u.team=="player" else "red"),rim.lightened(0.25))
 	if lighter:
 		color = color.lightened(MIRROR_LIGHT)
+	if u.team == "neutral":
+		rim = Color("#55585c")
+		color = Color("#a5a9ae")
 	var palette = {"rim":rim,"body":color,"pale":color.lightened(0.19),"dark":color.darkened(0.18)}
 	if dimmed:
 		for role in palette:
@@ -333,7 +336,7 @@ func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null, ligh
 	# Imported art replaces only the faction geometry, not team/status rings.
 	var faction_id: String = str(u.get("faction", "green" if u.team == "player" else "red"))
 	var model_path := "res://assets/models/generated/%s_%s.glb" % [faction_id, u.pieceType]
-	if FACTION.has(faction_id) and ResourceLoader.exists(model_path, "PackedScene"):
+	if u.team != "neutral" and FACTION.has(faction_id) and ResourceLoader.exists(model_path, "PackedScene"):
 		var imported := load(model_path) as PackedScene
 		if imported != null:
 			for child in root.get_children():
@@ -481,6 +484,10 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			var color = base_color(x,y)
 			if s.rules().get("victory") == "escort-king" and y == s.rules().get("targetRow",0):
 				color = color.lerp(Color("#e1c66c"),0.45)
+			for neutral in s.units:
+				var goal: Dictionary = neutral.get("neutralGoal",{})
+				if neutral.team == "neutral" and s.active(neutral) and goal.get("kind") == "reach" and goal.x == x and goal.y == y:
+					color = color.lerp(Color("#aeb6bd"),0.60)
 			if available.has(Vector2i(x,y)):
 				color = Color("#9cb96e")
 			var u = s.active_at(x,y)
@@ -499,7 +506,12 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			var p = cell_position(e.x,e.y)
 			var color = Color("#696359") if e.get("type") == "encroachment" else Color("#8d826c")
 			box(obstacles,Vector3(0.72,0.31,0.66),p+Vector3(0,0.16,0),color,Vector3(0,9,0))
-			box(obstacles,Vector3(0.53,0.12,0.49),p+Vector3(-0.04,0.35,0.03),color.lightened(0.10),Vector3(0,-12,0))
+			if e.get("destructible",false) and e.get("type") != "encroachment":
+				# Separate rubble blocks rather than a solid slab.
+				box(obstacles,Vector3(0.27,0.18,0.42),p+Vector3(-0.18,0.38,0.02),color.lightened(0.18),Vector3(0,-18,0))
+				box(obstacles,Vector3(0.22,0.13,0.30),p+Vector3(0.17,0.35,-0.05),color.darkened(0.12),Vector3(0,20,0))
+			else:
+				box(obstacles,Vector3(0.53,0.12,0.49),p+Vector3(-0.04,0.35,0.03),color.lightened(0.10),Vector3(0,-12,0))
 	sync_prisoners(s,reset,mirror_match)
 	var previous_reserves := reserve_positions.duplicate()
 	reserve_positions.clear()
@@ -508,7 +520,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 	if s.phase == "deployment":
 		# Stable slots for the full band, including pieces already on the grid.
 		for u in s.units:
-			if u.get("missionKing",false):
+			if u.team == "neutral" or u.get("missionKing",false):
 				continue
 			var slot: int = counts[u.team]
 			counts[u.team] = slot+1

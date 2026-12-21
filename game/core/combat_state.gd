@@ -173,6 +173,12 @@ func blocked(x: int, y: int) -> bool:
 			return true
 	return false
 
+func destructible_at(x: int, y: int) -> Variant:
+	for e in boardElements:
+		if e.get("blocking",false) and e.get("destructible",false) and e.get("type") != "encroachment" and e.x == x and e.y == y:
+			return e
+	return null
+
 func inside(x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < size() and y < size()
 

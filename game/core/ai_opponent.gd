@@ -140,6 +140,8 @@ func evaluate(s,result: Variant) -> float:
 			total += weight("own_force")+value(u)*0.12
 		return total+threats(s,options,"enemy")*weight("threat")*urgency
 	for u in s.units:
+		if u.team == "neutral":
+			continue
 		var sign := 1.0 if u.team == "enemy" else -1.0
 		if s.active(u):
 			total += sign*value(u)*weight("material")
@@ -154,6 +156,11 @@ func evaluate(s,result: Variant) -> float:
 			if captor != null and captor.team == u.capturedBy and reachable(s,options,u.team,u.x,u.y,"capture"):
 				total += sign*(value(u)+value(captor)*0.5)*weight("prisoner_safety")
 	match objective:
+		"protect-neutral", "capture-neutral":
+			var neutral = s.unit_by_id(rules.get("neutralId"))
+			if neutral != null and s.active(neutral):
+				# Both missions reward the opponent for intercepting the target.
+				total += 500.0*proximity(enemy,[neutral])*weight("objective")
 		"capture-king":
 			total += (1800.0 if Victory.king(s,"enemy") != null else -50000.0)*weight("objective")
 		"escort-king":

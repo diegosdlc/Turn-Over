@@ -1,0 +1,5 @@
+- [x] Add destruction action, confirmation and board presentation.
+- [x] Add neutral turn policy, grey rendering and mission outcomes.
+- [x] Add authorable level configuration and QA fixtures.
+- [x] Add Godot regression tests and CI integration.
+- [ ] Review web preview and playtest before merging.
