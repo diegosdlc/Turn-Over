@@ -75,6 +75,13 @@ jobs:
               fi
               cp -a "$build/workshop" "$dest/workshop"
             fi
+            # Expose the optional mechanics lab at a stable URL, while its
+            # engine assets remain pinned to this verified build.
+            if [[ -f "$build/lab/index.html" ]]; then
+              mkdir -p "$dest/lab"
+              sed "s|<base href=\"../\">|<base href=\"../builds/$version/\">|" "$build/lab/index.html" > "$dest/lab/index.html"
+              grep -Fq "<base href=\"../builds/$version/\">" "$dest/lab/index.html" || return 1
+            fi
             cp "$build/build-info.json" "$dest/build-info.json"
             printf '%s\n' "$run" > "$dest/build-run.txt"
             printf '%s\n' "$run" > "$build/build-run.txt"
@@ -211,6 +218,10 @@ jobs:
             curl --retry 3 -fsS -H 'Cache-Control: no-cache' "${base}builds/$version/$file?t=$stamp" -o "$dir/$file"
           done
           cp "_site/builds/$version/SHA256SUMS" "$dir/SHA256SUMS"
+          if [[ -f "_site/builds/$version/lab/index.html" ]]; then
+            mkdir -p "$dir/lab"
+            curl --retry 3 -fsS -H 'Cache-Control: no-cache' "${base}builds/$version/lab/index.html?t=$stamp" -o "$dir/lab/index.html"
+          fi
           (cd "$dir" && sha256sum --strict -c SHA256SUMS)
           echo "Published and verified: ${base}builds/$version/index.html" >> "$GITHUB_STEP_SUMMARY"
 
@@ -241,7 +252,16 @@ jobs:
               curl --retry 3 -fsS -H 'Cache-Control: no-cache' "${base}${relative}builds/$preview_version/$file?t=$stamp" -o "$preview_verify_dir/$file"
             done
             cp "$preview_dir/builds/$preview_version/SHA256SUMS" "$preview_verify_dir/SHA256SUMS"
+            if [[ -f "$preview_dir/builds/$preview_version/lab/index.html" ]]; then
+              mkdir -p "$preview_verify_dir/lab"
+              curl --retry 3 -fsS -H 'Cache-Control: no-cache' "${base}${relative}builds/$preview_version/lab/index.html?t=$stamp" -o "$preview_verify_dir/lab/index.html"
+            fi
             (cd "$preview_verify_dir" && sha256sum --strict -c SHA256SUMS)
             rm -rf "$preview_verify_dir"
+            if [[ -f "$preview_dir/lab/index.html" ]]; then
+              curl --retry 3 -fsS -H 'Cache-Control: no-cache' "${base}${relative}lab/?t=$stamp" -o "$preview_verify_dir-lab.html"
+              grep -Fq "<base href=\"../builds/$preview_version/\">" "$preview_verify_dir-lab.html"
+              rm -f "$preview_verify_dir-lab.html"
+            fi
             echo "Published and verified preview: ${base}${relative} ($(jq -r .sha "$info"))" >> "$GITHUB_STEP_SUMMARY"
           done
