@@ -78,7 +78,7 @@ jobs:
             cp "$build/build-info.json" "$dest/build-info.json"
             printf '%s\n' "$run" > "$dest/build-run.txt"
             printf '%s\n' "$run" > "$build/build-run.txt"
-            printf '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Turn Over</title><p><a id="open" href="builds/%s/index.html">Abrir Turn Over</a></p><script>const link=document.getElementById("open");fetch("build-info.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(b=>{if(!/^\d+$/.test(b.run_id)||!/^\d+$/.test(b.attempt))throw Error("version");location.replace("builds/"+b.run_id+"-"+b.attempt+"/index.html")}).catch(()=>location.replace(link.href));</script></html>\n' "$version" > "$dest/index.html"
+            printf '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Turn Over</title><p><a id="open" href="builds/%s/index.html">Abrir Turn Over</a></p><script>const link=document.getElementById("open");const suffix=location.search+location.hash;link.href+=suffix;fetch("build-info.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(b=>{if(!/^\d+$/.test(b.run_id)||!/^\d+$/.test(b.attempt))throw Error("version");location.replace("builds/"+b.run_id+"-"+b.attempt+"/index.html"+suffix)}).catch(()=>location.replace(link.href));</script></html>\n' "$version" > "$dest/index.html"
             echo "Validated $branch $sha (run $run, attempt $attempt)"
           }
 
