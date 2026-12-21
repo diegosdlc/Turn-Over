@@ -254,4 +254,4 @@ Campaign wins use one foreground print animation. Continue resolves the next enc
 
 ## Campaign phase transitions
 
-Every campaign encounter opens with a deployment notice. The player confirms each of three waves with the coin before the AI deploys. After the last AI placement, announce play and give the player the first move automatically. Announcements wait for table animations and precede training cards. Restoring a saved phase skips its notice. Saves without `deployment.firstTeam` may already have the current enemy wave committed.
+Every campaign encounter opens with a deployment notice. The player confirms each of three waves with the coin before the AI deploys. After the last AI placement, slide unused reserves out of view, then bring in the survival counter if applicable. Announce play and give the player the first move automatically. Survival test links must retain the campaign AI across restarts and mission changes. Announcements wait for table animations and precede training cards. Restoring a saved phase skips its notice. Saves without `deployment.firstTeam` may already have the current enemy wave committed.

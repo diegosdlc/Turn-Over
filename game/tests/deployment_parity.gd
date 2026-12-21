@@ -221,6 +221,8 @@ func _run() -> void:
 			for card in board.budget_cards:
 				before_cards.append(card.data.duplicate(true))
 		lab.confirm_coin()
+	if not check("Training also withdraws the remaining reserve",board.departing.size(),1):
+		return
 	if lab.state.phase != "play" or lab.state.currentTurn != "player" or not lab.phase_notice.visible or board.deck.is_open():
 		push_error("Final enemy wave must trigger play notice before movement")
 		quit(1)
@@ -377,6 +379,41 @@ func _run() -> void:
 	if resumed.state.deploymentRound != 2 or resumed.state.deploymentCommittedIds != locked or resumed.state.deploymentWaveSpent.enemy[0] != cost:
 		push_error("Restored enemy wave was replayed or charged twice")
 		quit(1)
+		return
+	# Restarting the final-round preview used to leave both sides manual.
+	resumed.start_survival_fixture(true)
+	resumed.reset_lab()
+	if not check("Survival restart keeps automatic opponent",resumed.auto_enabled(),true):
+		return
+	while resumed.phase_notice.visible:
+		await process_frame
+	resumed.drop_deployment_piece("player-queen",50,"")
+	var table = resumed.board_3d
+	for wave in 3:
+		while table.is_animating() or table.turn_coin.motion != "rest":
+			await process_frame
+		if not check("Player opens survival wave",resumed.state.deploymentRound,wave+1):
+			return
+		resumed.confirm_coin()
+		while resumed.state.deploymentTurn == "enemy" and resumed.ai_failed_state == null:
+			await process_frame
+	if not check("Automatic survival deployment",resumed.state.phase,"play"):
+		return
+	if not check("All rivals deployed",Deploy.placed(resumed.state,"enemy").size(),Deploy.roster(resumed.state,"enemy").size()):
+		return
+	if not check("Reserves leave picking immediately",table.reserve_positions.is_empty() and not table.piece_nodes.has("player-king"),true):
+		return
+	if not check("Three unused pieces still on table",table.departing.size(),3):
+		return
+	var moving: Node3D = table.departing.front()
+	var start_z := moving.position.z
+	resumed.refresh()
+	await create_timer(0.30).timeout
+	if not check("Reserves move before notice and before counter arrives",is_instance_valid(moving) and moving.position.z > start_z and not resumed.phase_notice.sheet.visible and table.survival_counter.position.z > table.counter_home.z,true):
+		return
+	while resumed.phase_notice.visible:
+		await process_frame
+	if not check("Clean combat table",not is_instance_valid(moving) and table.departing.is_empty() and table.survival_counter.position.is_equal_approx(table.counter_home) and not table.is_animating(),true):
 		return
 	DirAccess.remove_absolute(resumed.save_path)
 	print("PASS: %d real encounter/faction fixtures, %d deployment commands, campaign default and continuation" % [fixtures.size(),count])

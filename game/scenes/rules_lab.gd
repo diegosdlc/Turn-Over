@@ -156,8 +156,9 @@ func _ready() -> void:
 	victory.continued.connect(continue_victory)
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
 	hud.assign([settings,top,status,carry_label])
-	if qa == "survival" and content_ok:
-		start_survival_fixture()
+	if qa in ["survival","survival-deployment"] and content_ok:
+		save_path = "user://turn-over-survival-qa.save"
+		start_survival_fixture(qa == "survival")
 	elif qa_fixture:
 		reset_synthetic()
 	elif skip_start_menu:
@@ -171,22 +172,23 @@ func _ready() -> void:
 		board_3d.show_start_menu(not menu_save.is_empty())
 		call_deferred("report_table_after_layout")
 
-# Isolated browser smoke fixture. Play the last round through normal canvas
-# input without touching the player's campaign file or forcing its result.
-func start_survival_fixture() -> void:
-	save_path = "user://turn-over-survival-qa.save"
-	manual_opponent = true
+# Only isolate the save and starting position. Both entry points use the
+# campaign opponent, including after a restart or a mission change.
+func start_survival_fixture(last_round: bool) -> void:
+	board_3d.set_return_available(true)
 	for id in content.campaign_ids:
 		if content.levels[id].victory != "survive":
 			continue
 		mission.select(content.campaign_ids.find(id))
+		if not last_round:
+			start_new()
+			return
 		var level: Dictionary = content.build(id,FACTIONS[0])
 		level.erase("deployment")
 		level.boardElements = []
 		level.units = [piece("p-king","player","king",2,6),piece("e-king","enemy","king",6,1)]
 		state = State.new(level,123)
 		state.roundsElapsed = int(state.rules().surviveRounds)-1
-		board_3d.set_return_available(true)
 		refresh()
 		return
 	start_new()

@@ -292,7 +292,7 @@ Band withdrawal uses the destination camera framing. The far planks remain part 
 
 ## Victory and survival feedback
 
-Replaced the inline progression button with an animated victory print. The survival counter rolls at the end of full rounds, including enemy passes, and restores from combat state. The browser fixture at ?qa=survival isolates its save in user://turn-over-survival-qa.save. Use both sides manually for the last round. Browser evidence includes the counter and completed campaign. Native tests also exercise Continue and a newly added successor on an old save.
+Replaced the inline progression button with an animated victory print. The survival counter rolls at the end of full rounds, including enemy passes, and restores from combat state. The browser fixture at ?qa=survival isolates its save in user://turn-over-survival-qa.save. The AI replies to the player’s move in the last round. Browser evidence includes the counter and completed campaign. Native tests also exercise Continue and a newly added successor on an old save.
 
 ## Entrenamiento previo a Destrucción (2026-12-20)
 
@@ -307,3 +307,7 @@ En toda la campaña, «Fase de despliegue» precede a la primera colocación. El
 ## Contador de supervivencia (2026-12-21)
 
 El contador descansa sobre la mesa, centrado y paralelo a la fila de despliegue del jugador. La caja se inclina sobre su base para mostrar las ruedas y el lateral. La prueba de campaña proyecta la geometría con la cámara del tablero y comprueba que quede fuera del marco.
+
+## Despliegue automático y salida de reservas (2026-12-21)
+
+La prueba `?qa=survival-deployment` abre Supervivencia desde la primera oleada. La prueba `?qa=survival` comienza en la última ronda. Ambas usan la IA de campaña, incluso al reiniciar o cambiar de misión, y un guardado separado. Las reservas se deslizan fuera de cámara antes del aviso de combate en todos los niveles. En Supervivencia, el contador entra después de las reservas con un tamaño un 28 % menor.

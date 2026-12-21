@@ -27,3 +27,13 @@ The board SHALL display remaining full rounds using mechanical digits in surviva
 #### Scenario: Placement on the table
 - WHEN the player views the countdown in combat
 - THEN its axle is parallel to the player’s back rank, the casing shows its side and the entire counter clears the projected board rim.
+
+### Requirement: Transition from deployment to play
+The table SHALL withdraw unused reserves in all encounters before announcing play.
+#### Scenario: Final rival wave
+- WHEN the rival completes deployment
+- THEN the deployed pieces settle and the unused models leave the camera view without accepting input or changing the roster.
+- AND in survival combat the counter slides into place after the reserves leave.
+#### Scenario: Survival preview
+- WHEN the player opens either survival preview, restarts or changes missions
+- THEN the campaign AI controls enemy deployment and combat and the campaign save stays untouched.

@@ -322,6 +322,36 @@ try {
   assert.deepEqual(errors,[]);
   console.log('PASS: production opponent responds automatically to real canvas move');
 
+  // Real survival deployment. Only use the player's pieces and three coin taps.
+  const survivalUrl = new URL(gameUrl);
+  survivalUrl.searchParams.set('qa','survival-deployment');
+  await page.goto(survivalUrl.toString());
+  await page.waitForFunction(()=>window.turnOverTableLab?.phase_notice==='deployment',null,{timeout:90000});
+  await page.waitForFunction(()=>window.turnOverTableLab?.phase_notice==='');
+  const deployment = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(deployment.ai_enabled,true);
+  await clickLogical(deployment.reserves['player-queen'].point,deployment);
+  await page.waitForFunction(()=>window.turnOverTableLab?.selected==='player-queen');
+  await clickLogical(deployment.points[50],deployment);
+  await page.waitForFunction(()=>!window.turnOverTableLab.reserves['player-queen']);
+  for (let round=1;round<=3;round++) {
+    await page.waitForFunction(round=>{
+      const s=window.turnOverTableLab;
+      return s.deployment_turn==='player' && s.deployment_round===round && s.coin.confirmable && s.coin.motion==='rest';
+    },round,{timeout:20000});
+    const wave=await page.evaluate(()=>window.turnOverTableLab);
+    await clickLogical(wave.coin.point,wave);
+  }
+  await page.waitForFunction(()=>window.turnOverTableLab?.phase_notice==='play',null,{timeout:30000});
+  await page.waitForFunction(()=>window.turnOverTableLab?.phase_notice==='');
+  const combat = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(combat.turn,'player');
+  assert.equal(combat.actions,0);
+  assert.ok(combat.rounds_remaining>0);
+  assert.deepEqual(combat.reserves,{});
+  await page.screenshot({path:'testing-artifacts/godot-survival-deployment.png'});
+  console.log('PASS: survival AI closes all three deployment waves');
+
   const finishUrl = new URL(gameUrl);
   finishUrl.searchParams.set('qa','survival');
   await page.goto(finishUrl.toString());
@@ -332,13 +362,8 @@ try {
   await page.waitForFunction(()=>window.turnOverTableLab?.selected==='p-king');
   await clickLogical(lastRound.points[42],lastRound);
   await page.waitForFunction(()=>window.turnOverTableLab?.turn==='enemy');
-  await page.waitForTimeout(600);
-  const reply = await page.evaluate(()=>window.turnOverTableLab);
-  assert.equal(reply.rounds_remaining,1);
-  await clickLogical(reply.points[14],reply);
-  await page.waitForFunction(()=>window.turnOverTableLab?.selected==='e-king');
-  await clickLogical(reply.points[22],reply);
-  await page.waitForFunction(()=>window.turnOverTableLab?.victory_action);
+  assert.equal(lastRound.ai_enabled,true);
+  await page.waitForFunction(()=>window.turnOverTableLab?.victory_action,null,{timeout:30000});
   const win = await page.evaluate(()=>window.turnOverTableLab);
   assert.equal(win.rounds_remaining,0);
   await page.screenshot({path:'testing-artifacts/godot-victory.png'});

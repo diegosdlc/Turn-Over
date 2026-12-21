@@ -92,6 +92,9 @@ var touch_multi := false
 var piece_nodes: Dictionary = {}
 var signatures: Dictionary = {}
 var tweens: Dictionary = {}
+var reserve_motion: Tween
+var departing: Array[Node3D] = []
+var counter_home: Vector3
 var obstacles: Node3D
 var tokens: Node3D
 var turn_coin: Node3D
@@ -162,6 +165,7 @@ func _ready() -> void:
 	turn_coin = world.get_node("TurnCoin")
 	survival_counter = world.get_node("Board/SurvivalCounter")
 	survival_counter.setup(book)
+	counter_home = survival_counter.position
 	# Preserve the artist-authored base material and isolate runtime highlights.
 	for i in 64:
 		var tile: MeshInstance3D = world.get_node("Board/Cells/Cell_%02d" % i)
@@ -442,6 +446,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 	if not initialized:
 		return
 	if reset:
+		finish_reserve_exit()
 		clear_piece_drag()
 		for id in piece_nodes.keys():
 			remove_piece(id)
@@ -543,23 +548,68 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			tweens[u.id] = tween
 		if not in_reserve:
 			pick_cells[Vector2i(u.x,u.y)] = dest
+	# Only the deployment-to-play transition has previous reserve slots.
+	# Final AI placements are already present and keep their landing tweens.
+	var entering_play: bool = s.phase == "play" and not previous_reserves.is_empty()
 	for id in piece_nodes.keys():
 		if not present.has(id):
-			remove_piece(id)
+			remove_piece(id,entering_play and previous_reserves.has(id))
+	if entering_play:
+		withdraw_reserves()
 
-func remove_piece(id: Variant) -> void:
+func remove_piece(id: Variant, withdraw: bool = false) -> void:
 	if tweens.has(id):
 		if tweens[id].is_valid():
 			tweens[id].kill()
 		tweens.erase(id)
 	var node: Node3D = piece_nodes.get(id)
 	if node != null:
-		pieces.remove_child(node)
-		node.queue_free()
+		if withdraw:
+			departing.append(node)
+		else:
+			pieces.remove_child(node)
+			node.queue_free()
 	piece_nodes.erase(id)
 	signatures.erase(id)
 
+# Slide down the table, clear of the board. The camera is orthographic
+# during play, so pan and aspect determine which screen edge we cross first.
+func offscreen_z(point: Vector3) -> float:
+	var local := camera.to_local(point)
+	var half_height := camera.size*0.5
+	var half_width := half_height*view.size.x/view.size.y
+	var left := (local.x+half_width+1.0)/-camera.basis.x.z
+	var bottom := (local.y+half_height+2.0)/-camera.basis.y.z
+	return point.z+maxf(0.0,minf(left,bottom))
+
+func withdraw_reserves() -> void:
+	if departing.is_empty() and not survival_counter.visible:
+		return
+	reserve_motion = create_tween().set_parallel()
+	# Keep multiple rows in formation so pieces cannot overtake one another.
+	var travel := 0.0
+	for node in departing:
+		travel = maxf(travel,offscreen_z(node.global_position)-node.global_position.z)
+	for node in departing:
+		var delay := (node.position.x+3.5)*0.024
+		reserve_motion.tween_property(node,"position:z",node.position.z+travel,0.52).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if survival_counter.visible:
+		# Bring in the counter only after the last reserve has cleared its spot.
+		survival_counter.position.z = offscreen_z(counter_home)
+		reserve_motion.chain().tween_property(survival_counter,"position",counter_home,0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	reserve_motion.finished.connect(finish_reserve_exit)
+
+func finish_reserve_exit() -> void:
+	if reserve_motion != null and reserve_motion.is_running():
+		reserve_motion.kill()
+	for node in departing:
+		node.queue_free()
+	departing.clear()
+	survival_counter.position = counter_home
+
 func is_animating() -> bool:
+	if reserve_motion != null and reserve_motion.is_running():
+		return true
 	for tween in tweens.values():
 		if tween.is_valid() and tween.is_running():
 			return true
