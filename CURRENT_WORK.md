@@ -1,6 +1,6 @@
 # Turn Over — Current Work
 
-Last updated: 2026-12-21
+Last updated: 2026-12-26
 
 ## Project naming
 
@@ -314,3 +314,7 @@ La prueba `?qa=survival-deployment` abre Supervivencia desde la primera oleada. 
 
 ## Adaptive audio (2026-12-21)
 The physical speaker now controls MusicManager independently of the book. Optional level intros, base loops, trap layers, bridges and one-shot result cues are loaded by level ID; missing music uses the existing provisional MP3. SFXManager has live presentation hooks, optional numbered variants and a player pool. Settings credits replace the book's music page. Real adaptive stems and SFX are not included yet; select CC0 sources and test real audio in browsers before release. See docs/AUDIO.md.
+
+## Plan de rendimiento y banda (2026-12-26)
+
+Se documentaron las [mediciones de cierres y la ruta de optimización](docs/OPTIMIZATION.md). La prueba local de máscaras de bits no está integrada. El siguiente paso es versionar las posiciones de referencia y comparar la búsqueda antes y después del aviso de trampa. Quedan pendientes la gestión de sustituciones y la validación en navegador y tablet. [Tareas de OpenSpec](openspec/changes/optimize-turn-performance/tasks.md).

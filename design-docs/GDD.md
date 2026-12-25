@@ -5,7 +5,7 @@
 | Estado | Borrador basado en el juego existente |
 | Versión | 0.1 |
 | Autoría | Games of Tag; revisión del propietario pendiente |
-| Última revisión | 2026-12-11 |
+| Última revisión | 2026-12-26 |
 | Plantilla de origen | [Game Design Toolkit @ 53c38e8](https://github.com/diegosdlc/game-design-toolkit/tree/53c38e88dfa88249a5a028c9f482478010195c58) |
 | Baseline | [Turn Over @ f35cf97](https://github.com/diegosdlc/Turn-Over/tree/f35cf972292074aae1a9124a1fab537c1d6e18dc) |
 
@@ -39,16 +39,18 @@ Ajedrez como vocabulario de movimiento, no como reglamento. Diferencias: desplie
 Dirigir una banda y conservarla mediante decisiones tácticas.
 
 ### 2.2. Objetivos
-Completar cuatro misiones: destruir, escoltar al rey de misión, capturar/destruir al rey rival y sobrevivir. Las condiciones de derrota y alternativas dependen del objetivo; véanse los contratos y CSV.
+La campaña final tendrá entre **5 y 20 niveles**. El catálogo actual incluye entrenamiento, destrucción, escolta, captura y supervivencia. Las condiciones de derrota y alternativas dependen del objetivo; véanse los contratos y CSV.
 
 ### 2.3. Core loop
-Elegir banda y alineación → desplegar dentro del presupuesto → alternar acciones y reaccionar al rival y al cierre → resolver encuentro → conservar supervivientes, reservas y reclutas y evolucionar piezas elegibles → siguiente misión.
+Elegir banda y alineación → desplegar dentro del presupuesto → alternar acciones y reaccionar al rival y al cierre → resolver encuentro → resolver evoluciones y elegir la banda que continúa → siguiente misión.
 
 ### 2.4. Flujo de juego
 Menú, selección de facción, explicación de misión, despliegue en tres oleadas, combate, resultado y progreso. Permitir reinicio y reanudación. Una acción completa consume un turno; pasar por falta de acciones no es una acción.
 
 ### 2.5. Progresión
-Solo participantes supervivientes de una victoria evolucionan según sus reglas; reserva intacta, reclutas sin evolución inmediata y bajas fuera del roster. El peón puede evolucionar al alcanzar el borde opuesto durante el combate. [Evolución](../docs/EVOLUTION.md).
+Solo participantes supervivientes de una victoria evolucionan según sus reglas. Las piezas sin desplegar conservan su evolución, los reclutas no evolucionan al incorporarse y las bajas quedan fuera de la banda. El peón puede evolucionar al alcanzar el borde opuesto durante el combate. [Evolución](../docs/EVOLUTION.md).
+
+**Decisión de diseño pendiente de implementación.** Entre niveles se conservan hasta diez piezas en total, incluidas las supervivientes, las que quedaron sin desplegar y los reclutas que se acepten. Si las capturas exceden las plazas libres, el jugador elige tras la victoria cuáles incorporar y qué piezas sustituir. El entrenamiento conserva su excepción. [Ejemplos y alcance](../docs/OPTIMIZATION.md) · [Requisitos de banda](../openspec/changes/optimize-turn-performance/specs/campaign-roster/spec.md).
 
 ### 2.6. Dificultad
 Configuración por nivel en CSV: presupuesto, obstáculos, formación, profundidad, aleatoriedad y perfil de IA. La supervivencia tiene desventaja intencional. Curva y resultados de pruebas de jugadores pendientes.
@@ -73,7 +75,7 @@ Una acción de combate por turno. Jugador e IA comparten generador y transición
 ### 4.1. Ambientación
 Presentación de partida casera sobre mesa, con identidad de bandas. Universo narrativo, época y trasfondo pendientes.
 ### 4.2. Estructura del mundo
-Secuencia lineal de cuatro encuentros en tablero cuadriculado. No se ha definido exploración fuera del tablero.
+Secuencia lineal de entrenamiento y cuatro misiones en tablero cuadriculado en la versión actual. No se ha definido exploración fuera del tablero.
 ### 4.3. Localizaciones
 Tableros/escenarios de campaña y fixtures de desarrollo; ambientación específica pendiente.
 
@@ -117,6 +119,7 @@ Explicación contextual, pestañas Misión y Reglas, bienvenida y ayudas localiz
 
 | ID | Tipo | Nombre | Función | Estado |
 | --- | --- | --- | --- | --- |
+| tutorial-00 | Campaña | Entrenamiento | Aprender el despliegue y el combate | Implementado, sin arrastre de bajas ni reclutas |
 | tutorial-01 | Campaña | Destrucción | Eliminar rival | Implementado; balance iterativo |
 | tutorial-02 | Campaña | Escolta | Llevar rey de misión a fila objetivo | Implementado; balance iterativo |
 | tutorial-03 | Campaña | Captura | Capturar o destruir rey rival; perder rey propio no termina misión | Implementado; balance iterativo |
@@ -150,9 +153,11 @@ Música de fondo, ajustes de volumen y mute; identidad sonora final y efectos pe
 
 | Entrega | Incluye | Excluye | Criterio de éxito |
 | --- | --- | --- | --- |
-| Prototipo actual | Cuatro misiones, campaña, IA, UI de mesa y CSV | Arte final completo | Reglas y flujo jugables; validación integral pendiente |
+| Prototipo actual | Entrenamiento, cuatro misiones, IA, mesa 3D y CSV | Arte final completo | Reglas y flujo jugables; validación integral pendiente |
 | MVP migrado (propuesto) | Paridad del prototipo y publicación web | Nuevas mecánicas o contenido por la migración | Gates de [migración](GodotMigrationPlan.md) |
-| Producto final | Pendiente de definición | Pendiente | Pendiente |
+| Campaña final | De 5 a 20 niveles, banda de hasta diez piezas | Modo infinito | Completar el recorrido con reclutamiento, sustituciones y reanudación |
+
+**Exploración futura.** Se estudiará un modo infinito independiente con escenarios generados proceduralmente. Su progresión y sus condiciones de finalización quedan abiertas.
 
 ### 10.2. Restricciones y riesgos
 Compatibilidad web obligatoria; carga WASM, IA monohilo, almacenamiento, tacto y paridad visual por validar. No ampliar alcance durante la migración.

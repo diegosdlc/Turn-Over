@@ -258,3 +258,7 @@ Every campaign encounter opens with a deployment notice. The player confirms eac
 
 ## Adaptive Godot audio
 Music and SFX are independent presentation controllers attached to the tabletop; the physical speaker is the sole music control. The book contains localized audio credits, not music playback. Per-level OGG stems/fanfares, event-named SFX and source/license records follow [docs/AUDIO.md](docs/AUDIO.md). Keep audio out of simulation, AI and saves; preserve Web compatibility and safe missing-asset behavior.
+
+## Alcance de campaña y banda (2026-12-26)
+
+La campaña final tendrá de 5 a 20 niveles. El máximo de diez piezas se aplica a la banda completa que continúa, incluidos supervivientes, piezas sin desplegar y reclutas aceptados. Cuando falten plazas tras la victoria, el jugador decide si sustituye piezas por capturas. Esta decisión está pendiente de implementación. El modo infinito con escenarios procedurales se estudiará por separado. Véanse la [ruta de optimización](docs/OPTIMIZATION.md) y el [cambio OpenSpec](openspec/changes/optimize-turn-performance/proposal.md).

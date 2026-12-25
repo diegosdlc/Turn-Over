@@ -4,6 +4,8 @@ Turn Over is a browser-based tactical board game built around chess-derived move
 
 The active implementation is Godot 3D (`game/`), exported to Web using Compatibility and single-thread mode. The former JavaScript implementation is retained as a parity-test reference, not an alternative published game. The current Godot UI is still a manual playtest; AI, legacy saves and final UX remain migration tasks.
 
+[Ruta de optimización y límites de campaña](docs/OPTIMIZATION.md) · [Plan de trabajo en OpenSpec](openspec/changes/optimize-turn-performance/tasks.md)
+
 ## Source of truth
 
 GitHub `main` is the canonical project state. Before implementation work, sync `main` and read:
