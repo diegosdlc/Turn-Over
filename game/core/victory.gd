@@ -30,11 +30,12 @@ static func result(s) -> Variant:
 	var type = s.rules().get("victory","elimination")
 	match type:
 		"capture-flags":
+			# Elimination takes priority even if the attack delivers the last flag.
+			var outcome = eliminated(s)
+			if outcome != null:
+				return outcome if alive(s,outcome.winner) else Flags.result(s)
 			var tally := Flags.tally(s)
 			if tally.total > 0 and tally.player+tally.enemy == tally.total:
-				return Flags.result(s)
-			# No survivors cannot carry or recover another flag.
-			if not alive(s,"player") and not alive(s,"enemy"):
 				return Flags.result(s)
 			return null
 		"protect-neutral":
@@ -48,9 +49,7 @@ static func result(s) -> Variant:
 			var goal: Dictionary = neutral.get("neutralGoal",{})
 			if goal.get("kind") == "reach" and neutral.x == goal.x and neutral.y == goal.y:
 				return {"winner":"player","reason":"neutral-escaped"}
-			if not alive(s,"player"):
-				return {"winner":"enemy","reason":"elimination"}
-			return null
+			return eliminated(s)
 		"capture-king":
 			if king(s,"enemy") == null:
 				return {"winner":"player","reason":"king-captured"}

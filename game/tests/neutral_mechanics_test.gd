@@ -77,6 +77,7 @@ func _initialize() -> void:
 	var flag_deployed = State.new(flag_level)
 	check(flag_deployed.active(flag_deployed.unit_by_id("neutral-banner")) and flag_level.rules.flagGoals.player.size() == 1,"Flag deploys with configurable goals")
 	test_flags()
+	test_elimination()
 	print("Neutral mechanics failures: ",failures)
 	quit(1 if failures else 0)
 
@@ -88,13 +89,18 @@ func flag_game():
 
 func test_flags() -> void:
 	var s = flag_game()
+	# After the carrier falls, a blocked survivor keeps the match alive.
+	s.units.append(unit("blocked","player",0,0))
+	s.boardElements = [{"x":0,"y":1,"blocking":true},{"x":1,"y":0,"blocking":true},{"x":1,"y":1,"blocking":true}]
 	var first := {"unitId":"p","kind":"capture","targetId":"a","x":3,"y":3}
 	check(Moves.legal_actions(s).has(first) and not Moves.legal_actions(s).has({"unitId":"p","kind":"destroy","targetId":"a","x":3,"y":3}),"Flag capture only")
 	check(Rules.play(s,first) != null and s.unit_by_id("a").carrierId == "p" and not s.finished,"Capture carries, no points yet")
 	check(s.prisoners_at(3,3).is_empty(),"Flags aren't frozen prisoners")
 	var clone = s.fork()
 	check(Rules.play(clone,{"unitId":"e","kind":"destroy","targetId":"p","x":3,"y":3}) != null and clone.unit_by_id("a").carrierId == "e" and s.unit_by_id("a").carrierId == "p","Destroy transfers only on clone")
-	check(Rules.play(s,{"unitId":"e","kind":"capture","targetId":"p","x":3,"y":3}) != null and s.unit_by_id("a").carrierId == "e","Capture transfers flag")
+	var reply = Rules.play(s,{"unitId":"e","kind":"capture","targetId":"p","x":3,"y":3})
+	check(reply != null and s.unit_by_id("a").carrierId == "e","Capture transfers flag")
+	check(not s.finished and reply.lifecycle.skippedTeam == "player","Blocked survivor skips a turn without losing")
 	check(Rules.play(s,{"unitId":"e","kind":"move","x":7,"y":3}) != null and s.unit_by_id("a").x == 7,"Flag follows movement even after player turn skipped")
 	check(Rules.play(s,{"unitId":"e","kind":"move","x":7,"y":0}) != null and s.unit_by_id("a").deliveredBy == "enemy" and s.unit_by_id("a").carrierId == null,"Delivery fixes flag")
 	check(Rules.play(s,{"unitId":"e","kind":"move","x":7,"y":1}) != null and s.unit_by_id("a").y == 0 and s.active_at(7,0) == null,"Delivered flag remains fixed and non-blocking")
@@ -107,9 +113,38 @@ func test_flags() -> void:
 	s.unit_by_id("c").deliveredBy = "enemy"
 	s.unit_by_id("c").captured = true
 	check(Victory.result(s).winner == "enemy","Most delivered flags wins")
-	check(Campaign.next_band(s.units,"test").is_empty(),"Flags never become recruits")
+	var band = Campaign.next_band(s.units,"test")
+	check(band.size() == 1 and band[0].id == "blocked","Only the blocked survivor carries over, never flags")
 	var tie = flag_game()
 	tie.units.pop_back()
 	tie.unit_by_id("a").deliveredBy = "player"
 	tie.unit_by_id("b").deliveredBy = "enemy"
 	check(Victory.result(tie).winner == null,"Equal flag score draws")
+
+func test_elimination() -> void:
+	for mode in ["protect-neutral","capture-flags"]:
+		for side in ["player","enemy"]:
+			for kind in ["capture","destroy"]:
+				var s = flag_game() if mode == "capture-flags" else scenario(mode)
+				s.boardElements.clear()
+				s.currentTurn = side
+				var attacker = s.unit_by_id("p" if side == "player" else "e")
+				var target = s.unit_by_id("e" if side == "player" else "p")
+				attacker.merge({"x":0,"y":2},true)
+				target.merge({"x":1,"y":2},true)
+				if mode == "capture-flags":
+					# The eliminated side leads on points, even after the last delivery.
+					for id in ["a","b"]:
+						s.unit_by_id(id).merge({"captured":true,"deliveredBy":target.team},true)
+					s.unit_by_id("c").merge({"captured":true,"carrierId":target.id,"x":1,"y":2},true)
+					if kind == "capture":
+						s.rules().flagGoals[side] = [{"x":1,"y":2}]
+				var result = Rules.play(s,{"unitId":attacker.id,"kind":kind,"targetId":target.id,"x":1,"y":2})
+				var label = "%s %s %s" % [mode,side,kind]
+				check(result != null and s.finished and s.turnResult == {"winner":side,"reason":"elimination"},label+" wins immediately")
+				check(result != null and result.lifecycle.skippedTeam == null and s.currentTurn == side,label+" ends before changing turns")
+				if mode == "capture-flags" and kind == "capture":
+					check(s.unit_by_id("c").deliveredBy == side,label+" also delivered the last flag")
+				if mode == "protect-neutral":
+					var n = s.unit_by_id("n")
+					check(n.x == 3 and n.y == 3,label+" ends before neutral movement")

@@ -1,5 +1,7 @@
 # Design
 
+In both neutral escort and flag missions, capturing or destroying the last active piece of either faction wins the encounter immediately for its opponent. This takes priority over flag scores, including a final delivery on the same action. Resolution precedes neutral movement, arena closure and turn changes. A blocked piece still counts as active. Prisoners, reserves and neutrals do not count.
+
 - Destructible terrain remains blocking until an explicit destroy action removes it and moves the attacker onto the cell. Pawns attack diagonally as with pieces; permanent obstacles and encroachment are unchanged. Both factions use identical legal actions.
 - Only two neutral types exist: kings and flags. Both use grey geometry, are independently deployed, cannot be controlled by a faction, never attack and never carry into the next level.
 - Neutral kings take one step in any direction after the enemy action (or skipped turn), without spending either faction's actions. Reach uses breadth-first search of free cells; flee increases distance from the configured side where possible. Escort missions always use a reach goal: arrival wins, capture or destruction loses.
