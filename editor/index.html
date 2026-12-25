@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turn Over · Editor de niveles</title>
+<link rel="stylesheet" href="style.css"><script type="module" src="editor.js"></script></head>
+<body>
+<header><div class="brand"><b>♜</b><div>Turn Over<small>Editor de niveles</small></div></div>
+<nav><button id="new">Nuevo</button><button id="open">Abrir</button><button id="copy">Duplicar</button>
+<button id="import">Importar</button><input type="file" id="file" accept=".zip,.json" hidden>
+<button id="export" class="outline">Exportar ZIP</button><button class="primary" id="play">▶　Probar nivel</button></nav></header>
+<main>
+<aside id="tools"><h2>Herramientas</h2>
+<div id="palette"></div><div id="options"></div>
+</aside>
+<section id="stage">
+<div class="bar"><h1 id="title"></h1><div><button id="undo" aria-label="Deshacer" title="Deshacer">↶</button><button id="redo" aria-label="Rehacer" title="Rehacer">↷</button></div></div>
+<div class="mat"><div id="board" aria-label="Tablero de edición"></div></div>
+<div class="legend"><span>Rival</span><span>Neutral</span><span>Jugador</span></div>
+<div id="hint" role="status"></div>
+</section>
+<aside id="inspector"><h2>Propiedades</h2><div id="properties"></div><div id="validation" role="status"></div></aside>
+</main>
+<dialog id="library"><form method="dialog"><button class="close" aria-label="Cerrar">×</button></form><h2>Abrir nivel</h2><div id="templates"></div></dialog>
+<section id="test" hidden><div class="bar"><button id="back">← Volver al editor</button><strong id="testTitle"></strong><button id="retry">Reiniciar</button></div><div id="loading" role="status"></div></section>
+<div id="toast" role="status" hidden></div>
+</body></html>

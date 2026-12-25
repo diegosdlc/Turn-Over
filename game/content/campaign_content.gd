@@ -202,8 +202,20 @@ func apply_mechanics(data: Variant) -> bool:
 			var goal = n.get("goal")
 			if not goal is Dictionary or goal.get("kind") not in ["reach","flee"]:
 				return fail("Objetivo neutral inválido")
-			if (goal.kind == "reach" and (not valid_square(goal) or walls[id].any(func(e): return e.blocking and e.x == goal.x and e.y == goal.y))) or (goal.kind == "flee" and goal.get("team") not in ["player","enemy"]):
-				return fail("Destino neutral inválido")
+			if goal.kind == "reach":
+				var destinations = goal.get("cells",[goal])
+				if not destinations is Array or destinations.is_empty() or destinations.size() > 64:
+					return fail("Zona neutral inválida")
+				var seen := {}
+				for cell in destinations:
+					if not cell is Dictionary or not valid_square(cell) or walls[id].any(func(e): return e.blocking and e.x == cell.x and e.y == cell.y):
+						return fail("Destino neutral inválido")
+					var pos := Vector2i(cell.x,cell.y)
+					if seen.has(pos):
+						return fail("Destino neutral repetido")
+					seen[pos] = true
+			elif goal.get("team") not in ["player","enemy"]:
+				return fail("Bando de huida inválido")
 			var u := piece(n.id,"neutral",n.pieceType,"neutral","north","base",int(n.x),int(n.y))
 			u.merge({"evolutionProfile":null,"evolutionStage":null,"neutralGoal":goal},true)
 			roster.append(u)

@@ -1,0 +1,3 @@
+# Diseño
+La aplicación estática representa una cuadrícula cenital y genera un borrador versionado de un nivel. Lee las tablas y perfiles de la compilación. Un iframe de la misma versión arranca Godot con un catálogo de una sola misión, sin leer o escribir la sesión. Los costes, la validación del catálogo, el despliegue, las reglas y la IA proceden del juego. La edición permanece en el documento padre.
+El ZIP contiene el borrador, CSV por tabla y level-mechanics.json. Para escolta neutral se amplía reach con cells, conservando el destino x/y anterior. El rey busca la casilla alcanzable más próxima y el motor reconoce cualquiera de las casillas de destino. Las entregas conservan flagGoals por equipo.

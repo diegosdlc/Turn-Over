@@ -73,6 +73,8 @@ static func can_close(s,x: int,y: int) -> bool:
 	if not s.inside(x,y):
 		return false
 	for u in s.units:
+		if u.team == "neutral" and preload("res://core/neutral_zone.gd").contains(u.get("neutralGoal",{}),x,y):
+			return false
 		if u.team == "neutral" and u.pieceType == "flag" and u.x == x and u.y == y:
 			return false
 	for side in ["player","enemy"]:

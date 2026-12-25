@@ -82,6 +82,12 @@ jobs:
               sed "s|<base href=\"../\">|<base href=\"../builds/$version/\">|" "$build/lab/index.html" > "$dest/lab/index.html"
               grep -Fq "<base href=\"../builds/$version/\">" "$dest/lab/index.html" || return 1
             fi
+            if [[ -f "$build/editor/index.html" ]]; then
+              (cd "$build/editor" && sha256sum --strict -c SHA256SUMS) || return 1
+              mkdir -p "$dest/editor"
+              sed "s|<head>|<head><base href=\"../builds/$version/editor/\">|" "$build/editor/index.html" > "$dest/editor/index.html"
+              grep -Fq "<base href=\"../builds/$version/editor/\">" "$dest/editor/index.html" || return 1
+            fi
             cp "$build/build-info.json" "$dest/build-info.json"
             printf '%s\n' "$run" > "$dest/build-run.txt"
             printf '%s\n' "$run" > "$build/build-run.txt"
