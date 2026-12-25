@@ -70,6 +70,7 @@ jobs:
           bash scripts/godot-strict.sh audio godot --headless --path game --script res://tests/audio_manager_test.gd
           bash scripts/godot-strict.sh campaign godot --headless --path game --script res://tests/campaign_catalogue_test.gd
           bash scripts/godot-strict.sh combat godot --headless --path game --script res://tests/combat_parity.gd
+          bash scripts/godot-strict.sh editor godot --headless --path game --script res://tests/editor_test.gd
           bash scripts/godot-strict.sh neutral godot --headless --path game --script res://tests/neutral_mechanics_test.gd
           bash scripts/godot-strict.sh escort godot --headless --path game --script res://tests/escort_lab_test.gd
           bash scripts/godot-strict.sh deployment godot --headless --path game --script res://tests/deployment_parity.gd
@@ -85,6 +86,8 @@ jobs:
             test -s "$dest/$file"
           done
           python3 scripts/stage-mechanics-lab.py "$dest"
+          python3 scripts/stage-editor.py "$dest"
+          (cd "$dest/editor" && sha256sum * > SHA256SUMS)
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -114,6 +117,7 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/Turn-Over/preview/migration-godot/index.html >/dev/null; then break; fi
             sleep 1
           done
+          node scripts/editor-smoke.mjs
           node scripts/godot-browser-smoke.mjs
       - name: Stage browser model workshop
         run: |
@@ -121,7 +125,11 @@ jobs:
           mkdir -p "$dest/models"
           cp art/workshop/index.html "$dest/index.html"
           cp game/assets/models/generated/*.glb "$dest/models/"
-          (cd "$dest" && sha256sum index.html models/*.glb > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
+          # Existing Pages publishers copy workshop/ even before editor/ is supported.
+          mkdir -p "$dest/editor"
+          version="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sed "s|<head>|<head><base href=\"../../builds/$version/editor/\">|" "$dest/../editor/index.html" > "$dest/editor/index.html"
+          (cd "$dest" && sha256sum index.html editor/index.html models/*.glb > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
       - name: Record verified build identity and asset hashes
         run: |
           dest="$RUNNER_TEMP/site/Turn-Over/preview/migration-godot"

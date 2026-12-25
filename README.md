@@ -23,6 +23,8 @@ Stage canonical data with `python3 scripts/stage-godot-content.py`, open `game/p
 
 GitHub Pages serves the successful main Godot export at the existing root URL and same-repository PR exports under `/preview/pr-<number>/`. The separate `/lab/` view (for example `/preview/pr-45/lab/`) opens the mechanics testing selector with the AI opponent. Legacy JS commands and contracts below are retained for parity and historical reference.
 
+The [level editor](docs/level-editor.md) at `/editor/` supports touch editing, isolated Godot playtests and ZIP exchange.
+
 ## Legacy reference structure
 
 - `src/main.js` — app/encounter controller and UI orchestration.

@@ -496,7 +496,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 				color = color.lerp(Color("#e1c66c"),0.45)
 			for neutral in s.units:
 				var goal: Dictionary = neutral.get("neutralGoal",{})
-				if neutral.team == "neutral" and s.active(neutral) and goal.get("kind") == "reach" and goal.x == x and goal.y == y:
+				if neutral.team == "neutral" and s.active(neutral) and preload("res://core/neutral_zone.gd").contains(goal,x,y):
 					color = color.lerp(Color("#aeb6bd"),0.60)
 			for goal_team in ["player","enemy"]:
 				var zones: Array = s.rules().get("flagGoals",{}).get(goal_team,[])

@@ -5,8 +5,8 @@ const Moves = preload("res://core/movement_rules.gd")
 static func empty(s,p: Vector2i) -> bool:
 	return s.inside(p.x,p.y) and not s.blocked(p.x,p.y) and s.active_at(p.x,p.y) == null and s.prisoners_at(p.x,p.y).is_empty()
 
-static func route(s, origin: Vector2i, goal: Vector2i) -> Vector2i:
-	if origin == goal:
+static func route(s, origin: Vector2i, goal: Dictionary) -> Vector2i:
+	if preload("res://core/neutral_zone.gd").contains(goal,origin.x,origin.y):
 		return origin
 	var queue := [origin]
 	var first := {origin:origin}
@@ -19,7 +19,7 @@ static func route(s, origin: Vector2i, goal: Vector2i) -> Vector2i:
 			if first.has(next) or not empty(s,next):
 				continue
 			first[next] = next if p == origin else first[p]
-			if next == goal:
+			if preload("res://core/neutral_zone.gd").contains(goal,next.x,next.y):
 				return first[next]
 			queue.append(next)
 	return origin
@@ -40,7 +40,7 @@ static func advance(s) -> void:
 		var goal: Dictionary = u.get("neutralGoal",{})
 		match goal.get("kind"):
 			"reach":
-				dest = route(s,origin,Vector2i(goal.x,goal.y))
+				dest = route(s,origin,goal)
 			"flee":
 				var best := safety(s,origin,goal.team)
 				for d in Moves.ALL:

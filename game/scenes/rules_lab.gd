@@ -19,6 +19,7 @@ var ai_generation := 0
 var ai_difficulty := "normal"
 var ai_failed_state = null
 var save_path := Session.PATH
+var editor_mode := false
 var qa_fixture := false
 var qa_ai_fixture := false
 var hud: Array[Control] = []
@@ -59,7 +60,13 @@ func _ready() -> void:
 	var col = VBoxContainer.new()
 	col.add_theme_constant_override("separation",4)
 	margin.add_child(col)
-	content_ok = content.load_all()
+	editor_mode = OS.has_feature("web") and JavaScriptBridge.eval("window.turnOverEditor === true",true)
+	if editor_mode:
+		content = preload("res://content/editor_content.gd").new()
+		var raw = JavaScriptBridge.eval("window.turnOverDraft || ''",true)
+		content_ok = content.read_draft(raw)
+	else:
+		content_ok = content.load_all()
 	var settings = HBoxContainer.new()
 	col.add_child(settings)
 	faction = OptionButton.new()
@@ -74,10 +81,10 @@ func _ready() -> void:
 	# A dedicated path keeps the playable lab separate from the campaign.
 	var in_lab: bool = bool(JavaScriptBridge.eval("['lab','index.html'].includes(window.location.pathname.split('/').filter(Boolean).slice(-1)[0]) && window.location.pathname.split('/').filter(Boolean).slice(-2).includes('lab')")) if OS.has_feature("web") else false
 	var qa = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa')") if OS.has_feature("web") else null
-	qa_ai_fixture = in_lab or qa == "ai"
+	qa_ai_fixture = editor_mode or in_lab or qa == "ai"
 	qa_fixture = qa_ai_fixture or qa == "synthetic"
 	faction.visible = skip_start_menu or qa_fixture
-	if qa_fixture:
+	if qa_fixture and not editor_mode:
 		for label in OBJECTIVE_LABELS:
 			mission.add_item(label)
 	else:
@@ -160,7 +167,16 @@ func _ready() -> void:
 	victory.continued.connect(continue_victory)
 	# Synthetic combat remains an explicit QA fixture, not a game mode.
 	hud.assign([settings,top,status,carry_label])
-	if qa in ["survival","survival-deployment"] and content_ok:
+	if editor_mode:
+		settings.hide()
+		top.hide()
+		if not content_ok:
+			status.text = content.error
+			JavaScriptBridge.eval("window.turnOverEditorError = "+JSON.stringify(content.error),true)
+			return
+		faction.select(FACTIONS.find(content.player_faction))
+		start_new()
+	elif qa in ["survival","survival-deployment"] and content_ok:
 		save_path = "user://turn-over-survival-qa.save"
 		start_survival_fixture(qa == "survival")
 	elif qa_fixture:
@@ -372,7 +388,7 @@ func start_new() -> void:
 	reset_lab()
 
 func update_victory() -> void:
-	if victory_state == state:
+	if editor_mode or victory_state == state:
 		return
 	if victory_state != null:
 		victory.dismiss()
@@ -431,12 +447,12 @@ func reset_lab() -> void:
 	if not content_ok:
 		status.text = "Error de CSV: "+content.error
 		return
-	if qa_fixture:
+	if qa_fixture and not editor_mode:
 		reset_synthetic()
 		return
 	if mission.selected < 0 or mission.selected >= content.campaign_ids.size():
 		return
-	var definition = content.build(content.campaign_ids[mission.selected],FACTIONS[faction.selected],carried,false)
+	var definition = content.build(content.campaign_ids[mission.selected],FACTIONS[faction.selected],carried,editor_mode)
 	invalidate_ai()
 	definition["difficulty"] = ai_difficulty
 	state = State.new(definition)
@@ -520,8 +536,11 @@ func prepare_tutorial_deck() -> void:
 		deck.set_cards(cards,{"quota":str(int(Deploy.quota(state,"player")))},read_count)
 	else:
 		var welcome_key = "deck.welcome."+id.replace("-","_")
-		if rules.victory in ["protect-neutral","capture-flags"] or not board_3d.book.texts.has(welcome_key):
+		if not board_3d.book.texts.has(welcome_key):
 			welcome_key = "deck.objective."+str(rules.victory)
+		if editor_mode and not content.briefing.is_empty():
+			welcome_key = "editor.custom"
+			board_3d.book.texts[welcome_key] = {"es":content.briefing,"en":content.briefing}
 		deck.set_cards([{"title":"ui.welcome.eyebrow","body":welcome_key}],{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
 	deck.visible = not board_3d.start_menu and not deck.cards.is_empty()
 	if deck.visible:
@@ -733,7 +752,7 @@ func update_deployment_ui() -> void:
 		for u in prior_band:
 			names.append(u.pieceType+("+" if u.evolutionStage == "evolved" else ""))
 		carry_label.text = "Banda heredada: "+", ".join(names)
-	if state.finished and state.turnResult != null and state.turnResult.winner == "player" and content.is_campaign_level(state.level.id) and content.next_campaign_level(state.level.id) == null:
+	if not editor_mode and state.finished and state.turnResult != null and state.turnResult.winner == "player" and content.is_campaign_level(state.level.id) and content.next_campaign_level(state.level.id) == null:
 		carry_label.text = board_3d.book.tr_book("ui.result.campaign_complete")
 
 func choose(kind: String) -> void:
@@ -988,6 +1007,9 @@ func report_table_web() -> void:
 		var cover_point: Vector2 = bounds.position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
 		data["book_cover_point"] = [cover_point.x,cover_point.y]
 	data["lab_options"] = Array(OBJECTIVE_LABELS) if qa_fixture else []
+	if editor_mode:
+		data["editor"] = true
+		data["editor_neutrals"] = state.units.filter(func(u): return u.team == "neutral").size()
 	data["objective"] = state.rules().get("victory","")
 	data["level_id"] = state.level.get("id","")
 	data["phase_notice"] = state.phase if phase_notice.visible and phase_notice.sheet.visible else ""

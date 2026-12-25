@@ -47,7 +47,7 @@ static func result(s) -> Variant:
 			if neutral.get("destroyed",false):
 				return {"winner":"enemy","reason":"neutral-destroyed"}
 			var goal: Dictionary = neutral.get("neutralGoal",{})
-			if goal.get("kind") == "reach" and neutral.x == goal.x and neutral.y == goal.y:
+			if preload("res://core/neutral_zone.gd").contains(goal,neutral.x,neutral.y):
 				return {"winner":"player","reason":"neutral-escaped"}
 			return eliminated(s)
 		"capture-king":
