@@ -345,11 +345,14 @@ func redraw() -> void:
 		label_at(tr_book("book.mission.hint"),Vector2(62,285),Vector2(395,300),33)
 		var rules: Dictionary = state.rules() if state != null else {}
 		var kind: String = str(rules.get("victory","elimination"))
-		var key: String = str({"elimination":"mission.elimination","escort-king":"mission.escort_king","capture-king":"mission.capture_king","survive":"mission.survive_band"}.get(kind,"mission.elimination"))
+		var key: String = str({"elimination":"mission.elimination","escort-king":"mission.escort_king","capture-king":"mission.capture_king","survive":"mission.survive_band","protect-neutral":"mission.protect_neutral","capture-flags":"mission.capture_flags"}.get(kind,"mission.elimination"))
 		label_at(tr_book("book.goal."+kind),Vector2(555,50),Vector2(450,90),39)
 		var body := plain(key).replace("{row}",str(int(rules.get("targetRow",0))+1)).replace("{rounds}",str(rules.get("surviveRounds",20)))
 		if state != null and kind == "survive":
 			body += "\n\n"+tr_book("book.remaining").replace("{rounds}",str(maxi(0,int(rules.get("surviveRounds",20))-int(state.roundsElapsed))))
+		if state != null and kind == "capture-flags":
+			var tally := preload("res://core/flag_rules.gd").tally(state)
+			body += "\n\n"+tr_book("mission.flags_score").replace("{player}",str(tally.player)).replace("{enemy}",str(tally.enemy)).replace("{total}",str(tally.total))
 		label_at(body,Vector2(555,150),Vector2(450,590),30)
 	else:
 		label_at(tr_book("book.options.hint"),Vector2(62,285),Vector2(395,300),32)

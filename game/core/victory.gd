@@ -1,4 +1,5 @@
 extends RefCounted
+const Flags = preload("res://core/flag_rules.gd")
 
 static func alive(s, team: String) -> bool:
 	for u in s.units:
@@ -28,6 +29,27 @@ static func eliminated(s) -> Variant:
 static func result(s) -> Variant:
 	var type = s.rules().get("victory","elimination")
 	match type:
+		"capture-flags":
+			# Elimination takes priority even if the attack delivers the last flag.
+			var outcome = eliminated(s)
+			if outcome != null:
+				return outcome if alive(s,outcome.winner) else Flags.result(s)
+			var tally := Flags.tally(s)
+			if tally.total > 0 and tally.player+tally.enemy == tally.total:
+				return Flags.result(s)
+			return null
+		"protect-neutral":
+			var neutral = s.unit_by_id(s.rules().get("neutralId"))
+			if neutral == null or neutral.team != "neutral":
+				return {"winner":"enemy","reason":"neutral-missing"}
+			if neutral.get("captured",false):
+				return {"winner":"enemy","reason":"neutral-captured"}
+			if neutral.get("destroyed",false):
+				return {"winner":"enemy","reason":"neutral-destroyed"}
+			var goal: Dictionary = neutral.get("neutralGoal",{})
+			if goal.get("kind") == "reach" and neutral.x == goal.x and neutral.y == goal.y:
+				return {"winner":"player","reason":"neutral-escaped"}
+			return eliminated(s)
 		"capture-king":
 			if king(s,"enemy") == null:
 				return {"winner":"player","reason":"king-captured"}

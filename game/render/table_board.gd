@@ -316,7 +316,17 @@ func cell_position(x: int,y: int) -> Vector3:
 func base_color(x: int,y: int) -> Color:
 	return tile_base_colors[y*8+x]
 
+func flag_model(parent: Node3D, color: Color = Color("#a5a9ae")) -> Node3D:
+	var flag := Node3D.new()
+	parent.add_child(flag)
+	box(flag,Vector3(0.30,0.07,0.28),Vector3(0,0.035,0),Color("#55585c"))
+	box(flag,Vector3(0.045,0.71,0.045),Vector3(-0.09,0.38,0),Color("#66696c"))
+	box(flag,Vector3(0.32,0.25,0.035),Vector3(0.06,0.59,0),color)
+	return flag
+
 func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null, lighter: bool = false) -> Node3D:
+	if u.pieceType == "flag":
+		return flag_model(pieces if parent == null else parent)
 	var root: Node3D = PIECE_SCENES[u.pieceType].instantiate()
 	if parent == null:
 		parent = pieces
@@ -325,6 +335,9 @@ func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null, ligh
 	var color: Color = FACTION.get(u.get("faction", "green" if u.team=="player" else "red"),rim.lightened(0.25))
 	if lighter:
 		color = color.lightened(MIRROR_LIGHT)
+	if u.team == "neutral":
+		rim = Color("#55585c")
+		color = Color("#a5a9ae")
 	var palette = {"rim":rim,"body":color,"pale":color.lightened(0.19),"dark":color.darkened(0.18)}
 	if dimmed:
 		for role in palette:
@@ -333,7 +346,7 @@ func make_piece(u: Dictionary, dimmed: bool = false, parent: Node3D = null, ligh
 	# Imported art replaces only the faction geometry, not team/status rings.
 	var faction_id: String = str(u.get("faction", "green" if u.team == "player" else "red"))
 	var model_path := "res://assets/models/generated/%s_%s.glb" % [faction_id, u.pieceType]
-	if FACTION.has(faction_id) and ResourceLoader.exists(model_path, "PackedScene"):
+	if u.team != "neutral" and FACTION.has(faction_id) and ResourceLoader.exists(model_path, "PackedScene"):
 		var imported := load(model_path) as PackedScene
 		if imported != null:
 			for child in root.get_children():
@@ -374,7 +387,7 @@ func sync_prisoners(s,reset: bool,mirror_match: bool) -> void:
 	var frozen: Array = []
 	var by_cell := {}
 	for u in s.units:
-		if not u.get("captured",false) or u.get("destroyed",false) or u.x == null or u.y == null:
+		if not u.get("captured",false) or u.get("destroyed",false) or u.x == null or u.y == null or (u.pieceType == "flag" and u.get("deliveredBy") == null):
 			continue
 		frozen.append([u.id,u.x,u.y,u.team,u.pieceType,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false),u.get("facing","north")])
 		var coord := Vector2i(u.x,u.y)
@@ -390,7 +403,7 @@ func sync_prisoners(s,reset: bool,mirror_match: bool) -> void:
 		var prisoners: Array = by_cell[coord]
 		for i in prisoners.size():
 			var u: Dictionary = prisoners[i]
-			var model := make_piece(u,false,tokens,mirror_match and u.team == "player")
+			var model := flag_model(tokens,faction_color(s,u.deliveredBy)) if u.pieceType == "flag" else make_piece(u,false,tokens,mirror_match and u.team == "player")
 			model.set_meta("prisoner_id",u.id)
 			model.set_meta("prisoner_cell",coord)
 			model.position = cell_position(coord.x,coord.y)+prisoner_offset(i,prisoners.size())
@@ -481,6 +494,14 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			var color = base_color(x,y)
 			if s.rules().get("victory") == "escort-king" and y == s.rules().get("targetRow",0):
 				color = color.lerp(Color("#e1c66c"),0.45)
+			for neutral in s.units:
+				var goal: Dictionary = neutral.get("neutralGoal",{})
+				if neutral.team == "neutral" and s.active(neutral) and goal.get("kind") == "reach" and goal.x == x and goal.y == y:
+					color = color.lerp(Color("#aeb6bd"),0.60)
+			for goal_team in ["player","enemy"]:
+				var zones: Array = s.rules().get("flagGoals",{}).get(goal_team,[])
+				if zones.any(func(cell): return cell.x == x and cell.y == y):
+					color = color.lerp(faction_color(s,goal_team).lightened(0.30),0.60)
 			if available.has(Vector2i(x,y)):
 				color = Color("#9cb96e")
 			var u = s.active_at(x,y)
@@ -499,7 +520,12 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			var p = cell_position(e.x,e.y)
 			var color = Color("#696359") if e.get("type") == "encroachment" else Color("#8d826c")
 			box(obstacles,Vector3(0.72,0.31,0.66),p+Vector3(0,0.16,0),color,Vector3(0,9,0))
-			box(obstacles,Vector3(0.53,0.12,0.49),p+Vector3(-0.04,0.35,0.03),color.lightened(0.10),Vector3(0,-12,0))
+			if e.get("destructible",false) and e.get("type") != "encroachment":
+				# Separate rubble blocks rather than a solid slab.
+				box(obstacles,Vector3(0.27,0.18,0.42),p+Vector3(-0.18,0.38,0.02),color.lightened(0.18),Vector3(0,-18,0))
+				box(obstacles,Vector3(0.22,0.13,0.30),p+Vector3(0.17,0.35,-0.05),color.darkened(0.12),Vector3(0,20,0))
+			else:
+				box(obstacles,Vector3(0.53,0.12,0.49),p+Vector3(-0.04,0.35,0.03),color.lightened(0.10),Vector3(0,-12,0))
 	sync_prisoners(s,reset,mirror_match)
 	var previous_reserves := reserve_positions.duplicate()
 	reserve_positions.clear()
@@ -508,7 +534,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 	if s.phase == "deployment":
 		# Stable slots for the full band, including pieces already on the grid.
 		for u in s.units:
-			if u.get("missionKing",false):
+			if u.team == "neutral" or u.get("missionKing",false):
 				continue
 			var slot: int = counts[u.team]
 			counts[u.team] = slot+1
@@ -530,7 +556,8 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 		var entry: Dictionary = deployment_info.get(u.id,{})
 		var dimmed: bool = in_reserve and not entry.get("editable",false)
 		var lighter: bool = mirror_match and u.team == "player"
-		var signature = str([u.pieceType,u.team,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false),dimmed,lighter])
+		var carried_flags: Array = s.units.filter(func(f): return f.pieceType == "flag" and f.get("carrierId") == u.id)
+		var signature = str([u.pieceType,u.team,u.get("faction"),u.get("evolutionStage"),u.get("missionKing",false),dimmed,lighter,carried_flags.map(func(f):return f.id)])
 		var node: Node3D = piece_nodes.get(u.id)
 		if node == null or signatures.get(u.id) != signature:
 			var start = dest
@@ -538,6 +565,11 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 				start = node.position
 				remove_piece(u.id)
 			node = make_piece(u,dimmed,null,lighter)
+			for i in carried_flags.size():
+				var flag := flag_model(node)
+				flag.name = "CarriedFlag%d" % i
+				flag.scale = Vector3.ONE*0.68
+				flag.position = Vector3(-0.32+float(i%3)*0.25,0.32,-0.27-float(i/3)*0.10)
 			node.position = start
 			piece_nodes[u.id] = node
 			signatures[u.id] = signature

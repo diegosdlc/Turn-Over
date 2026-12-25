@@ -3,6 +3,8 @@ const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const Victory = preload("res://core/victory.gd")
 const Arena = preload("res://core/arena.gd")
+const Neutral = preload("res://core/neutral_ai.gd")
+const Flags = preload("res://core/flag_rules.gd")
 
 static func release_prisoner(s,x: int,y: int,team: String) -> void:
 	for p in s.prisoners_at(x,y):
@@ -78,7 +80,11 @@ static func apply_action(s,action: Variant) -> Variant:
 			target.capturedBy = u.team if target.captured else null
 			target.x = dest.x if target.captured else null
 			target.y = dest.y if target.captured else null
+			Flags.transfer(s,target,u)
+		if valid.kind == "destroy-obstacle":
+			s.boardElements.erase(s.destructible_at(dest.x,dest.y))
 		move_to(s,u,origin,dest)
+	Flags.sync(s)
 	if u.team == "enemy":
 		s.roundsElapsed += 1
 	s.combatActionsCompleted += 1
@@ -100,8 +106,10 @@ static func resolve(s) -> Dictionary:
 		return {"status":"ready","skippedTeam":null,"legalCount":count}
 	var skipped = s.currentTurn
 	s.selectedId = null
-	if skipped == "enemy" and s.rules().get("victory") == "survive":
+	if skipped == "enemy" and s.rules().get("victory") in ["survive","protect-neutral","capture-flags"]:
 		s.roundsElapsed += 1
+	if skipped == "enemy":
+		Neutral.advance(s)
 	s.change_turn()
 	result = Victory.result(s)
 	if result != null:
@@ -109,6 +117,8 @@ static func resolve(s) -> Dictionary:
 	count = Moves.legal_actions(s).size()
 	if count > 0:
 		return {"status":"ready","skippedTeam":skipped,"legalCount":count}
+	if s.rules().get("victory") == "capture-flags":
+		return terminal(s,Flags.result(s),skipped)
 	return terminal(s,{"winner":null,"reason":"no-legal-actions"},skipped)
 
 static func complete(s) -> Dictionary:
@@ -123,7 +133,14 @@ static func complete(s) -> Dictionary:
 	if result != null:
 		return terminal(s,result)
 	if closure.status == "trapped" or closure.get("noNextCandidate",false):
+		if s.rules().get("victory") == "capture-flags":
+			return terminal(s,Flags.result(s))
 		return terminal(s,{"winner":"enemy","reason":"encroachment"})
+	if s.currentTurn == "enemy":
+		Neutral.advance(s)
+		result = Victory.result(s)
+		if result != null:
+			return terminal(s,result)
 	s.change_turn()
 	return resolve(s)
 

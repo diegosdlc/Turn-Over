@@ -197,6 +197,14 @@ try {
   assert.equal(playing.turn,'player');
   assert.equal(playing.actions,0);
   assert.equal(playing.phase_notice,'');
+  const labUrl = new URL('lab/',gameUrl);
+  await page.goto(labUrl.toString());
+  await page.waitForFunction(()=>window.turnOverTableLab?.ready && window.turnOverTableLab.objective==='protect-neutral' && window.turnOverTableLab.ai_enabled===true,null,{timeout:90000});
+  const mechanicsLab = await page.evaluate(()=>window.turnOverTableLab);
+  assert.ok(mechanicsLab.lab_options.includes('Escoltar rey neutral'));
+  assert.ok(mechanicsLab.lab_options.includes('Capturar banderas'));
+  assert.equal(new URL(page.url()).search,'');
+  console.log('PASS: independent mechanics lab opens without URL parameters');
   const fixture = new URL(gameUrl);
   fixture.searchParams.set('qa','synthetic');
   await page.goto(fixture.toString());

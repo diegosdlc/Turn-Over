@@ -72,6 +72,13 @@ static func destroy_at(s,x: int,y: int) -> Array:
 static func can_close(s,x: int,y: int) -> bool:
 	if not s.inside(x,y):
 		return false
+	for u in s.units:
+		if u.team == "neutral" and u.pieceType == "flag" and u.x == x and u.y == y:
+			return false
+	for side in ["player","enemy"]:
+		for cell in s.rules().get("flagGoals",{}).get(side,[]):
+			if cell.x == x and cell.y == y:
+				return false
 	for e in s.boardElements:
 		if e.x == x and e.y == y:
 			return false

@@ -11,6 +11,7 @@ target = root / "game" / "staged"
 target.mkdir(parents=True, exist_ok=True)
 sources = {
     "levels.txt": "balance/levels.csv",
+    "level-mechanics.txt": "balance/level-mechanics.json",
     "pieces.txt": "balance/pieces.csv",
     "enemy-formations.txt": "balance/enemy-formations.csv",
     "obstacles.txt": "balance/obstacles.csv",

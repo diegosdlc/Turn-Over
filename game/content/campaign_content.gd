@@ -12,6 +12,7 @@ var levels: Dictionary = {}
 var enemies: Dictionary = {}
 var walls: Dictionary = {}
 var presets: Dictionary = {}
+var mechanics: Dictionary = {}
 var error = ""
 var campaign_ids: Array[String] = []
 
@@ -168,6 +169,71 @@ func load_all() -> bool:
 		if affordable < 3:
 			return fail("Reserva de prueba insuficiente: "+id)
 	campaign_ids.assign(topology.order)
+	return load_mechanics()
+
+# Separate additive catalogue keeps the existing shared CSV schema unchanged.
+func load_mechanics() -> bool:
+	return apply_mechanics(JSON.parse_string(FileAccess.get_file_as_string("res://staged/level-mechanics.txt")))
+
+func apply_mechanics(data: Variant) -> bool:
+	if not data is Dictionary:
+		return fail("Catálogo de mecánicas inválido")
+	mechanics = {}
+	for id in data:
+		var config = data[id]
+		if not is_campaign_level(id) or not config is Dictionary:
+			return fail("Mecánicas de nivel inválidas: "+id)
+		var obstacles = config.get("destructibleObstacles",[])
+		var neutrals = config.get("neutrals",[])
+		if not obstacles is Array or not neutrals is Array:
+			return fail("Listas de mecánicas inválidas")
+		for obstacle_id in obstacles:
+			if not walls[id].any(func(e): return e.id == obstacle_id and e.blocking and e.type != "encroachment"):
+				return fail("Obstáculo destruible inválido: "+str(obstacle_id))
+		var roster := []
+		for n in neutrals:
+			if not n is Dictionary or not n.get("id") is String or not n.id.begins_with("neutral-") or has_id(roster,n.id) or has_id(enemies[id],n.id) or n.get("pieceType") not in ["king","flag"]:
+				return fail("Pieza neutral inválida")
+			if not valid_square(n) or int(n.y) < 2 or int(n.y) > 5 or has_cell(roster,int(n.x),int(n.y)) or has_cell(walls[id],int(n.x),int(n.y)):
+				return fail("Posición neutral inválida")
+			if n.pieceType == "flag":
+				roster.append({"id":n.id,"team":"neutral","faction":"neutral","pieceType":"flag","name":"Bandera","moveProfile":"none","facing":"north","x":int(n.x),"y":int(n.y)})
+				continue
+			var goal = n.get("goal")
+			if not goal is Dictionary or goal.get("kind") not in ["reach","flee"]:
+				return fail("Objetivo neutral inválido")
+			if (goal.kind == "reach" and (not valid_square(goal) or walls[id].any(func(e): return e.blocking and e.x == goal.x and e.y == goal.y))) or (goal.kind == "flee" and goal.get("team") not in ["player","enemy"]):
+				return fail("Destino neutral inválido")
+			var u := piece(n.id,"neutral",n.pieceType,"neutral","north","base",int(n.x),int(n.y))
+			u.merge({"evolutionProfile":null,"evolutionStage":null,"neutralGoal":goal},true)
+			roster.append(u)
+		var objective = config.get("victory")
+		var target = config.get("neutralId")
+		var zones = config.get("flagGoals",{})
+		if objective != null and (objective not in ["protect-neutral","capture-flags"] or levels[id].victory != "elimination"):
+			return fail("Misión neutral inválida")
+		if objective == "protect-neutral":
+			var matches := roster.filter(func(u): return u.id == target and u.pieceType == "king")
+			if matches.size() != 1 or matches[0].neutralGoal.kind != "reach":
+				return fail("La escolta requiere un rey neutral y un destino")
+		if objective == "capture-flags":
+			if not roster.any(func(u): return u.pieceType == "flag") or not zones is Dictionary:
+				return fail("La misión requiere banderas y zonas")
+			for side in ["player","enemy"]:
+				var cells = zones.get(side)
+				if not cells is Array or cells.is_empty():
+					return fail("Falta zona de entrega: "+side)
+				for cell in cells:
+					if not cell is Dictionary or not valid_square(cell) or walls[id].any(func(e): return e.blocking and e.x == cell.x and e.y == cell.y):
+						return fail("Zona de entrega inválida")
+		mechanics[id] = {"units":roster,"obstacles":obstacles,"victory":objective,"neutralId":target,"flagGoals":zones}
+	return true
+
+func valid_square(value: Dictionary) -> bool:
+	for axis in ["x","y"]:
+		var coordinate = value.get(axis)
+		if not (coordinate is float or coordinate is int) or coordinate != int(coordinate) or coordinate < 0 or coordinate > 7:
+			return false
 	return true
 
 ## Membership and progression are resolved by stable ID, never by row/index.
@@ -231,4 +297,15 @@ func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -
 		rules["targetRow"] = int(r.target_row)
 	if not r.survive_rounds.is_empty():
 		rules["surviveRounds"] = int(r.survive_rounds)
-	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":rivals[0].faction},"deployment":{"team":"player","mode":"alternating","firstTeam":"player","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":walls[id].duplicate(true),"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}
+	var elements: Array = walls[id].duplicate(true)
+	var extra: Dictionary = mechanics.get(id,{})
+	band.append_array(extra.get("units",[]).duplicate(true))
+	for element in elements:
+		if element.id in extra.get("obstacles",[]):
+			element["destructible"] = true
+	if extra.get("victory") != null:
+		rules["victory"] = extra.victory
+		rules["neutralId"] = extra.neutralId
+		if extra.victory == "capture-flags":
+			rules["flagGoals"] = extra.flagGoals.duplicate(true)
+	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":rivals[0].faction},"deployment":{"team":"player","mode":"alternating","firstTeam":"player","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":elements,"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}

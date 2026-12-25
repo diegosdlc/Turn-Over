@@ -23,8 +23,8 @@ var qa_fixture := false
 var qa_ai_fixture := false
 var hud: Array[Control] = []
 var menu_save: Dictionary = {}
-const SYNTHETIC_VICTORIES = ["elimination","escort-king","capture-king","survive"]
-const OBJECTIVE_LABELS = ["Destrucción","Escolta","Captura","Supervivencia"]
+const SYNTHETIC_VICTORIES = ["elimination","escort-king","capture-king","survive","protect-neutral","capture-flags"]
+const OBJECTIVE_LABELS = ["Destrucción","Escolta","Captura","Supervivencia","Escoltar rey neutral","Capturar banderas"]
 const FACTIONS = ["green","red","yellow"]
 const PROFILES = {"king":"king","queen":"queen","rook":"orthogonal","bishop":"diagonal","knight":"knight","pawn":"pawn"}
 
@@ -71,8 +71,10 @@ func _ready() -> void:
 	col.add_child(top)
 	mission = OptionButton.new()
 	# Campaign items follow validated links, not CSV row order or objective type.
+	# A dedicated path keeps the playable lab separate from the campaign.
+	var in_lab: bool = bool(JavaScriptBridge.eval("['lab','index.html'].includes(window.location.pathname.split('/').filter(Boolean).slice(-1)[0]) && window.location.pathname.split('/').filter(Boolean).slice(-2).includes('lab')")) if OS.has_feature("web") else false
 	var qa = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa')") if OS.has_feature("web") else null
-	qa_ai_fixture = qa == "ai"
+	qa_ai_fixture = in_lab or qa == "ai"
 	qa_fixture = qa_ai_fixture or qa == "synthetic"
 	faction.visible = skip_start_menu or qa_fixture
 	if qa_fixture:
@@ -81,6 +83,8 @@ func _ready() -> void:
 	else:
 		for id in content.campaign_ids:
 			mission.add_item(content.levels[id].name)
+	if in_lab:
+		mission.select(4) # Start with the newly authored neutral-king scenario.
 	mission.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mission.item_selected.connect(func(_i): start_new())
 	top.add_child(mission)
@@ -251,6 +255,8 @@ func position_attack_menu() -> void:
 		attack_menu.hide()
 		return
 	attack_menu.show()
+	capture_button.visible = pending.any(func(a): return a.kind == "capture")
+	destroy_button.visible = pending.any(func(a): return a.kind in ["destroy","destroy-obstacle"])
 	var anchor: Vector2 = bounds.position+local
 	var extent: Vector2 = Vector2(96,44)
 	var gap: float = clampf(board_3d.size.y / board_3d.camera.size * 0.42,14.0,32.0)
@@ -268,7 +274,7 @@ func position_attack_menu() -> void:
 	capture_button.size = extent
 	destroy_button.size = extent
 	capture_button.global_position = Vector2(left_x,row_y)
-	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y)
+	destroy_button.global_position = Vector2(left_x+extent.x+gap*2.0,row_y) if capture_button.visible else Vector2(clampf(anchor.x+gap,low.x,high.x),row_y)
 
 func enter_game(action: String) -> void:
 	if board_3d.picker != null:
@@ -514,7 +520,7 @@ func prepare_tutorial_deck() -> void:
 		deck.set_cards(cards,{"quota":str(int(Deploy.quota(state,"player")))},read_count)
 	else:
 		var welcome_key = "deck.welcome."+id.replace("-","_")
-		if not board_3d.book.texts.has(welcome_key):
+		if rules.victory in ["protect-neutral","capture-flags"] or not board_3d.book.texts.has(welcome_key):
 			welcome_key = "deck.objective."+str(rules.victory)
 		deck.set_cards([{"title":"ui.welcome.eyebrow","body":welcome_key}],{"row":str(int(rules.get("targetRow",0))+1),"rounds":str(rules.get("surviveRounds",20))})
 	deck.visible = not board_3d.start_menu and not deck.cards.is_empty()
@@ -543,8 +549,22 @@ func reset_synthetic() -> void:
 		var escort = piece("mission","player","king",2,7)
 		escort["missionKing"] = true
 		units.append(escort)
+	if kind == "protect-neutral":
+		# A focused escort puzzle: the rival bishop is a threat to manage,
+		# but the initial position does not force an immediate loss.
+		units = units.filter(func(u): return u.team == "player" or u.id in ["e-king","e-bishop"])
+		for rival in units:
+			if rival.id == "e-king":
+				rival.x = 0
+				rival.y = 0
+		var neutral = piece("neutral-target","neutral","king",3,5)
+		neutral.merge({"faction":"neutral","evolutionProfile":null,"evolutionStage":null,"neutralGoal":{"kind":"reach","x":7,"y":0}},true)
+		units.append(neutral)
+	elif kind == "capture-flags":
+		for f in [Vector2i(1,3),Vector2i(3,4),Vector2i(6,4)]:
+			units.append({"id":"flag-%d-%d" % [f.x,f.y],"team":"neutral","faction":"neutral","pieceType":"flag","moveProfile":"none","facing":"north","x":f.x,"y":f.y})
 	invalidate_ai()
-	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":10},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true}]},123)
+	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":null if kind in ["protect-neutral","capture-flags"] else 10,"neutralId":"neutral-target","flagGoals":{"player":[{"x":0,"y":7},{"x":1,"y":7}],"enemy":[{"x":6,"y":0},{"x":7,"y":0}]} if kind == "capture-flags" else {}},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true,"destructible":kind in ["protect-neutral","capture-flags"]}]},123)
 	selected = null
 	pending = []
 	message = ""
@@ -587,9 +607,9 @@ func press_cell(i: int) -> void:
 		for a in Moves.legal_actions(state):
 			if a.unitId == selected and a.x == x and a.y == y:
 				choices.append(a)
-		if choices.size() > 1:
+		if choices.size() > 1 or (choices.size() == 1 and choices[0].kind in ["destroy-obstacle","capture"]):
 			pending = choices
-			message = "Elige capturar o destruir."
+			message = "Elige capturar o destruir." if choices.size() > 1 else ("Capturar bandera." if choices[0].kind == "capture" else "Destruir obstáculo.")
 			refresh()
 			return
 		if choices.size() == 1:
@@ -619,6 +639,8 @@ func deployment_visual_info() -> Dictionary:
 		return result
 	var ids: Array = enemy_wave_ids() if state.deploymentTurn == "enemy" else []
 	for u in state.units:
+		if u.team == "neutral":
+			continue
 		result[u.id] = {"editable":deployment_editable(u,ids),"cost":Deploy.cost(state,u)}
 	return result
 
@@ -718,7 +740,7 @@ func choose(kind: String) -> void:
 	if board_3d.card_is_open() or is_instance_valid(board_3d.focused_budget) or automatic_enemy_turn():
 		return
 	for a in pending:
-		if a.kind == kind:
+		if a.kind == kind or (kind == "destroy" and a.kind == "destroy-obstacle"):
 			execute(a)
 			return
 
@@ -810,6 +832,8 @@ func execute(action: Dictionary) -> void:
 		board_3d.sfx.play_event("invalid")
 		cancel_attack()
 		return
+	if action.kind == "destroy-obstacle":
+		board_3d.sfx.play_event("obstacle_destroy")
 	if action.kind == "royal-swap":
 		board_3d.sfx.play_event("royal_swap")
 	selected = null
@@ -851,6 +875,9 @@ func refresh() -> void:
 	var selected_piece = state.unit_by_id(selected)
 	if state.phase == "deployment" and selected_piece != null:
 		status.text += " · %s: %.2f pts" % [selected_piece.name,Deploy.cost(state,selected_piece)]
+	if state.rules().get("victory") == "capture-flags":
+		var tally := preload("res://core/flag_rules.gd").tally(state)
+		status.text += " | Banderas: %d - %d / %d" % [tally.player,tally.enemy,tally.total]
 	if not message.is_empty():
 		status.text += "\n"+message
 	update_deployment_ui()
@@ -937,6 +964,8 @@ func report_table_web() -> void:
 	var attack_points := {}
 	if attack_menu.visible:
 		for button in [capture_button,destroy_button]:
+			if not button.visible:
+				continue
 			var center: Vector2 = button.get_global_rect().get_center()
 			attack_points[button.text] = [center.x,center.y]
 	var data = {"attack_menu":attack_menu.visible,"attack_points":attack_points,"board_rect":[bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y],"pan":[pan.x,pan.y],"zoom":board_3d.zoom_factor,"ready":true,"width":viewport_size.x,"height":viewport_size.y,"points":points,"selected":selected,"actions":state.combatActionsCompleted,"turn":state.currentTurn,"phase":state.phase,"pieces":board_3d.piece_nodes.size()}
@@ -958,6 +987,8 @@ func report_table_web() -> void:
 		var cover_center: Vector3 = board_3d.book.to_global(Vector3(1.34,0.32,0))
 		var cover_point: Vector2 = bounds.position+board_3d.camera.unproject_position(cover_center)/Vector2(board_3d.view.size)*board_3d.size
 		data["book_cover_point"] = [cover_point.x,cover_point.y]
+	data["lab_options"] = Array(OBJECTIVE_LABELS) if qa_fixture else []
+	data["objective"] = state.rules().get("victory","")
 	data["level_id"] = state.level.get("id","")
 	data["phase_notice"] = state.phase if phase_notice.visible and phase_notice.sheet.visible else ""
 	var deck = board_3d.deck

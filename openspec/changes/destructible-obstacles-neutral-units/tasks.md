@@ -1,0 +1,6 @@
+- [x] Add destruction action, confirmation and board presentation.
+- [x] Add neutral king turn policy, grey rendering and escort outcomes.
+- [x] Add flag capture, movement, transfer, delivery, scoring and 3D presentation.
+- [x] Add authorable level configuration, AI incentives and QA fixtures.
+- [x] Add Godot regression tests and CI integration.
+- [ ] Review web preview and playtest before merging.

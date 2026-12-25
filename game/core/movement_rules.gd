@@ -10,6 +10,8 @@ static func evolved(u: Dictionary, profile: String) -> bool:
 
 static func square(s, u: Dictionary, x: int, y: int) -> Variant:
 	if s.blocked(x,y):
+		if u.team != "neutral" and s.destructible_at(x,y) != null:
+			return {"x":x,"y":y,"kind":"destroy-obstacle"}
 		return null
 	var target = s.active_at(x,y)
 	if target != null:
@@ -82,14 +84,16 @@ static func pawn(s, u: Dictionary) -> Array:
 				moves.append(op)
 		for dx in [-1,1]:
 			var nx: int = x + dx
-			if s.inside(nx,y) and not s.blocked(nx,y):
+			if s.inside(nx,y) and s.destructible_at(nx,y) != null:
+				moves.append({"x":nx,"y":y,"kind":"destroy-obstacle"})
+			elif s.inside(nx,y) and not s.blocked(nx,y):
 				var target = s.active_at(nx,y)
 				if target != null and target.team != u.team:
 					moves.append({"x":nx,"y":y,"kind":"capture"})
 	return moves
 
 static func options(s, u: Variant) -> Array:
-	if u == null or not s.active(u) or u.team != s.currentTurn:
+	if u == null or not s.active(u) or u.team == "neutral" or u.team != s.currentTurn:
 		return []
 	var profile = u.get("moveProfile")
 	if evolved(u,"pawn"):
@@ -122,6 +126,9 @@ static func legal_actions(s) -> Array:
 				action.kind = op.kind
 				action["targetId"] = op.targetId
 				actions.append(action)
+			elif op.kind == "destroy-obstacle":
+				action.kind = op.kind
+				actions.append(action)
 			elif op.kind == "capture":
 				var target = s.active_at(op.x,op.y)
 				if target == null:
@@ -129,6 +136,8 @@ static func legal_actions(s) -> Array:
 				action.kind = "capture"
 				action["targetId"] = target.id
 				actions.append(action)
+				if target.team == "neutral" and target.pieceType == "flag":
+					continue
 				var destroy = action.duplicate()
 				destroy.kind = "destroy"
 				actions.append(destroy)

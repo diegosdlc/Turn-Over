@@ -49,7 +49,7 @@ static func next_band(units: Array, level_id: String) -> Array:
 	var reserves = []
 	var recruits = []
 	for u in units:
-		if u.get("missionKing",false) or u.get("destroyed",false):
+		if u.team == "neutral" or u.get("missionKing",false) or u.get("destroyed",false):
 			continue
 		if u.get("captured",false):
 			if u.get("capturedBy") == "player":

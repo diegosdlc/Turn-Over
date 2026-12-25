@@ -59,6 +59,9 @@ func reset() -> void:
 		u["destroyed"] = false
 		u["capturedBy"] = null
 		u["recruitedBy"] = null
+		if u.team == "neutral" and u.pieceType == "flag":
+			u["carrierId"] = null
+			u["deliveredBy"] = null
 	selectedId = null
 	deploymentMode = level.get("deployment",{}).get("mode","classic")
 	deploymentRound = 1
@@ -163,7 +166,7 @@ func active_at(x: int, y: int) -> Variant:
 func prisoners_at(x: int, y: int) -> Array:
 	var result = []
 	for u in units:
-		if u.get("captured", false) and not u.get("destroyed", false) and u.x == x and u.y == y:
+		if u.pieceType != "flag" and u.get("captured", false) and not u.get("destroyed", false) and u.x == x and u.y == y:
 			result.append(u)
 	return result
 
@@ -172,6 +175,12 @@ func blocked(x: int, y: int) -> bool:
 		if e.get("blocking", false) and e.x == x and e.y == y:
 			return true
 	return false
+
+func destructible_at(x: int, y: int) -> Variant:
+	for e in boardElements:
+		if e.get("blocking",false) and e.get("destructible",false) and e.get("type") != "encroachment" and e.x == x and e.y == y:
+			return e
+	return null
 
 func inside(x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < size() and y < size()
