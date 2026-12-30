@@ -2,7 +2,7 @@
 
 ## 1. Contrato y estado
 
-- [ ] 1.1 Revisar valores iniciales y decisiones provisionales (cierres no sobrevolables, bloqueo de rutas, ventana de derrota y alcance de la IA).
+- [ ] 1.1 Revisar valores iniciales y decisiones provisionales (bloqueo de rutas, ventana de derrota y alcance de la IA).
 - [ ] 1.2 Definir catálogo de poderes por ID de facción/bando y configuración de cargas/duración por encuentro; separar del origen de piezas y evolución.
 - [ ] 1.3 Integrar comandos gratuitos validados, estado y ciclo de vida en el motor; adaptar simulaciones sin duplicar la lógica de reglas.
 - [ ] 1.4 Definir esquema/migración de guardado de habilidades y checkpoints; probar reanudación, reinicios y datos viejos/corruptos.
@@ -11,7 +11,7 @@
 
 - [ ] 2.1 Adaptar las trayectorias, rebote y generación de acciones de IA al efecto de sobrevuelo.
 - [ ] 2.2 Gestionar activación, turnos propios, omisiones, expiración y reinicio; verificar que no cambia patrones ni destinos.
-- [ ] 2.3 Probar obstáculos permanentes/destructibles, cierres, piezas activas/prisioneros, peón, caballo y evoluciones.
+- [ ] 2.3 Probar obstáculos permanentes/destructibles y sobrevuelo de cierres definitivos sin aterrizar, destruir o reabrir esas casillas; verificar expiración, conectividad de la arena, piezas activas/prisioneros, peón, caballo y evoluciones.
 
 ## 3. Tolias Sol
 

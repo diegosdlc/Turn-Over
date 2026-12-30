@@ -8,7 +8,7 @@ Diferenciar las facciones por sus decisiones tácticas además de su composició
 
 - Añadir habilidades activables durante la fase de juego, sin consumir el movimiento normal del jugador, con cargas y duraciones configurables por encuentro.
 - Aplicar el poder a la banda controlada por la facción seleccionada, no al origen artístico de cada pieza reclutada.
-- Yg Gwol Tsung: sobrevolar obstáculos sin modificar patrones de movimiento. Tolias Sol: crear obstáculos destructibles. Kundora: retroceder exclusivamente al inicio del último turno propio, deshaciendo también la respuesta rival y los efectos intermedios.
+- Yg Gwol Tsung: sobrevolar obstáculos, incluidos los cierres definitivos de la arena, sin modificar patrones de movimiento ni aterrizar sobre terreno bloqueado. Tolias Sol: crear obstáculos destructibles. Kundora: retroceder exclusivamente al inicio del último turno propio, deshaciendo también la respuesta rival y los efectos intermedios.
 - Integrar reglas, interfaz diegética, guardado, simulación y pruebas de laboratorio en Godot.
 
 ## Impact

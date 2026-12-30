@@ -16,12 +16,17 @@ The game SHALL make the selected player's faction ability available during play,
 - THEN charges reset to that encounter's configuration and no active effect or undo checkpoint carries over.
 
 ### Requirement: Yg Gwol Tsung obstacle flyover
-While the ability is active, movement SHALL ignore ordinary terrain blockers along otherwise legal trajectories but SHALL retain the existing movement profiles and legal destination rules. Encroachment closure cells SHALL remain blocked under the initial proposed balance policy.
+While the ability is active, movement SHALL ignore terrain blockers, including permanent, destructible and encroachment closure cells, along otherwise legal trajectories but SHALL retain the existing movement profiles and legal destination rules. Closed cells SHALL remain closed and illegal as destinations.
 
 #### Scenario: Sliding over terrain
 - WHEN a controlled rook, queen or bishop has obstacles along its legal path
-- THEN it may reach an otherwise legal destination beyond ordinary terrain, without altering the obstacles or crossing an active unit.
+- THEN it may reach an otherwise legal destination beyond the blockers, without altering the obstacles or crossing an active unit.
 - THEN a blocked obstacle cell is never an ordinary move destination; an existing legal destroy-obstacle action may still remove destructible terrain before the attacker occupies its cell.
+
+#### Scenario: Fly over encroachment
+- WHEN an active yellow sliding piece has a closed arena cell on an otherwise legal trajectory
+- THEN it may pass over that cell to a valid destination past it, without reopening or destroying the closed cell.
+- THEN the normal closure consequences still apply to pieces on a cell when it closes; the power confers no immunity.
 
 #### Scenario: Other pieces and evolution
 - WHEN a pawn, king, knight or evolved piece moves during flyover
@@ -30,7 +35,7 @@ While the ability is active, movement SHALL ignore ordinary terrain blockers alo
 #### Scenario: Duration
 - WHEN yellow activates the default duration before making its move
 - THEN the effect covers that own turn and the next own turn, including an omitted own turn; rival turns do not decrement it.
-- THEN ordinary terrain blocks trajectories again after expiration.
+- THEN all terrain, including encroachment closure cells, blocks trajectories again after expiration.
 
 ### Requirement: Tolias Sol destructible terrain creation
 The game SHALL allow the player to place a normal destructible blocker at a valid empty cell without consuming a move, with a maximum of one successful placement per own turn and three per encounter by default.
