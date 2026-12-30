@@ -88,6 +88,8 @@ static func can_close(s,x: int,y: int) -> bool:
 	var probe = s.fork()
 	probe.boardElements.append({"id":"encroachment-probe","type":"encroachment","blocking":true,"x":x,"y":y})
 	destroy_at(probe,x,y)
+	# Permanent topology cannot depend upon a temporary movement power.
+	probe.power.remaining = 0
 	return Victory.result(probe) != null or (connected(probe) and has_action(probe,"player") and has_action(probe,"enemy"))
 
 static func candidates(s) -> Array:

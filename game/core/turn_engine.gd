@@ -1,4 +1,5 @@
 extends RefCounted
+const Powers = preload("res://core/faction_powers.gd")
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const Victory = preload("res://core/victory.gd")
@@ -57,6 +58,8 @@ static func apply_action(s,action: Variant) -> Variant:
 			break
 	if valid == null:
 		return null
+	if s.currentTurn == "player":
+		Powers.before_player_action(s)
 	var u = s.unit_by_id(valid.unitId)
 	var target = s.unit_by_id(valid.get("targetId"))
 	var origin = Vector2i(u.x,u.y)
@@ -93,6 +96,7 @@ static func apply_action(s,action: Variant) -> Variant:
 static func terminal(s,result: Dictionary,skipped: Variant = null) -> Dictionary:
 	s.turnResult = result
 	s.finished = true
+	Powers.terminal(s)
 	return {"status":"finished","result":result,"skippedTeam":skipped}
 
 static func resolve(s) -> Dictionary:
@@ -105,6 +109,10 @@ static func resolve(s) -> Dictionary:
 	if count > 0:
 		return {"status":"ready","skippedTeam":null,"legalCount":count}
 	var skipped = s.currentTurn
+	if skipped == "player":
+		# A skipped turn must not leave an older turn available to rewind.
+		s.undo_checkpoint = null
+		s.undo_candidate = null
 	s.selectedId = null
 	if skipped == "enemy" and s.rules().get("victory") in ["survive","protect-neutral","capture-flags"]:
 		s.roundsElapsed += 1
@@ -149,3 +157,11 @@ static func play(s,action: Variant) -> Variant:
 	if transition == null:
 		return null
 	return {"transition":transition,"lifecycle":complete(s)}
+
+static func activate_power(s,x: int=-1,y: int=-1) -> bool:
+	if not Powers.activate(s,x,y):
+		return false
+	# A free terrain placement can leave no ordinary move; use the existing resolver.
+	if s.power.faction == "red":
+		resolve(s)
+	return true

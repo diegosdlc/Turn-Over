@@ -15,7 +15,8 @@ const RULE_PAGES := [
 	["notebook.rules.deploy.title","notebook.rules.deploy.area"],
 	["notebook.rules.capture.title","notebook.rules.capture.body"],
 	["notebook.rules.traps.title","book.traps.body"],
-	["notebook.rules.promotion.title","book.promotion.body"]
+	["notebook.rules.promotion.title","book.promotion.body"],
+	["book.powers.title","book.powers.body"]
 ]
 var start_menu := false
 var menu_loadable := false

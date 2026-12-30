@@ -3,6 +3,7 @@ extends Control
 const TableBoard = preload("res://render/table_board.gd")
 var board_3d: SubViewportContainer
 var notebook_button: Button
+const Powers = preload("res://core/faction_powers.gd")
 const State = preload("res://core/combat_state.gd")
 const Moves = preload("res://core/movement_rules.gd")
 const EngineRules = preload("res://core/turn_engine.gd")
@@ -31,6 +32,7 @@ const PROFILES = {"king":"king","queen":"queen","rook":"orthogonal","bishop":"di
 
 var state
 var selected: Variant = null
+var placing_power := false
 var pending: Array = []
 var status: Label
 var mission: OptionButton
@@ -83,6 +85,11 @@ func _ready() -> void:
 	var qa = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('qa')") if OS.has_feature("web") else null
 	qa_ai_fixture = editor_mode or in_lab or qa == "ai"
 	qa_fixture = qa_ai_fixture or qa == "synthetic"
+	# Synthetic test fixtures may choose a starting faction without automating the selector.
+	if qa == "synthetic":
+		var test_faction = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('faction')")
+		if test_faction in FACTIONS:
+			faction.select(FACTIONS.find(test_faction))
 	faction.visible = skip_start_menu or qa_fixture
 	if qa_fixture and not editor_mode:
 		for label in OBJECTIVE_LABELS:
@@ -142,6 +149,15 @@ func _ready() -> void:
 		position_attack_menu()
 	)
 	board_3d.cell_pressed.connect(press_cell)
+	board_3d.power_pressed.connect(press_power)
+	board_3d.power_drop.connect(place_power)
+	board_3d.power_drag_started.connect(func():
+		if power_input_ready() and state.power.faction == "red":
+			placing_power = true
+			selected = null
+			state.selectedId = null
+			refresh()
+	)
 	board_3d.reserve_pressed.connect(select_reserve_piece)
 	board_3d.deployment_drop.connect(drop_deployment_piece)
 	board_3d.reserve_zone_pressed.connect(press_reserve_zone)
@@ -149,6 +165,9 @@ func _ready() -> void:
 	board_3d.start_menu_pressed.connect(enter_game)
 	board_3d.return_menu_pressed.connect(return_to_menu)
 	board_3d.empty_table_pressed.connect(func():
+		if placing_power:
+			placing_power = false
+			refresh()
 		if not pending.is_empty():
 			cancel_attack()
 	)
@@ -328,6 +347,7 @@ func enter_game(action: String) -> void:
 		board_3d.book.set_difficulty(ai_difficulty)
 		state = State.new(saved_level,saved.match_seed)
 		state.restore(saved.snapshot)
+		Session.restore_power(state,saved)
 		state.training_read = saved.get("training_read",[]).duplicate()
 		state.deploymentMode = saved.deployment.mode
 		state.deploymentRound = saved.deployment.round
@@ -582,8 +602,13 @@ func reset_synthetic() -> void:
 	elif kind == "capture-flags":
 		for f in [Vector2i(1,3),Vector2i(3,4),Vector2i(6,4)]:
 			units.append({"id":"flag-%d-%d" % [f.x,f.y],"team":"neutral","faction":"neutral","pieceType":"flag","moveProfile":"none","facing":"north","x":f.x,"y":f.y})
+	for u in units:
+		if u.team == "player":
+			u["faction"] = FACTIONS[faction.selected]
+		elif u.team == "enemy":
+			u["faction"] = "red"
 	invalidate_ai()
-	state = State.new({"id":"godot-rules-lab","board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":null if kind in ["protect-neutral","capture-flags"] else 10,"neutralId":"neutral-target","flagGoals":{"player":[{"x":0,"y":7},{"x":1,"y":7}],"enemy":[{"x":6,"y":0},{"x":7,"y":0}]} if kind == "capture-flags" else {}},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true,"destructible":kind in ["protect-neutral","capture-flags"]}]},123)
+	state = State.new({"id":"godot-rules-lab","teams":{"player":FACTIONS[faction.selected],"enemy":"red"},"board":{"size":8},"rules":{"victory":kind,"targetRow":0,"surviveRounds":20,"encroachmentStartAction":null if kind in ["protect-neutral","capture-flags"] else 10,"neutralId":"neutral-target","flagGoals":{"player":[{"x":0,"y":7},{"x":1,"y":7}],"enemy":[{"x":6,"y":0},{"x":7,"y":0}]} if kind == "capture-flags" else {}},"units":units,"boardElements":[{"x":3,"y":3,"blocking":true},{"x":4,"y":4,"blocking":true,"destructible":kind in ["protect-neutral","capture-flags"]}]},123)
 	selected = null
 	pending = []
 	message = ""
@@ -606,6 +631,9 @@ func press_cell(i: int) -> void:
 		return
 	var x = i % 8
 	var y = int(i / 8.0)
+	if placing_power:
+		place_power(i)
+		return
 	var unit = state.active_at(x,y)
 	if state.phase == "deployment":
 		var chosen = state.unit_by_id(selected)
@@ -866,14 +894,22 @@ func execute(action: Dictionary) -> void:
 	refresh()
 
 func refresh() -> void:
+	if state != board_3d.last_state or not Powers.available(state) or state.power.faction != "red":
+		placing_power = false
+	board_3d.power_selecting = placing_power
 	var available = {}
-	if selected != null and state.phase == "deployment":
+	if placing_power:
+		for y in state.size():
+			for x in state.size():
+				if Powers.can_place(state,x,y):
+					available[Vector2i(x,y)] = true
+	if not placing_power and selected != null and state.phase == "deployment":
 		var chosen = state.unit_by_id(selected)
 		for y in state.size():
 			for x in state.size():
 				if deployment_editable(chosen) and Deploy.can_place(state,chosen,x,y):
 					available[Vector2i(x,y)] = true
-	elif selected != null:
+	elif not placing_power and selected != null:
 		for a in Moves.legal_actions(state):
 			if a.unitId == selected:
 				available[Vector2i(a.x,a.y)] = true
@@ -996,6 +1032,12 @@ func report_table_web() -> void:
 	data["book_pan"] = [board_3d.book_pan_offset.x,board_3d.book_pan_offset.y]
 	data["speaker"] = speaker_diagnostics()
 	data["reserves"] = reserves
+	var power_points := []
+	if board_3d.power_root.visible:
+		for i in board_3d.power_slots.size():
+			var point: Vector2 = bounds.position+board_3d.project_power(i)
+			power_points.append([point.x,point.y])
+	data["power"] = {"faction":state.power.faction,"charges":state.power.charges,"remaining":state.power.remaining,"available":Powers.available(state),"selecting":placing_power,"points":power_points,"wings":board_3d.piece_nodes.values().filter(func(node): return node.has_node("FlightVisual")).size()}
 	var coin_point: Vector2 = bounds.position+board_3d.project_coin()
 	data["coin"] = {"point":[coin_point.x,coin_point.y],"confirmable":board_3d.turn_coin.confirmable,"motion":board_3d.turn_coin.motion}
 	if board_3d.return_available:
@@ -1026,3 +1068,36 @@ func report_table_web() -> void:
 	data["ai_busy"] = ai_busy
 	data["difficulty"] = ai_difficulty
 	JavaScriptBridge.eval("window.turnOverTableLab = "+JSON.stringify(data),true)
+
+func power_input_ready() -> bool:
+	return state != null and Powers.available(state) and not phase_notice.visible and not ai_busy and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not board_3d.card_is_open() and not is_instance_valid(board_3d.focused_budget) and not board_3d.is_animating() and pending.is_empty()
+
+func press_power() -> void:
+	if not power_input_ready():
+		return
+	if state.power.faction == "red":
+		placing_power = not placing_power
+		selected = null
+		state.selectedId = null
+		refresh()
+		return
+	var kind: String = state.power.faction
+	if EngineRules.activate_power(state):
+		invalidate_ai()
+		selected = null
+		pending.clear()
+		message = ""
+		if kind == "green":
+			board_3d.animate_hourglass()
+		refresh()
+
+func place_power(index: int) -> void:
+	if not power_input_ready() or state.power.faction != "red":
+		return
+	var valid := index >= 0 and EngineRules.activate_power(state,index%8,floori(float(index)/8.0))
+	placing_power = false
+	selected = null
+	state.selectedId = null
+	if not valid:
+		board_3d.sfx.play_event("invalid")
+	refresh()

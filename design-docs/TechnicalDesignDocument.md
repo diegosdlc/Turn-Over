@@ -66,3 +66,7 @@ OpenSpec: [campaña extensible](../openspec/changes/extensible-campaign/proposal
 La [ruta de optimización](../docs/OPTIMIZATION.md) toma como referencia el runtime activo de Godot 4.8 y la exportación web monohilo. Prioriza cierres e IA, copias de estado y banda, actualizaciones de la mesa y carga de recursos. El catálogo de campaña se dimensiona para 5 a 20 niveles. La selección de hasta diez piezas se resuelve entre encuentros, con independencia del presupuesto de despliegue. La generación procedural se estudiará en otro modo.
 
 [Diseño técnico](../openspec/changes/optimize-turn-performance/design.md) · [Requisitos de rendimiento](../openspec/changes/optimize-turn-performance/specs/turn-performance/spec.md) · [Requisitos de banda](../openspec/changes/optimize-turn-performance/specs/campaign-roster/spec.md).
+
+## 13. Habilidades de facción — Godot
+
+`FactionPowers` valida comandos gratuitos y `CombatState` conserva su estado por encuentro. El vuelo afecta rutas, no destinos; las sondas de cierres no dependen de la movilidad temporal. Los forks de IA copian las cargas y efectos sin historial. La sesión Godot v2 separa el snapshot de combate legado de las cargas y de un checkpoint de retroceso acotado: guarda el mismo archivo local y acepta v1 sin fabricar historial. `TableBoard` presenta objetos de facción y animaciones independientes de coordenadas lógicas. El editor permite parametrizar `factionPowers` por facción en el JSON aditivo. [Diseño OpenSpec](../openspec/changes/faction-power-ups/design.md).

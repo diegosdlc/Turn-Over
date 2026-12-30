@@ -1,5 +1,6 @@
 extends RefCounted
 ## Pure encounter state for deployment and combat.
+const Powers = preload("res://core/faction_powers.gd")
 const MASK = 0xffffffff
 var level: Dictionary
 var units: Array = []
@@ -15,6 +16,10 @@ var encroachmentSeed: int = 0
 var matchSeed: int = 0
 var turnResult: Variant = null
 var selectedId: Variant = null
+var power: Dictionary = {}
+var undo_checkpoint: Variant = null
+var undo_candidate: Variant = null
+var record_power_history := true
 # Presentation progress is saved separately from deterministic combat snapshots.
 var training_read: Array = []
 var deploymentMode = "classic"
@@ -41,6 +46,9 @@ static func hash_seed(value: String) -> int:
 
 func reset() -> void:
 	training_read.clear()
+	power = Powers.initial(level)
+	undo_checkpoint = null
+	undo_candidate = null
 	units = level.get("units", []).duplicate(true)
 	boardElements = level.get("boardElements", []).duplicate(true)
 	currentTurn = "player"
@@ -198,6 +206,8 @@ func restore(data: Dictionary) -> void:
 func fork():
 	var other = get_script().new(level, matchSeed)
 	other.restore(snapshot())
+	other.power = power.duplicate(true)
+	other.record_power_history = false
 	other.selectedId = selectedId
 	other.deploymentMode = deploymentMode
 	other.deploymentRound = deploymentRound
@@ -208,4 +218,6 @@ func fork():
 	return other
 
 func change_turn() -> void:
+	if currentTurn == "player":
+		Powers.own_turn_ended(self)
 	currentTurn = "enemy" if currentTurn == "player" else "player"

@@ -68,6 +68,7 @@ Una acción de combate por turno. Jugador e IA comparten generador y transición
 | Despliegue | Seleccionar piezas de la banda con coste base/evolucionado; tres oleadas con un tercio del presupuesto y sin arrastre | Reserva inactiva y sin coste; recolocación y retirada; límites de filas y casillas. [Despliegue](../docs/DEPLOYMENT.md) |
 | Cierre del tablero | Aviso previo y conversión de casilla en muro permanente, con destrucción de ocupantes al resolver | Aviso, animación y muro; preservar movilidad/conectividad y ruta de escolta según contrato; configuración por nivel. [Balance](../docs/BALANCE.md) |
 | Campaña y evolución | Roster persistente, supervivientes, reservas, reclutas y habilidades evolucionadas | Progresión y costes; rey de misión no forma parte del roster. [Evolución](../docs/EVOLUTION.md) |
+| Poderes de facción | Habilidad gratuita exclusiva del jugador: Kundora retrocede una ronda (2 cargas); Tolias Sol coloca obstáculos destructibles (3, uno por turno); Yg Gwol Tsung sobrevuela unidades y terreno (1 carga, 2 turnos propios). | Objetos diegéticos con cargas; respetar destino y objetivos; sin retroceso terminal. Balance configurable por encuentro. [OpenSpec](../openspec/changes/faction-power-ups/proposal.md) |
 | IA | Rival Minimax con perfiles tácticos por misión, mismas reglas que el jugador | Presupuesto temporal, fallback legal, semilla y presupuesto por nodos para pruebas. [Determinismo](../docs/DETERMINISM.md) |
 
 ## 4. Mundo y ambientación

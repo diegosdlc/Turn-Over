@@ -126,3 +126,17 @@ In-progress session schema is version `6`. A saved session contains:
 - `balance/pieces.csv` and `balance/levels.csv`
 - `docs/DEPLOYMENT.md`
 - `docs/EVOLUTION.md`
+
+## Godot: faction powers
+
+The selected player's faction, not the originating faction of recruited pieces, determines a free tactical power. The rival AI does not activate powers in this release. Charges reset per encounter; neither deployment nor a completed battle allows activation.
+
+| Faction | Default | Rules |
+| --- | --- | --- |
+| Kundora | 2 charges | Turn the hourglass to restore the immediately previous own turn and intervening enemy response. No chained rollback, no refunds, no reversal of a terminal result. |
+| Tolias Sol | 3 charges | Drag a reserve obstacle onto any empty cell with no special gameplay function, at most once per own turn. Destructible terrain persists and destroying it does not refund its charge. |
+| Yg Gwol Tsung | 1 charge / 2 own turns | Tap the wing token. All active controlled pieces can fly over intermediate units and terrain, including permanent arena closures, without changing their movement patterns or destination rules. |
+
+Godot saves use version 2 (same local path, automatic v1 compatibility); ability state and one bounded undo checkpoint are separate from the legacy combat snapshot. AI forks copy the current ability state without history. A legacy save gains default charges but cannot rewind an unrecorded turn. The per-level `factionPowers` mapping in `balance/level-mechanics.json` can override charges, duration and availability by faction ID without changing CSVs.
+
+See [proposal/specification](../openspec/changes/faction-power-ups/proposal.md), [design](../openspec/changes/faction-power-ups/design.md) and [tests](../game/tests/faction_powers_test.gd). Multiplayer, infinite mode and rival power activation remain future design work.

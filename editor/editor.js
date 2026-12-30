@@ -302,6 +302,19 @@ function properties() {
   node(panel,'small').id='quota';
   node(panel,'small','Las trampas empiezan en la acción indicada. Déjalo vacío para desactivarlas.');
   field(panel,'Facción de prueba',draft.faction,v=>edit(()=>draft.faction=v),factions);
+  const powers=section('Poder de facción');
+  const current=m.factionPowers?.[draft.faction]||{};
+  const updatePower=(key,value)=>edit(()=>{
+    m.factionPowers??={}; m.factionPowers[draft.faction]??={};
+    m.factionPowers[draft.faction][key]=value;
+  },false);
+  field(powers,'Habilitado',String(current.enabled!==false),v=>updatePower('enabled',v==='true'),{'true':'Sí','false':'No'});
+  const charges=field(powers,'Cargas por batalla',current.charges??({green:2,red:3,yellow:1}[draft.faction]),v=>updatePower('charges',v===''?-1:Number(v)),null,'number');
+  charges.min=0; charges.max=10; charges.step=1;
+  if(draft.faction==='yellow') {
+    const duration=field(powers,'Turnos propios de vuelo',current.duration??2,v=>updatePower('duration',v===''?0:Number(v)),null,'number');
+    duration.min=1; duration.max=10; duration.step=1;
+  }
   const ai=section('Inteligencia artificial');
   field(ai,'Perfil',l.ai_profile,v=>edit(()=>l.ai_profile=v,false),entries(catalogue['ai-profiles'].map(p=>p.profile_id)));
   number(ai,'Profundidad (1–20)','ai_depth');
