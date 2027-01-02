@@ -2,6 +2,11 @@
 ## Runtime
 The active Godot runtime owns one MusicManager and one SFXManager per tabletop. The speaker is the sole music control (mute/resume and five volume steps); the book has no audio player or music toggle. Audio begins with user interaction, retaining the existing initially muted music behavior for browsers. The book's Settings → Credits lists shipped audio and is localized via locales/texts.csv.
 The gameplay controller and presentation consume *live* state only; no sounds play during AI search, no audio changes combat state, and reloading a save reconstructs the music/tension without replaying old SFX. No network download at runtime. Missing optional assets are silent; the existing provisional soundtrack remains the fallback.
+## Shared score · Ritmo da Vitória
+The menu and levels without a dedicated score use `game/audio/music/default/`. Enable the speaker to hear the 7.71 s intro. Entering the first encounter from the menu preserves playback. The 64-bar loop keeps the original tempo changes (roughly 130–134 BPM). Each stereo Vorbis loop decodes to 5,556,583 samples per channel at 48 kHz (115.762 s). Align edits by sample position, not a fixed 132 BPM grid.
+
+The source is a stereo master. Complementary spectral masks reserve some bass and transients for the first warning and more attack and brightness for the fourth closure. Summing all three recovers the edited mix before lossy encoding. The result cues use the closing phrase, a slowed and filtered ending for defeat and a single final hit for a draw. No separate bridge is needed for this shared theme.
+
 ## Adding music
 Copy original mastered OGG Vorbis files into `game/audio/music/<campaign-level-id>/` (IDs from balance/levels.csv). Use `menu/` for the start screen or `default/` for shared fallback.
 - `base_loop.ogg` (required for an adaptive theme): seamless rhythmic loop.
@@ -34,3 +39,4 @@ When importing audio, record original filename, author, source URL, exact licens
 | File | Credit | Source / license |
 |---|---|---|
 | assets/music/magiksolo-pirate-tavern-full-version-167990.mp3 | Pirate Tavern (Full Version!), Magiksolo / Artem Hramushkin | [Pixabay](https://pixabay.com/music/main-title-pirate-tavern-full-version-167990/) / Pixabay Content License; provisional legacy asset |
+| game/audio/music/default/*.ogg | Ritmo da Vitória — diegorevocs (Suno) | Project owner supplied WhatsApp Audio 2026-11-11 at 21.43.28.mpeg and confirmed permission to publish the edited OGG files in this repository. No independent reuse license specified. Edits described above. |

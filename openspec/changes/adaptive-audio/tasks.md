@@ -3,3 +3,5 @@
 - [x] Add localized credits in Settings
 - [x] Validate imports and local tests
 - [ ] Verify Web export and Pages publication
+- [x] Integrate the authorized shared score, localized credits and a regression check for aligned OGG layers and one-shot cues
+- [ ] Check the shared loop and both trap transitions on mobile browsers

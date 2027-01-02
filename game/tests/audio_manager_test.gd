@@ -27,7 +27,23 @@ func require(condition: bool, label: String) -> bool:
 		quit(1)
 	return condition
 
+func check_default_score() -> bool:
+	var score := Manager.new()
+	var base := score.track("default","base_loop",true)
+	var ok := require(base != null and base.get_length() > 0.0,"default score has a base loop")
+	if ok:
+		for key in ["tension_01","tension_02"]:
+			var layer := score.track("default",key,true)
+			ok = require(layer != null and is_equal_approx(layer.get_length(),base.get_length()),key+" matches base duration") and ok
+		for key in ["intro","victory","defeat","draw"]:
+			var cue := score.track("default",key,false)
+			ok = require(cue != null and cue.get_length() > 0.0,key+" is available") and ok
+	score.free()
+	return ok
+
 func _run() -> void:
+	if not check_default_score():
+		return
 	var manager := FixtureMusic.new()
 	root.add_child(manager)
 	var sfx := Sfx.new()
