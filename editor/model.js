@@ -46,6 +46,15 @@ export function validate(d,c) {
   require(id(l.level_id) && !c.levels.some(row=>row.level_id===l.level_id),'Usa un ID nuevo con minúsculas, números, guiones o guiones bajos.');
   require(l.name.trim() && l.name.length<=70 && !/^[=+@-]/.test(l.name.trim()),'Revisa el nombre del nivel.');
   require(l.kind==='campaign' && l.next_level_id==='' && l.name_key==='' && ['elimination','escort-king','capture-king','survive'].includes(l.victory),'Misión base incorrecta.');
+  if(m.factionPowers!==undefined) {
+    require(m.factionPowers && typeof m.factionPowers==='object' && !Array.isArray(m.factionPowers),'Configuración de poderes inválida.');
+    for(const [f,p] of Object.entries(m.factionPowers)) {
+      require(Object.hasOwn(factions,f) && p && typeof p==='object' && !Array.isArray(p),'Poder de facción inválido.');
+      for(const [key,value] of Object.entries(p)) require(
+        key==='enabled'?typeof value==='boolean':(['charges','duration'].includes(key)&&Number.isInteger(value)&&integer(value,key==='charges'?0:1,10)),
+        'Revisa las cargas y duración del poder.');
+    }
+  }
   require(!m.victory || (['protect-neutral','capture-flags'].includes(m.victory) && l.victory==='elimination'),'Objetivo incorrecto.');
   require(integer(l.point_limit,3,2147483647) && +l.point_limit%3===0,'El presupuesto debe ser positivo y divisible por tres.');
   require(!l.encroachment_start_action || integer(l.encroachment_start_action,1,2147483647),'Revisa la acción de inicio de las trampas.');

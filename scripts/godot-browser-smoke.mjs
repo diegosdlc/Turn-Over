@@ -313,6 +313,34 @@ try {
   await page.screenshot({path:'testing-artifacts/godot-table-3d.png'});
   assert.deepEqual(errors,[]);
   console.log('PASS: 3D table actual canvas selection and legal knight movement');
+  // Faction props are exercised via real canvas input, not injected commands.
+  lab = await page.evaluate(()=>window.turnOverTableLab);
+  assert.equal(lab.power.faction,'green');
+  assert.equal(lab.power.available,true);
+  await clickLogical(lab.power.points[0],lab);
+  await page.waitForFunction(()=>window.turnOverTableLab?.actions===0 && window.turnOverTableLab.power.charges===1,null,{timeout:10000});
+  await page.waitForTimeout(700);
+  await page.screenshot({path:'testing-artifacts/godot-power-kundora.png'});
+  const redFixture = new URL(fixture);
+  redFixture.searchParams.set('faction','red');
+  await page.goto(redFixture.toString());
+  await page.waitForFunction(()=>window.turnOverTableLab?.power?.faction==='red' && window.turnOverTableLab.power.points.length===3,null,{timeout:90000});
+  lab = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(lab.power.points[0],lab);
+  await page.waitForFunction(()=>window.turnOverTableLab?.power?.selecting);
+  lab = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(lab.points[29],lab);
+  await page.waitForFunction(()=>window.turnOverTableLab?.power?.charges===2 && window.turnOverTableLab.actions===0,null,{timeout:10000});
+  await page.screenshot({path:'testing-artifacts/godot-power-tolias.png'});
+  const yellowFixture = new URL(fixture);
+  yellowFixture.searchParams.set('faction','yellow');
+  await page.goto(yellowFixture.toString());
+  await page.waitForFunction(()=>window.turnOverTableLab?.power?.faction==='yellow' && window.turnOverTableLab.power.points.length===1,null,{timeout:90000});
+  lab = await page.evaluate(()=>window.turnOverTableLab);
+  await clickLogical(lab.power.points[0],lab);
+  await page.waitForFunction(()=>window.turnOverTableLab?.power?.remaining===2 && window.turnOverTableLab.power.wings===6 && window.turnOverTableLab.actions===0,null,{timeout:10000});
+  await page.screenshot({path:'testing-artifacts/godot-power-yg-gwol-tsung.png'});
+  console.log('PASS: faction props, free placement, flyover visual and bounded rewind');
   // Same real 3D combat fixture, but enable the actual production enemy controller.
   const aiUrl = new URL(gameUrl);
   aiUrl.searchParams.set('qa','ai');

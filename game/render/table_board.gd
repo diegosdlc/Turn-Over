@@ -1,6 +1,9 @@
 extends SubViewportContainer
 ## Presentation only: one logical cell = one world-space square; no gameplay rules here.
 signal cell_pressed(index: int)
+signal power_pressed
+signal power_drop(index: int)
+signal power_drag_started
 signal reserve_pressed(id: String)
 signal deployment_drop(id: String,index: int,reserve_team: String)
 signal reserve_zone_pressed(team: String)
@@ -13,6 +16,7 @@ signal budget_focus_changed(active: bool)
 signal start_menu_pressed(action: String)
 signal return_menu_pressed
 
+const Powers = preload("res://core/faction_powers.gd")
 const MIN_ZOOM := 0.30
 const MAX_ZOOM := 1.25
 const ZOOM_STEP := 0.15
@@ -111,6 +115,15 @@ var last_selected = null
 var last_available: Dictionary = {}
 var deployment_info: Dictionary = {}
 var reserve_positions: Dictionary = {}
+var power_root: Node3D
+var power_slots: Array[Node3D] = []
+var power_labels: Array[Label3D] = []
+var power_visual_key := ""
+var power_selecting := false
+var power_drag_node: Node3D
+var power_drag_highlight := false
+var hourglass: Node3D
+var hourglass_motion: Tween
 var drag_piece_id: String = ""
 var drag_piece_origin := Vector3.ZERO
 const RESERVE_SURFACE := -0.275
@@ -171,6 +184,11 @@ func _ready() -> void:
 	obstacles = world.get_node("Obstacles")
 	tokens = world.get_node("Tokens")
 	turn_coin = world.get_node("TurnCoin")
+	power_root = Node3D.new()
+	power_root.name = "FactionPower"
+	world.add_child(power_root)
+	power_root.position = Vector3(4.95,-0.275,-0.85)
+	power_root.hide()
 	survival_counter = world.get_node("Board/SurvivalCounter")
 	survival_counter.setup(book)
 	counter_home = survival_counter.position
@@ -469,6 +487,9 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 	if not initialized:
 		return
 	if reset:
+		power_visual_key = ""
+		if hourglass_motion != null and hourglass_motion.is_valid():
+			hourglass_motion.kill()
 		finish_reserve_exit()
 		clear_piece_drag()
 		for id in piece_nodes.keys():
@@ -476,6 +497,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 		reserve_positions.clear()
 		reset_view(0.70 if s.phase == "deployment" else 1.0)
 	book.set_state(s)
+	sync_power(s)
 	survival_counter.sync(s,reset)
 	piece_reference.sync(s)
 	for card in budget_cards:
@@ -573,6 +595,7 @@ func sync(s,selected: Variant,available: Dictionary, info: Dictionary = {}) -> v
 			node.position = start
 			piece_nodes[u.id] = node
 			signatures[u.id] = signature
+		sync_wings(node,Powers.flying(s,u) and not in_reserve)
 		node.rotation.y = PI if u.get("facing","north") == "south" else 0.0
 		node.scale = Vector3.ONE*(1.12 if in_reserve and u.id == selected else 1.0)
 		if node.position.distance_to(dest)>0.001:
@@ -650,6 +673,8 @@ func finish_reserve_exit() -> void:
 	survival_counter.position = counter_home
 
 func is_animating() -> bool:
+	if hourglass_motion != null and hourglass_motion.is_running():
+		return true
 	if reserve_motion != null and reserve_motion.is_running():
 		return true
 	for tween in tweens.values():
@@ -671,7 +696,7 @@ func pick(local: Vector2,dropping: bool = false) -> int:
 		var cell := Vector2i(floori(ground.x+4.0),floori(ground.z+4.0))
 		if Rect2i(0,0,8,8).has_point(cell):
 			tile = cell.y*8+cell.x
-			if last_state != null and last_state.phase == "deployment" and (dropping or last_available.has(cell)):
+			if last_state != null and (last_state.phase == "deployment" or power_selecting or (dropping and last_state.power.faction == "red" and last_state.phase == "play")) and (dropping or last_available.has(cell)):
 				return tile
 	# Outside placement the visible figure keeps priority.
 	var nearest = INF
@@ -729,6 +754,14 @@ func begin_piece_drag(local: Vector2) -> void:
 		return
 	if is_animating() or coin_at(local) or deck_at(local) or is_instance_valid(budget_at(local)):
 		return
+	if last_state != null and last_state.power.faction == "red" and Powers.available(last_state):
+		var slot := power_at(local)
+		if slot >= 0:
+			power_drag_node = power_slots[slot]
+			drag_piece_id = "@power"
+			drag_piece_origin = power_drag_node.position
+			power_drag_highlight = false
+			return
 	var id := deployment_piece_at(local)
 	if id.is_empty() or not deployment_info.get(id,{}).get("editable",false):
 		return
@@ -736,6 +769,14 @@ func begin_piece_drag(local: Vector2) -> void:
 	drag_piece_origin = piece_nodes[id].position
 
 func preview_piece_drag(local: Vector2) -> void:
+	if drag_piece_id == "@power" and is_instance_valid(power_drag_node):
+		if not power_drag_highlight:
+			power_drag_highlight = true
+			power_drag_started.emit()
+		var p = ground_at(local)
+		if p != null:
+			power_drag_node.global_position = Vector3(p.x,SURFACE+0.35,p.z)
+		return
 	if drag_piece_id.is_empty() or not piece_nodes.has(drag_piece_id):
 		return
 	var p = ground_at(local)
@@ -744,6 +785,10 @@ func preview_piece_drag(local: Vector2) -> void:
 		node.position = Vector3(p.x,SURFACE+0.65,p.z)
 
 func clear_piece_drag() -> void:
+	if is_instance_valid(power_drag_node):
+		power_drag_node.position = drag_piece_origin
+	power_drag_node = null
+	power_drag_highlight = false
 	if not drag_piece_id.is_empty() and piece_nodes.has(drag_piece_id):
 		var node: Node3D = piece_nodes[drag_piece_id]
 		node.position = drag_piece_origin
@@ -752,6 +797,10 @@ func clear_piece_drag() -> void:
 func finish_piece_drag(local: Vector2) -> void:
 	var id := drag_piece_id
 	clear_piece_drag()
+	if id == "@power":
+		var target := pick(local,true) if Rect2(Vector2.ZERO,size).has_point(local) else -1
+		power_drop.emit(target)
+		return
 	if id.is_empty() or not Rect2(Vector2.ZERO,size).has_point(local):
 		return
 	var index := pick(local,true)
@@ -1033,6 +1082,9 @@ func tap_cell(local: Vector2) -> void:
 			deck.open_card(pile)
 			return
 	if start_menu or not Rect2(Vector2.ZERO,size).has_point(local) or is_animating():
+		return
+	if power_at(local) >= 0:
+		power_pressed.emit()
 		return
 	if coin_at(local):
 		# Never pass a combat turn manually, nor queue a confirmation during a flip.
@@ -1360,6 +1412,8 @@ func leave_start_menu(deployment: bool) -> void:
 	await animate_start_coins(false)
 	book.set_start_menu(false)
 	start_menu = false
+	if last_state != null:
+		sync_power(last_state)
 	deck.visible = not deck.cards.is_empty()
 	update_budget_visibility()
 	if picker == null:
@@ -1439,6 +1493,7 @@ func return_to_start_menu(loadable: bool) -> void:
 	await animate_return_coin(false)
 	deck.clear_cards()
 	survival_counter.clear()
+	power_root.hide()
 	deck.position = deck_home
 	clear_budget_cards()
 	start_menu = true
@@ -1455,3 +1510,142 @@ func return_to_start_menu(loadable: bool) -> void:
 	book_transition = false
 	fit_camera()
 	camera_changed.emit()
+
+# Physical faction props, separate from the rule state. The same ray picking
+# and drag path support desktop and touch without an overlay button.
+func power_label(parent: Node3D, at: Vector3, value: String) -> Label3D:
+	var label := Label3D.new()
+	label.position = at
+	label.text = value
+	label.font_size = 64
+	label.pixel_size = 0.0065
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = false
+	label.modulate = Color("#fff4d4")
+	label.outline_modulate = Color("#433822")
+	label.outline_size = 10
+	parent.add_child(label)
+	return label
+
+func make_wings(parent: Node3D, at: Vector3, size_factor: float, color: Color, flat: bool=false) -> Node3D:
+	var root := Node3D.new()
+	parent.add_child(root)
+	root.position = at
+	root.set_meta("faction_wings",true)
+	root.scale = Vector3.ONE*size_factor
+	if flat:
+		root.rotation.x = -PI/2
+	for side in [-1,1]:
+		for i in 4:
+			var feather := box(root,Vector3(0.13,0.46-0.045*i,0.07),Vector3(side*(0.14+0.11*i),0.11+0.05*i,0),color.lightened(float(i)*0.035),Vector3(0,0,-side*(36+9*i)))
+			feather.name = "Feather%d_%d" % [side,i]
+	return root
+
+func sync_wings(node: Node3D, active: bool) -> void:
+	var holder := node.get_node_or_null("FlightVisual") as Node3D
+	if active and holder == null:
+		var contents := node.get_children()
+		holder = Node3D.new()
+		holder.name = "FlightVisual"
+		node.add_child(holder)
+		for child in contents:
+			if child is Node3D and child.name != "Contact":
+				child.reparent(holder,false)
+		make_wings(holder,Vector3(0,0.48,0.18),0.85,Color("#e9d39a"))
+		var lift := node.create_tween().set_loops()
+		lift.tween_property(holder,"position:y",0.30,0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		lift.tween_property(holder,"position:y",0.22,0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		node.set_meta("flight_tween",lift)
+	elif not active and holder != null:
+		var lift: Tween = node.get_meta("flight_tween",null)
+		if lift != null:
+			lift.kill()
+			node.remove_meta("flight_tween")
+		for child in holder.get_children():
+			# Wings are the only un-authored, unnamed Node3D branch.
+			if child.has_meta("faction_wings"):
+				continue
+			child.reparent(node,false)
+		node.remove_child(holder)
+		holder.queue_free()
+
+func make_power_slot(at: Vector3) -> Node3D:
+	var slot := Node3D.new()
+	power_root.add_child(slot)
+	slot.position = at
+	power_slots.append(slot)
+	return slot
+
+func sync_power(s) -> void:
+	if power_root == null:
+		return
+	var kind: String = s.power.faction
+	power_root.visible = not start_menu and s.powers_enabled and s.phase == "play" and kind != ""
+	if not power_root.visible:
+		return
+	var key := kind + (":"+str(s.power.charges) if kind == "red" else "")
+	if key != power_visual_key:
+		if hourglass_motion != null and hourglass_motion.is_valid():
+			hourglass_motion.kill()
+		hourglass = null
+		power_visual_key = key
+		clear_nodes(power_root)
+		power_slots.clear()
+		power_labels.clear()
+		if kind == "green":
+			var slot := make_power_slot(Vector3.ZERO)
+			hourglass = Node3D.new()
+			hourglass.position.y = 0.59
+			slot.add_child(hourglass)
+			for side in [-1,1]:
+				cylinder(hourglass,0.32,0.32,0.14,Vector3(0,side*0.49,0),Color("#657f50"),16)
+				cylinder(hourglass,0.24 if side < 0 else 0.035,0.035 if side < 0 else 0.24,0.42,Vector3(0,side*0.23,0),Color("#d5b66b"),16)
+				power_labels.append(power_label(hourglass,Vector3(0.06,side*0.49,0.32),""))
+			for x in [-0.25,0.25]:
+				for z in [-0.19,0.19]:
+					cylinder(hourglass,0.027,0.027,0.93,Vector3(x,0,z),Color("#5b513d"),8)
+		elif kind == "yellow":
+			var slot := make_power_slot(Vector3.ZERO)
+			cylinder(slot,0.47,0.47,0.13,Vector3(0,0.07,0),Color("#806337"),24)
+			cylinder(slot,0.40,0.40,0.055,Vector3(0,0.16,0),Color("#cba44e"),24)
+			make_wings(slot,Vector3(0,0.21,-0.10),0.56,Color("#fff2c2"),true)
+			power_labels.append(power_label(slot,Vector3(0,0.24,0.29),""))
+		elif kind == "red":
+			for i in int(s.power.charges):
+				var slot := make_power_slot(Vector3(0.80*(i%3),0.45*floori(float(i)/3.0),0))
+				var color := Color("#8d826c")
+				box(slot,Vector3(0.72,0.31,0.66),Vector3(0,0.16,0),color,Vector3(0,9,0))
+				box(slot,Vector3(0.27,0.18,0.42),Vector3(-0.15,0.38,0.02),color.lightened(0.18),Vector3(0,-18,0))
+				box(slot,Vector3(0.22,0.13,0.30),Vector3(0.14,0.35,-0.05),color.darkened(0.12),Vector3(0,20,0))
+	for label in power_labels:
+		label.text = str(s.power.charges)
+		if kind == "yellow" and s.power.remaining > 0:
+			label.text = "%d · %d" % [s.power.charges,s.power.remaining]
+		label.modulate = Color("#fff4d4") if Powers.available(s) or s.power.remaining > 0 else Color("#aaa59a")
+
+func animate_hourglass() -> void:
+	if not is_instance_valid(hourglass):
+		return
+	if hourglass_motion != null and hourglass_motion.is_valid():
+		hourglass_motion.kill()
+	hourglass_motion = create_tween()
+	hourglass_motion.tween_property(hourglass,"rotation:z",hourglass.rotation.z+PI,0.60).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func power_at(local: Vector2) -> int:
+	if not is_instance_valid(power_root) or not power_root.visible or size.x<=0 or size.y<=0:
+		return -1
+	var uv := local/size*Vector2(view.size)
+	var origin := camera.project_ray_origin(uv)
+	var direction := camera.project_ray_normal(uv)
+	for i in range(power_slots.size()-1,-1,-1):
+		var p := power_slots[i].global_position
+		var height := 1.18 if last_state.power.faction == "green" else 0.62
+		if AABB(p+Vector3(-0.34,0,-0.34),Vector3(0.68,height,0.68)).intersects_ray(origin,direction) != null:
+			return i
+	return -1
+
+func project_power(index: int=0) -> Vector2:
+	if index >= power_slots.size():
+		return Vector2.ZERO
+	var p := power_slots[index].global_position+Vector3.UP*(0.59 if last_state.power.faction == "green" else 0.25)
+	return camera.unproject_position(p)/Vector2(view.size)*size

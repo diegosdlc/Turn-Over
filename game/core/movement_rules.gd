@@ -1,5 +1,6 @@
 extends RefCounted
 ## Canonical action order intentionally matches src/core/rules.js.
+const Powers = preload("res://core/faction_powers.gd")
 const ORTHO = [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1)]
 const DIAG = [Vector2i(1,1), Vector2i(1,-1), Vector2i(-1,1), Vector2i(-1,-1)]
 const ALL = [Vector2i(1,0), Vector2i(-1,0), Vector2i(0,1), Vector2i(0,-1), Vector2i(1,1), Vector2i(1,-1), Vector2i(-1,1), Vector2i(-1,-1)]
@@ -26,6 +27,7 @@ static func square(s, u: Dictionary, x: int, y: int) -> Variant:
 
 static func lines(s, u: Dictionary, directions: Array, bounce: bool = false) -> Array:
 	var moves = []
+	var fly := Powers.flying(s,u)
 	var seen = {}
 	var last: int = s.size() - 1
 	for d in directions:
@@ -45,7 +47,7 @@ static func lines(s, u: Dictionary, directions: Array, bounce: bool = false) -> 
 				if not bounce or not seen.has(k):
 					moves.append(op)
 					seen[k] = true
-			if s.blocked(x,y) or s.active_at(x,y) != null:
+			if not fly and (s.blocked(x,y) or s.active_at(x,y) != null):
 				break
 			if bounce:
 				var vertical = x == 0 or x == last

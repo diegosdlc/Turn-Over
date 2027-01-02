@@ -18,3 +18,7 @@ Los objetivos de escolta neutral y banderas usan una base de destrucción y la r
 ## Pruebas
 
 Tras preparar el contenido de Godot, ejecuta `bash scripts/godot-strict.sh editor godot --headless --path game --script res://tests/editor_test.gd`. Para probar la web, ejecuta `python3 scripts/stage-editor.py RUTA_EXPORT_WEB` después de exportar Godot, sirve la carpeta por HTTP y ejecuta `EDITOR_URL=http://localhost:8000/editor/ node scripts/editor-smoke.mjs` con Playwright y Chromium instalados.
+
+### Poder de facción
+
+En las propiedades de la misión, elige la facción de prueba y abre **Poder de facción**. Permite desactivar su poder, variar sus cargas (0–10) y, para Yg Gwol Tsung, configurar cuántos turnos propios dura el vuelo (1–10). El ZIP conserva los ajustes por facción dentro de `mechanics.factionPowers`, por ejemplo `{"yellow":{"enabled":true,"charges":1,"duration":2}}`. Si no se indican parámetros, se usan los valores por defecto. El laboratorio de mecánicas también permite cambiar la facción con su selector, sin tocar las partidas guardadas de campaña.

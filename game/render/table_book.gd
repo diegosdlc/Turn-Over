@@ -15,7 +15,8 @@ const RULE_PAGES := [
 	["notebook.rules.deploy.title","notebook.rules.deploy.area"],
 	["notebook.rules.capture.title","notebook.rules.capture.body"],
 	["notebook.rules.traps.title","book.traps.body"],
-	["notebook.rules.promotion.title","book.promotion.body"]
+	["notebook.rules.promotion.title","book.promotion.body"],
+	["book.powers.title","book.powers.body"]
 ]
 var start_menu := false
 var menu_loadable := false
@@ -25,6 +26,8 @@ signal language_changed
 signal sound_requested(event: String)
 signal content_changed
 signal difficulty_changed(value: String)
+signal faction_powers_changed(enabled: bool)
+var faction_powers_enabled := true
 const DIFFICULTIES = ["easy","normal","hard"]
 var difficulty := "normal"
 var reading_tabs: Node3D
@@ -355,8 +358,10 @@ func redraw() -> void:
 			body += "\n\n"+tr_book("mission.flags_score").replace("{player}",str(tally.player)).replace("{enemy}",str(tally.enemy)).replace("{total}",str(tally.total))
 		label_at(body,Vector2(555,150),Vector2(450,590),30)
 	else:
-		label_at(tr_book("book.options.hint"),Vector2(62,285),Vector2(395,300),32)
+		label_at(tr_book("book.options.hint"),Vector2(62,275),Vector2(395,115),28)
 		if page == 0:
+			label_at(tr_book("ui.settings.faction_powers"),Vector2(62,395),Vector2(395,68),32)
+			action("faction_powers",tr_book("ui.settings.power_on" if faction_powers_enabled else "ui.settings.power_off"),Rect2(62,475,395,76),PAPER.darkened(0.14),true,30)
 			action("credits",tr_book("book.credits"),Rect2(62,620,395,80),PAPER.darkened(0.14))
 			label_at(tr_book("ui.settings.language"),Vector2(555,75),Vector2(450,70),38)
 			label_at(tr_book("ui.language."+language),Vector2(555,160),Vector2(450,86),32,true)
@@ -400,6 +405,10 @@ func activate(point: Vector2) -> void:
 			redraw()
 		elif id == "credits":
 			change_page(1)
+		elif id == "faction_powers":
+			faction_powers_enabled = not faction_powers_enabled
+			faction_powers_changed.emit(faction_powers_enabled)
+			redraw()
 		elif id == "difficulty":
 			difficulty = DIFFICULTIES[(DIFFICULTIES.find(difficulty)+1)%DIFFICULTIES.size()]
 			difficulty_changed.emit(difficulty)

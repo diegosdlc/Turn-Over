@@ -22,7 +22,7 @@ func _initialize() -> void:
 	level.name_key = ""
 	var goal = {"kind":"reach","cells":[{"x":5,"y":0},{"x":4,"y":2}]}
 	var king = {"pieceType":"king","id":"neutral-1","x":4,"y":3,"goal":goal}
-	var mechanics = {"victory":"protect-neutral","neutrals":[king],"neutralId":"neutral-1"}
+	var mechanics = {"victory":"protect-neutral","neutrals":[king],"neutralId":"neutral-1","factionPowers":{"yellow":{"charges":2,"duration":3}}}
 	var draft = {"version":1,"level":level,"faction":"yellow","briefing":"Prueba","enemies":enemies,"band":band,"walls":[],"mechanics":mechanics}
 	if not content.read_draft(JSON.stringify(draft)):
 		push_error(content.error)
@@ -31,6 +31,7 @@ func _initialize() -> void:
 	check(content.campaign_ids == ["editor-test"] and content.briefing == "Prueba","Isolated draft")
 	var state = State.new(content.build("editor-test",content.player_faction))
 	check(state.phase == "deployment" and state.unit_by_id("player-special").pieceType == "knight","Player preset and faction")
+	check(state.power.charges == 2 and state.power.duration == 3,"Per-faction editor power override")
 	Neutral.advance(state)
 	check(state.unit_by_id("neutral-1").y == 2 and Victory.result(state).reason == "neutral-escaped","Reach any free cell of a multi-square goal")
 	goal.cells.append({"x":4,"y":2})

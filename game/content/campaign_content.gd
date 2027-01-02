@@ -183,6 +183,23 @@ func apply_mechanics(data: Variant) -> bool:
 		var config = data[id]
 		if not is_campaign_level(id) or not config is Dictionary:
 			return fail("Mecánicas de nivel inválidas: "+id)
+		var powers = config.get("factionPowers",{})
+		if not powers is Dictionary:
+			return fail("Poderes de facción inválidos")
+		for faction in powers:
+			var power = powers[faction]
+			if not SPECIAL.has(faction) or not power is Dictionary:
+				return fail("Configuración de poder inválida")
+			for key in power:
+				if key == "enabled":
+					if not power[key] is bool:
+						return fail("Activación de poder inválida")
+				elif key in ["charges","duration"]:
+					var value = power[key]
+					if not (value is int or value is float) or value != int(value) or value < (0 if key == "charges" else 1) or value > 10:
+						return fail("Límite de poder inválido")
+				else:
+					return fail("Parámetro de poder desconocido")
 		var obstacles = config.get("destructibleObstacles",[])
 		var neutrals = config.get("neutrals",[])
 		if not obstacles is Array or not neutrals is Array:
@@ -238,7 +255,7 @@ func apply_mechanics(data: Variant) -> bool:
 				for cell in cells:
 					if not cell is Dictionary or not valid_square(cell) or walls[id].any(func(e): return e.blocking and e.x == cell.x and e.y == cell.y):
 						return fail("Zona de entrega inválida")
-		mechanics[id] = {"units":roster,"obstacles":obstacles,"victory":objective,"neutralId":target,"flagGoals":zones}
+		mechanics[id] = {"units":roster,"obstacles":obstacles,"victory":objective,"neutralId":target,"flagGoals":zones,"factionPowers":powers.duplicate(true)}
 	return true
 
 func valid_square(value: Dictionary) -> bool:
@@ -320,4 +337,7 @@ func build(id: String,faction: String,carried: Array=[],use_preset: bool=true) -
 		rules["neutralId"] = extra.neutralId
 		if extra.victory == "capture-flags":
 			rules["flagGoals"] = extra.flagGoals.duplicate(true)
-	return {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":rivals[0].faction},"deployment":{"team":"player","mode":"alternating","firstTeam":"player","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":elements,"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}
+	var definition := {"id":id,"name":r.name,"nameKey":null if r.name_key.is_empty() else r.name_key,"nextLevelId":null if r.next_level_id.is_empty() else r.next_level_id,"board":{"size":8,"artwork":"./assets/boards/Tablero (20260812071431).webp","projection":{"width":940,"height":580,"origin":{"x":466,"y":44},"xAxis":{"x":53.75,"y":31.5},"yAxis":{"x":-53.625,"y":31.375}},"artworkFrame":{"width":"163.404255%","height":"171.724138%","left":"-26.595745%","top":"-51.724138%"}},"teams":{"player":faction,"enemy":rivals[0].faction},"deployment":{"team":"player","mode":"alternating","firstTeam":"player","rounds":3,"initialEnemyPieceTypes":["king"],"rows":[6,7],"enemyRows":[0,1],"pointLimit":int(r.point_limit)},"rules":rules,"units":band,"boardElements":elements,"pieceCosts":costs.duplicate(true),"ai":ai_config(id),"difficulty":"normal"}
+	if not extra.get("factionPowers",{}).is_empty():
+		definition["factionPowers"] = extra.factionPowers.duplicate(true)
+	return definition
