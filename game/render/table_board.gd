@@ -1580,7 +1580,7 @@ func sync_power(s) -> void:
 	if power_root == null:
 		return
 	var kind: String = s.power.faction
-	power_root.visible = not start_menu and s.phase == "play" and kind != ""
+	power_root.visible = not start_menu and s.powers_enabled and s.phase == "play" and kind != ""
 	if not power_root.visible:
 		return
 	var key := kind + (":"+str(s.power.charges) if kind == "red" else "")

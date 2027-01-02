@@ -11,6 +11,7 @@ const Content = preload("res://content/campaign_content.gd")
 const Deploy = preload("res://core/deployment.gd")
 const Campaign = preload("res://core/campaign.gd")
 const Session = preload("res://systems/session_store.gd")
+const Preferences = preload("res://systems/player_preferences.gd")
 const AI = preload("res://core/ai_opponent.gd")
 const EnemyDeploy = preload("res://core/enemy_deployment.gd")
 @export var skip_start_menu := false
@@ -20,6 +21,8 @@ var ai_generation := 0
 var ai_difficulty := "normal"
 var ai_failed_state = null
 var save_path := Session.PATH
+var preferences_path := Preferences.PATH
+var faction_powers_enabled := true
 var editor_mode := false
 var qa_fixture := false
 var qa_ai_fixture := false
@@ -113,6 +116,9 @@ func _ready() -> void:
 	board_3d = TableBoard.new()
 	col.add_child(board_3d)
 	board_3d.book.difficulty_changed.connect(change_difficulty)
+	faction_powers_enabled = Preferences.powers_enabled(preferences_path)
+	board_3d.book.faction_powers_enabled = faction_powers_enabled
+	board_3d.book.faction_powers_changed.connect(change_faction_powers)
 	board_3d.book.language_changed.connect(func():
 		if state != null and board_3d.survival_counter.visible:
 			refresh()
@@ -814,6 +820,21 @@ func change_difficulty(value: String) -> void:
 		state.level["difficulty"] = value
 		refresh()
 
+func change_faction_powers(enabled: bool) -> void:
+	if faction_powers_enabled == enabled:
+		return
+	faction_powers_enabled = enabled
+	board_3d.book.faction_powers_enabled = enabled
+	Preferences.save_powers(enabled,preferences_path)
+	invalidate_ai()
+	if state != null:
+		placing_power = false
+		board_3d.clear_piece_drag()
+		pending.clear()
+		selected = null
+		state.selectedId = null
+		refresh()
+
 func can_run_ai() -> bool:
 	return not phase_notice.visible and automatic_enemy_turn() and state != ai_failed_state and board_3d.initialized and not board_3d.start_menu and not board_3d.book_focused and not board_3d.book_transition and not is_instance_valid(board_3d.focused_budget) and not board_3d.card_is_open() and not board_3d.is_animating() and board_3d.turn_coin.motion == "rest"
 
@@ -894,6 +915,11 @@ func execute(action: Dictionary) -> void:
 	refresh()
 
 func refresh() -> void:
+	var cancel_flight: bool = not faction_powers_enabled and state.power.remaining > 0
+	Powers.set_enabled(state,faction_powers_enabled)
+	if cancel_flight and state.currentTurn == "player":
+		# Removing flyover can leave the player without a legal movement.
+		EngineRules.resolve(state)
 	if state != board_3d.last_state or not Powers.available(state) or state.power.faction != "red":
 		placing_power = false
 	board_3d.power_selecting = placing_power
@@ -1037,7 +1063,7 @@ func report_table_web() -> void:
 		for i in board_3d.power_slots.size():
 			var point: Vector2 = bounds.position+board_3d.project_power(i)
 			power_points.append([point.x,point.y])
-	data["power"] = {"faction":state.power.faction,"charges":state.power.charges,"remaining":state.power.remaining,"available":Powers.available(state),"selecting":placing_power,"points":power_points,"wings":board_3d.piece_nodes.values().filter(func(node): return node.has_node("FlightVisual")).size()}
+	data["power"] = {"enabled":state.powers_enabled,"faction":state.power.faction,"charges":state.power.charges,"remaining":state.power.remaining,"available":Powers.available(state),"selecting":placing_power,"points":power_points,"wings":board_3d.piece_nodes.values().filter(func(node): return node.has_node("FlightVisual")).size()}
 	var coin_point: Vector2 = bounds.position+board_3d.project_coin()
 	data["coin"] = {"point":[coin_point.x,coin_point.y],"confirmable":board_3d.turn_coin.confirmable,"motion":board_3d.turn_coin.motion}
 	if board_3d.return_available:

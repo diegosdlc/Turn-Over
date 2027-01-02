@@ -120,3 +120,17 @@ The game SHALL use shared rule validation for real and simulated moves and prese
 #### Scenario: Laboratory and platform parity
 - WHEN a configured test encounter is played using mouse or touch
 - THEN the same legal effects and visible availability apply in Godot and its browser export, without altering campaign saves.
+
+### Requirement: Global faction power preference
+The physical notebook settings SHALL offer a localized on/off option for faction powers, enabled by default and persisted independently of campaign saves. The preference SHALL apply to all encounters without overriding level-specific restrictions.
+
+#### Scenario: Disable during play
+- WHEN the player disables faction powers
+- THEN all power controls are hidden and activations rejected; active flight ends immediately, rewind history is discarded, and no new rewind is recorded while disabled.
+- THEN already-created obstacles, remaining charges and once-per-turn limits are unchanged; if flight removal leaves no legal move, normal turn resolution applies.
+
+#### Scenario: Enable again or reload
+- WHEN the player enables faction powers again
+- THEN only the remaining permitted charges become available; no cancelled flight or prior rewind checkpoint is restored.
+- WHEN a new encounter begins or a save resumes
+- THEN the current global preference applies, including to older saves; a level that prohibits powers remains prohibited.

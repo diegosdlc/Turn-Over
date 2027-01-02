@@ -111,6 +111,35 @@ func test_green() -> void:
 	terminal.units = [unit("p","player",0,0,"orthogonal"),unit("e","enemy",1,0)]
 	check(Rules.play(terminal,action("p",1,0,"destroy","e")) != null and terminal.finished and not Rules.activate_power(terminal) and terminal.undo_checkpoint == null,"Terminal result irreversible")
 
+func test_preference() -> void:
+	var yellow = scenario("yellow")
+	Powers.set_enabled(yellow,false)
+	check(not Rules.activate_power(yellow) and yellow.power.charges == 1 and not yellow.fork().powers_enabled,"Disabled command and simulation respect preference")
+	Powers.set_enabled(yellow,true)
+	check(Rules.activate_power(yellow),"Re-enabled yellow can spend its remaining charge")
+	Powers.set_enabled(yellow,false)
+	check(yellow.power.remaining == 0 and not Moves.legal_actions(yellow).has(action("p",6,3)),"Disabling cancels flight and restores blocking")
+	Powers.set_enabled(yellow,true)
+	check(not Rules.activate_power(yellow) and yellow.power.charges == 0,"Toggling cannot refund flight")
+	var red = scenario("red")
+	check(Rules.activate_power(red,0,4),"Create obstacle before disabling")
+	Powers.set_enabled(red,false)
+	check(red.blocked(0,4) and red.power.charges == 2 and not Rules.activate_power(red,1,4),"Disabling preserves terrain and charges")
+	Powers.set_enabled(red,true)
+	check(not Rules.activate_power(red,1,4),"Toggling does not reset the once-per-turn limit")
+	var green = scenario("green")
+	check(Rules.play(green,action("p",0,4)) != null and Rules.play(green,action("e",6,7)) != null and Powers.available(green),"Completed green turn")
+	Powers.set_enabled(green,false)
+	check(green.undo_checkpoint == null and green.power.charges == 2,"Discard prior rewind without spending charge")
+	check(Rules.play(green,action("p",0,5)) != null and Rules.play(green,action("e",7,7)) != null,"Ordinary play remains available")
+	Powers.set_enabled(green,true)
+	check(not Powers.available(green),"Disabled turns cannot be rewound")
+	var level = scenario("red").level
+	level["factionPower"] = {"enabled":false}
+	var restricted = State.new(level)
+	Powers.set_enabled(restricted,true)
+	check(not Powers.available(restricted),"Global preference cannot override encounter restriction")
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -118,6 +147,7 @@ func _run() -> void:
 	test_yellow()
 	test_red()
 	test_green()
+	test_preference()
 	var table := Table.new()
 	root.add_child(table)
 	table.size = Vector2(960,640)
@@ -132,8 +162,9 @@ func _run() -> void:
 	Rules.activate_power(yellow)
 	table.sync(yellow,null,{})
 	check(table.piece_nodes["p"].has_node("FlightVisual") and not table.piece_nodes["e"].has_node("FlightVisual"),"Only controlled pieces levitate")
-	yellow.power.remaining = 0
+	Powers.set_enabled(yellow,false)
 	table.sync(yellow,null,{})
+	check(not table.power_root.visible and table.power_at(table.project_power()) == -1,"Disabled power token hidden and unpickable")
 	check(not table.piece_nodes["p"].has_node("FlightVisual") and table.piece_nodes["p"].has_node("EvolutionRing"),"Wings removed and authored nodes restored")
 	var red = scenario("red")
 	table.sync(red,null,{})

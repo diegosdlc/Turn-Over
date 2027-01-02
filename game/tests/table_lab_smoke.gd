@@ -9,6 +9,9 @@ func _run() -> void:
 	var menu = Lab.instantiate()
 	menu.manual_opponent = true
 	menu.save_path = "user://turn-over-start-menu-test.save"
+	menu.preferences_path = "user://turn-over-preferences-test.cfg"
+	if FileAccess.file_exists(menu.preferences_path):
+		DirAccess.remove_absolute(menu.preferences_path)
 	if FileAccess.file_exists(menu.save_path):
 		DirAccess.remove_absolute(menu.save_path)
 	root.add_child(menu)
@@ -188,6 +191,13 @@ func _run() -> void:
 	if not menu_board.book_focused or menu_board.book.section != "options" or not menu_board.book.targets.has("rules") or menu_board.book.targets.has("mission"):
 		fail("Start notebook options remain available")
 		return
+	if not menu_board.book.targets.has("faction_powers") or not menu.faction_powers_enabled:
+		fail("Settings exposes the enabled-by-default faction powers option")
+		return
+	menu_board.tap_cell(book_point(menu_board,menu_board.book.targets["faction_powers"].get_center()))
+	if menu.faction_powers_enabled or menu_board.book.faction_powers_enabled or menu.Preferences.powers_enabled(menu.preferences_path):
+		fail("Physical settings toggle persists disabled preference")
+		return
 	if not menu_board.book.targets.has("credits"):
 		fail("Settings exposes a credits link")
 		return
@@ -321,6 +331,14 @@ func _run() -> void:
 	var reference_model: Node3D = reference.ordered_cards[0]
 	var reference_home: Transform3D = reference_model.global_transform
 	var reference_point: Vector2 = menu_board.camera.unproject_position(reference_model.global_position)/Vector2(menu_board.view.size)*menu_board.size
+	if menu.state.powers_enabled:
+		fail("New encounter inherits disabled global preference")
+		return
+	menu.change_faction_powers(true)
+	if not menu.state.powers_enabled or not menu.Preferences.powers_enabled(menu.preferences_path):
+		fail("Re-enabled preference applies to the current encounter and persists")
+		return
+	DirAccess.remove_absolute(menu.preferences_path)
 	var reference_state: Dictionary = menu.state.snapshot()
 	menu_board.tap_cell(reference_point)
 	if not reference.is_open() or not menu_board.card_is_open() or not reference.travelling:

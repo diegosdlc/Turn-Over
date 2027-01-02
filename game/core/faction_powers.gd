@@ -11,8 +11,16 @@ static func initial(level: Dictionary) -> Dictionary:
 		return {"faction":"","charges":0,"duration":0,"remaining":0,"placed":false}
 	return {"faction":faction,"charges":maxi(0,int(config.get("charges",DEFAULTS[faction]))),"duration":maxi(1,int(config.get("duration",2))),"remaining":0,"placed":false}
 
+# The global preference never replenishes charges or removes placed terrain.
+static func set_enabled(s, enabled: bool) -> void:
+	s.powers_enabled = enabled
+	if not enabled:
+		s.power.remaining = 0
+		s.undo_checkpoint = null
+		s.undo_candidate = null
+
 static func available(s) -> bool:
-	if s == null or s.phase != "play" or s.finished or s.currentTurn != "player" or s.power.charges <= 0:
+	if s == null or not s.powers_enabled or s.phase != "play" or s.finished or s.currentTurn != "player" or s.power.charges <= 0:
 		return false
 	match s.power.faction:
 		"yellow": return s.power.remaining == 0
@@ -21,7 +29,7 @@ static func available(s) -> bool:
 	return false
 
 static func flying(s,u: Dictionary) -> bool:
-	return s.phase == "play" and not s.finished and u.team == "player" and s.power.faction == "yellow" and s.power.remaining > 0
+	return s.powers_enabled and s.phase == "play" and not s.finished and u.team == "player" and s.power.faction == "yellow" and s.power.remaining > 0
 
 static func can_place(s,x: int,y: int) -> bool:
 	if not available(s) or s.power.faction != "red" or not s.inside(x,y):
@@ -78,7 +86,7 @@ static func activate(s,x: int=-1,y: int=-1) -> bool:
 	return true
 
 static func before_player_action(s) -> void:
-	if s.record_power_history and s.power.faction == "green" and s.power.charges > 0:
+	if s.powers_enabled and s.record_power_history and s.power.faction == "green" and s.power.charges > 0:
 		# Captured before the only ordinary action of the turn, after validation.
 		s.undo_candidate = s.snapshot()
 		s.undo_checkpoint = null

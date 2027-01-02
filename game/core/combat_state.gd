@@ -16,6 +16,7 @@ var encroachmentSeed: int = 0
 var matchSeed: int = 0
 var turnResult: Variant = null
 var selectedId: Variant = null
+var powers_enabled := true
 var power: Dictionary = {}
 var undo_checkpoint: Variant = null
 var undo_candidate: Variant = null
@@ -207,6 +208,7 @@ func fork():
 	var other = get_script().new(level, matchSeed)
 	other.restore(snapshot())
 	other.power = power.duplicate(true)
+	other.powers_enabled = powers_enabled
 	other.record_power_history = false
 	other.selectedId = selectedId
 	other.deploymentMode = deploymentMode

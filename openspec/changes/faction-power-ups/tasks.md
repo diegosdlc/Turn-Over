@@ -39,3 +39,5 @@ Multijugador, activación autónoma de habilidades por IA y modo infinito proced
 ### Estado de la primera implementación
 
 Motor, guardado v2, objetos 3D provisionales, manual ES/EN, editor y batería de pruebas implementados. Quedan playtesting de balance, validación visual y táctil en web/dispositivos reales, cobertura ampliada de casos límite, mediciones y archivado de OpenSpec.
+
+- [x] 5.6 Incorporar interruptor global persistente en Ajustes (ES/EN); desactivar comandos, controles, vuelo e historial sin devolver cargas ni alterar obstáculos existentes. Respetar límites por encuentro y comprobar persistencia y simulación.
