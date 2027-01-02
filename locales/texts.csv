@@ -353,7 +353,7 @@
 "ui.result.campaign_complete","Mensaje al superar la última misión.","Campaña completada","Campaign complete","Resultado"
 
 "book.credits","Título de los créditos de ajustes.","CRÉDITOS","CREDITS","Libro"
-"book.credits.audio","Créditos musicales y de audio.","Música provisional: Pirate Tavern (Full Version!) — Magiksolo / Artem Hramushkin. Pixabay Content License.  pixabay.com · Efectos: todavía no incorporados. Fuente prevista: Kenney (CC0), kenney.nl.","Temporary music: Pirate Tavern (Full Version!) — Magiksolo / Artem Hramushkin. Pixabay Content License.  pixabay.com · Sound effects: not yet included. Planned source: Kenney (CC0), kenney.nl.","Libro"
+"book.credits.audio","Créditos musicales y de audio.","Ritmo da Vitória — diegorevocs (Suno). Edición adaptativa para Turn Over. Música de reserva: Pirate Tavern (Full Version!) — Magiksolo / Artem Hramushkin. Pixabay Content License · pixabay.com.","Ritmo da Vitória — diegorevocs (Suno). Adaptive edit for Turn Over. Fallback: Pirate Tavern (Full Version!) — Magiksolo / Artem Hramushkin. Pixabay Content License · pixabay.com.","Libro"
 "book.goal.protect-neutral","Título de la misión de escolta del rey neutral.","Proteger neutral","Protect neutral","Libro 3D"
 "mission.protect_neutral","Descripción de la misión de protección del rey neutral.","Protege la pieza gris hasta que alcance su destino. Si es capturada o destruida, pierdes.","Protect the grey piece until it reaches its destination. If captured or destroyed, you lose.","Objetivos"
 "deck.objective.protect-neutral","Mensaje de bienvenida de la misión de escolta del rey neutral.","Protege la pieza gris. Consulta la misión en el libro.","Protect the grey piece. See the mission in the book.","Cartas 3D"

@@ -98,7 +98,7 @@ No editar `game/staged/`. No renombrar IDs que puedan existir en guardados. El g
 
 ## Physical speaker
 
-The editable speaker scene is `res://render/table_speaker.tscn` at `TableProps/Left/Speaker`, above the notebook. Tap its cone to mute/resume music; the −/+ keys adjust the volume in five steps, with zero muting. Raising the volume from zero resumes playback, and the five lamps and mute symbol reflect MusicManager's audio state. The original book/menu pitch is restored to −65°; gameplay camera and music asset remain unchanged. The speaker is a fixed table prop, accessible wherever it is in view, with world-space ray picking shared by mouse and touch. The speaker uses MusicManager directly; the initial music setting remains off and audio settings are session-local.
+The editable speaker scene is `res://render/table_speaker.tscn` at `TableProps/Left/Speaker`, above the notebook. Tap its cone to mute/resume music; the −/+ keys adjust the volume in five steps, with zero muting. Raising the volume from zero resumes playback, and the five lamps and mute symbol reflect MusicManager's audio state. The original book/menu pitch is restored to −65°; the gameplay camera remains unchanged. The shared adaptive theme is Ritmo da Vitória. The speaker is a fixed table prop, accessible wherever it is in view, with world-space ray picking shared by mouse and touch. The speaker uses MusicManager directly; the initial music setting remains off and audio settings are session-local.
 
 ### Tabletop continuity
 
